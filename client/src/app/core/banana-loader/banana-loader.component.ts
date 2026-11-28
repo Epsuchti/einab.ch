@@ -4,7 +4,7 @@ import { I18nService } from '../i18n.service';
 
 /**
  * Shown in the middle of the screen when skeletons have been visible for a while (see SkeletonActivityService):
- * a banana appears, is peeled, eaten bite by bite, the peel is thrown off screen and the next banana appears.
+ * a banana drops in, is peeled strip by strip, eaten bite by bite, the peel is tossed away and the next banana drops in.
  * Decorative only; it never blocks clicks and the skeleton regions keep announcing "Loading" to screen readers.
  */
 @Component({
@@ -17,13 +17,11 @@ import { I18nService } from '../i18n.service';
 export class BananaLoaderComponent {
   protected readonly i18n = inject(I18nService);
   protected readonly bites = [
-    { x: 60, y: 13 },
-    { x: 50, y: 25 },
-    { x: 70, y: 32 },
-    { x: 54, y: 43 },
-    { x: 68, y: 53 },
-    { x: 52, y: 63 },
-    { x: 66, y: 73 },
-    { x: 58, y: 84 }
+    { x: 63, y: 15 },
+    { x: 55, y: 27 },
+    { x: 67, y: 38 },
+    { x: 54, y: 49 },
+    { x: 66, y: 60 },
+    { x: 58, y: 72 }
   ];
 }

@@ -1,27 +1,41 @@
 <div class="banana-loader" aria-hidden="true">
   <div class="banana-loader__stage">
     <svg class="banana-loader__svg" viewBox="0 -4 120 140" overflow="visible">
-      <g class="banana">
-        <!-- The fruit, eaten from the top: each bite is a circle in the colour of the card. -->
-        <g class="banana__fruit">
-          <path d="M60 18 C70 18 74 30 74 45 L74 92 C74 98 46 98 46 92 L46 45 C46 30 50 18 60 18 Z" fill="#fff4cf" stroke="#ead9a2" stroke-width="1.5" />
-          <path d="M55 30 C53 45 53 70 55 88" fill="none" stroke="#f1e3b4" stroke-width="2" stroke-linecap="round" />
-          @for (bite of bites; track $index) {
-            <circle [class]="'banana__bite banana__bite--' + $index" [attr.cx]="bite.x" [attr.cy]="bite.y" r="12" fill="#fff" />
-          }
-        </g>
-        <g class="banana__peel">
-          <g class="banana__flap banana__flap--left">
-            <path d="M60 12 C50 14 43 28 43 46 L43 86 L60 86 Z" fill="#f7cf35" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round" />
-            <path d="M51 26 C48 40 48 62 49 82" fill="none" stroke="#e8b923" stroke-width="2" stroke-linecap="round" />
+      <!-- Nested groups so every motion has its own pivot and easing: the throw arc (x / y), the hand (drop, tugs, bites). -->
+      <g class="banana__toss-x">
+        <g class="banana__toss-y">
+          <g class="banana__hand">
+            <!-- The fruit, eaten from the top: each bite is a circle in the colour of the stage. -->
+            <g class="banana__fruit">
+              <path d="M62 20 C69 21 73 33 73 48 L73 92 C73 97 47 97 47 92 L47 48 C47 33 54 21 62 20 Z" fill="#fff4cf" stroke="#ead9a2" stroke-width="1.5" />
+              <path d="M55 32 C53 46 53 70 55 88" fill="none" stroke="#f1e3b4" stroke-width="2" stroke-linecap="round" />
+              @for (bite of bites; track $index) {
+                <circle [class]="'banana__bite banana__bite--' + $index" [attr.cx]="bite.x" [attr.cy]="bite.y" r="13" fill="#fff" />
+              }
+            </g>
+            <g class="banana__peel">
+              <!-- Each strip has two hinged segments, so it bends and droops instead of swinging open like a stiff door. -->
+              <g class="banana__strip banana__strip--left">
+                <path d="M44 48 L44 84 L60 84 L59 48 Z" fill="#f7cf35" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M50 50 C49 62 49 72 50 82" fill="none" stroke="#e8b923" stroke-width="2" stroke-linecap="round" />
+                <g class="banana__strip-tip banana__strip-tip--left">
+                  <path d="M63 12 C52 14 44 28 44 46 L44 52 L59 52 L60 46 C60 30 61 20 63 12 Z" fill="#f7cf35" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round" />
+                  <path d="M53 24 C51 32 50 40 50 50" fill="none" stroke="#e8b923" stroke-width="2" stroke-linecap="round" />
+                </g>
+              </g>
+              <g class="banana__strip banana__strip--right">
+                <path d="M76 48 L76 84 L60 84 L59 48 Z" fill="#f9d846" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M70 50 C71 62 71 72 70 82" fill="none" stroke="#eabf2a" stroke-width="2" stroke-linecap="round" />
+                <g class="banana__strip-tip banana__strip-tip--right">
+                  <path d="M63 12 C71 14 76 28 76 46 L76 52 L59 52 L60 46 C60 30 61 20 63 12 Z" fill="#f9d846" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round" />
+                  <path d="M69 24 C71 32 71 40 70 50" fill="none" stroke="#eabf2a" stroke-width="2" stroke-linecap="round" />
+                  <path d="M61 13 L60 5 C60 3 65 3 66 5 L65 13 Z" fill="#6f5118" />
+                </g>
+              </g>
+              <path d="M42 84 C42 77 78 77 78 84 L75 112 C74 123 46 123 45 112 Z" fill="#f7cf35" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round" />
+              <path d="M54 117 L66 117 L65 128 C65 131 55 131 55 128 Z" fill="#6f5118" />
+            </g>
           </g>
-          <g class="banana__flap banana__flap--right">
-            <path d="M60 12 C70 14 77 28 77 46 L77 86 L60 86 Z" fill="#f9d846" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round" />
-            <path d="M69 26 C72 40 72 62 71 82" fill="none" stroke="#eabf2a" stroke-width="2" stroke-linecap="round" />
-            <rect x="56" y="6" width="8" height="8" rx="2" fill="#6f5118" />
-          </g>
-          <path d="M42 84 C42 77 78 77 78 84 L75 112 C74 123 46 123 45 112 Z" fill="#f7cf35" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round" />
-          <path d="M54 117 L66 117 L65 128 C65 131 55 131 55 128 Z" fill="#6f5118" />
         </g>
       </g>
     </svg>
