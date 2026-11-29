@@ -101,7 +101,7 @@
               </button>
             </td>
             <td>{{ user.user.name }}</td>
-            <td>{{ user.user.foodsharingId }}</td>
+            <td class="nowrap">{{ user.user.foodsharingId }}<app-copy-id-button [value]="user.user.foodsharingId" /></td>
             <td><ng-container *ngTemplateOutlet="userProgress; context: { $implicit: user }"></ng-container></td>
             <td class="nowrap">{{ relativeTime(user.user.lastLoginAt) }}</td>
             <td class="actions-cell">
@@ -118,7 +118,7 @@
                 <div class="admin-user-sticky-bar__identity">
                   <span class="admin-user-sticky-bar__avatar" aria-hidden="true"><i class="pi pi-user"></i></span>
                   <strong>{{ user.user.name }}</strong>
-                  <span class="admin-user-sticky-bar__meta"><i class="pi pi-id-card" aria-hidden="true"></i>{{ user.user.foodsharingId }}</span>
+                  <span class="admin-user-sticky-bar__meta"><i class="pi pi-id-card" aria-hidden="true"></i>{{ user.user.foodsharingId }}<app-copy-id-button [value]="user.user.foodsharingId" /></span>
                   <ng-container *ngTemplateOutlet="userProgress; context: { $implicit: user }"></ng-container>
                 </div>
                 <button
@@ -312,6 +312,7 @@
                     <i class="pi pi-id-card" aria-hidden="true"></i>
                     {{ user.user.foodsharingId }}
                   </span>
+                  <app-copy-id-button [value]="user.user.foodsharingId" />
                   <span class="admin-user-card__foodsharing-id admin-user-card__last-login" [attr.aria-label]="i18n.t('admin.lastLoginAt') + ': ' + relativeTime(user.user.lastLoginAt)">
                     <i class="pi pi-sign-in" aria-hidden="true"></i>
                     {{ relativeTime(user.user.lastLoginAt) }}
@@ -516,7 +517,7 @@
                   <span class="slot-entry__avatar" aria-hidden="true">{{ initials(booking.name) }}</span>
                   <div class="slot-entry__who">
                     <strong>{{ booking.name }}</strong>
-                    <small><i class="pi pi-id-card" aria-hidden="true"></i>ID {{ booking.foodsharingId }}</small>
+                    <small><i class="pi pi-id-card" aria-hidden="true"></i>ID {{ booking.foodsharingId }}<app-copy-id-button [value]="booking.foodsharingId" /></small>
                   </div>
                 </div>
                 <div class="slot-entry__actions">
