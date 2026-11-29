@@ -313,10 +313,6 @@
                     {{ user.user.foodsharingId }}
                   </span>
                   <app-copy-id-button [value]="user.user.foodsharingId" />
-                  <span class="admin-user-card__foodsharing-id admin-user-card__last-login" [attr.aria-label]="i18n.t('admin.lastLoginAt') + ': ' + relativeTime(user.user.lastLoginAt)">
-                    <i class="pi pi-sign-in" aria-hidden="true"></i>
-                    {{ relativeTime(user.user.lastLoginAt) }}
-                  </span>
                   <ng-container *ngTemplateOutlet="userProgress; context: { $implicit: user }"></ng-container>
                   </div>
                 </div>
