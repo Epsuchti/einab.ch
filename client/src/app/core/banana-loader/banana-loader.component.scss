@@ -1,0 +1,284 @@
+// One loop of 7s (keep in sync with BANANA_CYCLE_SECONDS): drop in (0–10%), peel strip by strip (12–36%, SVG <animate>), eat bite by bite (40–73%), wind up and throw the peel (74–93%).
+$cycle: 7s;
+$bite-count: 6; // must match `bites` in the component
+$bite-start: 41%;
+$bite-step: 6.2%;
+$peel-start: 12%;
+$fruit-gone: 73%;
+$throw-start: 76%;
+$throw-end: 91%;
+
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 1090; // above page content and the header, below PrimeNG dialogs, toasts and confirm popups
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.banana-loader {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  animation: banana-loader-in 320ms ease both;
+}
+
+.banana-loader__stage {
+  display: grid;
+  place-items: center;
+  width: 10.5rem;
+  height: 10.5rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--app-border, #dce7dd), 0 18px 40px rgb(23 49 38 / 14%);
+}
+
+.banana-loader__svg {
+  width: 6.4rem;
+  height: 7.5rem;
+  margin-top: -0.9rem;
+  overflow: visible;
+}
+
+.banana-loader__caption {
+  margin: 0;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 92%);
+  color: var(--app-text-muted, #627167);
+  font-size: 0.9rem;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgb(23 49 38 / 10%);
+}
+
+// All pivots are given in SVG user units (view-box), so nested groups keep their own hinge points.
+.banana__toss-x,
+.banana__toss-y,
+.banana__hand,
+.banana__fruit,
+.banana__peel {
+  transform-box: view-box;
+}
+
+.banana__bite {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: scale(0);
+}
+
+// The hand: drop in with a squash, lean into the peel tugs, hold still while the banana is eaten, wind up for the throw.
+.banana__hand {
+  transform-origin: 60px 124px;
+  animation: banana-hand $cycle linear infinite;
+}
+
+.banana__fruit {
+  animation: banana-fruit $cycle step-end infinite;
+}
+
+// The throw is split into a horizontal and a vertical part with different easing, which gives a real arc.
+.banana__toss-x {
+  animation: banana-toss-x $cycle linear infinite;
+}
+
+.banana__toss-y {
+  animation: banana-toss-y $cycle linear infinite;
+}
+
+.banana__peel {
+  transform-origin: 60px 96px;
+  animation: banana-spin $cycle linear infinite;
+}
+
+$ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+$ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+$ease-in: cubic-bezier(0.55, 0, 0.9, 0.4);
+$ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+@for $i from 0 to $bite-count {
+  $t: $bite-start + $i * $bite-step;
+
+  .banana__bite--#{$i} {
+    animation: banana-bite-#{$i} $cycle linear infinite;
+  }
+
+  @keyframes banana-bite-#{$i} {
+    0%,
+    #{$t - 0.6%} {
+      transform: scale(0);
+      animation-timing-function: $ease-out;
+    }
+    #{$t + 1.4%},
+    #{$fruit-gone} {
+      transform: scale(1);
+    }
+    #{$fruit-gone + 0.01%},
+    100% {
+      transform: scale(0);
+    }
+  }
+}
+
+@keyframes banana-hand {
+  0% {
+    opacity: 0;
+    transform: translateY(-90px) scale(0.92, 1.08);
+    animation-timing-function: $ease-in;
+  }
+  1.5% {
+    opacity: 1;
+  }
+  5% {
+    transform: translateY(0) scale(1.12, 0.86);
+    animation-timing-function: $ease-out;
+  }
+  7% {
+    transform: translateY(-5px) scale(0.96, 1.05);
+    animation-timing-function: $ease-in-out;
+  }
+  9% {
+    transform: translateY(0) scale(1.02, 0.98);
+    animation-timing-function: $ease-in-out;
+  }
+  10.5% {
+    transform: none;
+  }
+  // Tug on the stem: the banana leans into the pull, then springs back.
+  12% {
+    transform: none;
+    animation-timing-function: $ease-in-out;
+  }
+  15% {
+    transform: rotate(4deg) translateY(-2px);
+    animation-timing-function: $ease-in-out;
+  }
+  20% {
+    transform: rotate(-1.5deg);
+    animation-timing-function: $ease-in-out;
+  }
+  // Second strip: lean the other way.
+  24% {
+    transform: rotate(0deg);
+    animation-timing-function: $ease-in-out;
+  }
+  27% {
+    transform: rotate(-4deg) translateY(-2px);
+    animation-timing-function: $ease-in-out;
+  }
+  32% {
+    transform: rotate(1.5deg);
+    animation-timing-function: $ease-in-out;
+  }
+  35% {
+    transform: none;
+  }
+  // Wind up before the throw.
+  #{$fruit-gone + 1%} {
+    transform: none;
+    animation-timing-function: $ease-in-out;
+  }
+  #{$throw-start} {
+    transform: translate(-6px, 4px) rotate(-14deg);
+    animation-timing-function: $ease-out;
+  }
+  #{$throw-start + 2%},
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes banana-fruit {
+  0%,
+  #{$fruit-gone} {
+    opacity: 1;
+  }
+  #{$fruit-gone + 0.01%},
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes banana-toss-x {
+  0%,
+  #{$throw-start} {
+    transform: none;
+    opacity: 1;
+  }
+  #{$throw-end - 3%} {
+    opacity: 1;
+  }
+  #{$throw-end} {
+    transform: translateX(230px);
+    opacity: 0;
+  }
+  #{$throw-end + 0.01%},
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+
+@keyframes banana-toss-y {
+  0%,
+  #{$throw-start} {
+    transform: none;
+    animation-timing-function: $ease-out;
+  }
+  #{$throw-start + 4.5%} {
+    transform: translateY(-80px);
+    animation-timing-function: $ease-in;
+  }
+  #{$throw-end} {
+    transform: translateY(260px);
+  }
+  #{$throw-end + 0.01%},
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes banana-spin {
+  0%,
+  #{$throw-start} {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
+  }
+  #{$throw-end} {
+    transform: rotate(560deg) scale(0.85);
+  }
+  #{$throw-end + 0.01%},
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes banana-loader-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banana__toss-x,
+  .banana__toss-y,
+  .banana__fruit,
+  .banana__peel,
+  .banana__bite {
+    animation: none;
+  }
+
+  .banana__hand {
+    animation: banana-sway 2.4s ease-in-out infinite alternate;
+  }
+
+  @keyframes banana-sway {
+    from {
+      transform: rotate(-4deg);
+    }
+    to {
+      transform: rotate(4deg);
+    }
+  }
+}

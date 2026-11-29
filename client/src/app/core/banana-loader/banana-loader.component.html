@@ -1,0 +1,46 @@
+<div class="banana-loader" aria-hidden="true">
+  <div class="banana-loader__stage">
+    <svg #svg class="banana-loader__svg" viewBox="0 -4 120 140" overflow="visible">
+      <!-- Nested groups so every motion has its own pivot and easing: the throw arc (x / y), the hand (drop, tugs, bites). -->
+      <g class="banana__toss-x">
+        <g class="banana__toss-y">
+          <g class="banana__hand">
+            <!-- The fruit, eaten from the top: each bite is a circle in the colour of the stage. -->
+            <g class="banana__fruit">
+              <path d="M62 20 C69 21 73 33 73 48 L73 92 C73 97 47 97 47 92 L47 48 C47 33 54 21 62 20 Z" fill="#fff4cf" stroke="#ead9a2" stroke-width="1.5" />
+              <path d="M55 32 C53 46 53 70 55 88" fill="none" stroke="#f1e3b4" stroke-width="2" stroke-linecap="round" />
+              @for (bite of bites; track $index) {
+                <circle [class]="'banana__bite banana__bite--' + $index" [attr.cx]="bite.x" [attr.cy]="bite.y" r="13" fill="#fff" />
+              }
+            </g>
+            <g class="banana__peel">
+              <!-- Each strip is one soft ribbon whose shape is morphed (shapes come from banana-peel.ts). -->
+              <g class="banana__strip banana__strip--left">
+                <path [attr.d]="peel.left.closed" fill="#f7cf35" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round">
+                  <animate attributeName="d" [attr.values]="peel.left.values" [attr.keyTimes]="peel.left.keyTimes" [attr.dur]="peel.dur" repeatCount="indefinite" />
+                </path>
+                <path [attr.d]="peel.left.veinClosed" fill="none" stroke="#e8b923" stroke-width="2" stroke-linecap="round">
+                  <animate attributeName="d" [attr.values]="peel.left.veinValues" [attr.keyTimes]="peel.left.keyTimes" [attr.dur]="peel.dur" repeatCount="indefinite" />
+                </path>
+              </g>
+              <g class="banana__strip banana__strip--right">
+                <path [attr.d]="peel.right.closed" fill="#f9d846" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round">
+                  <animate attributeName="d" [attr.values]="peel.right.values" [attr.keyTimes]="peel.right.keyTimes" [attr.dur]="peel.dur" repeatCount="indefinite" />
+                </path>
+                <path [attr.d]="peel.right.veinClosed" fill="none" stroke="#eabf2a" stroke-width="2" stroke-linecap="round">
+                  <animate attributeName="d" [attr.values]="peel.right.veinValues" [attr.keyTimes]="peel.right.keyTimes" [attr.dur]="peel.dur" repeatCount="indefinite" />
+                </path>
+                <path [attr.d]="peel.right.stemClosed" fill="#6f5118">
+                  <animate attributeName="d" [attr.values]="peel.right.stemValues" [attr.keyTimes]="peel.right.keyTimes" [attr.dur]="peel.dur" repeatCount="indefinite" />
+                </path>
+              </g>
+              <path d="M42 84 C42 77 78 77 78 84 L75 112 C74 123 46 123 45 112 Z" fill="#f7cf35" stroke="#d6a419" stroke-width="1.5" stroke-linejoin="round" />
+              <path d="M54 117 L66 117 L65 128 C65 131 55 131 55 128 Z" fill="#6f5118" />
+            </g>
+          </g>
+        </g>
+      </g>
+    </svg>
+  </div>
+  <p class="banana-loader__caption">{{ i18n.t('common.loadingLong') }}</p>
+</div>
