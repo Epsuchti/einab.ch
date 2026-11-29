@@ -37,6 +37,7 @@ import { ErrorNotifierService } from '../../core/error-notifier.service';
 import { confirmAction } from '../../core/confirm-action';
 import { I18nService } from '../../core/i18n.service';
 import { MarkdownViewComponent } from '../../core/markdown-view.component';
+import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 import { SessionService } from '../../core/session.service';
 import { appStickyTop, trackStickyHeaders } from '../../core/sticky-headers';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
@@ -78,6 +79,7 @@ type InfoLanguage = 'de' | 'gws' | 'en';
     AdminSupportPageComponent,
     AdminInfoNotesComponent,
     MarkdownViewComponent,
+    CopyIdButtonComponent,
     CommonModule,
     ZurichDateTimePipe,
     PastEinAbImportComponent,
