@@ -1,4 +1,4 @@
-// One loop of 7s: drop in (0–10%), peel strip by strip (12–36%), eat bite by bite (40–73%), wind up and throw the peel (74–93%).
+// One loop of 7s (keep in sync with BANANA_CYCLE_SECONDS): drop in (0–10%), peel strip by strip (12–36%, SVG <animate>), eat bite by bite (40–73%), wind up and throw the peel (74–93%).
 $cycle: 7s;
 $bite-count: 6; // must match `bites` in the component
 $bite-start: 41%;
@@ -57,9 +57,7 @@ $throw-end: 91%;
 .banana__toss-y,
 .banana__hand,
 .banana__fruit,
-.banana__peel,
-.banana__strip,
-.banana__strip-tip {
+.banana__peel {
   transform-box: view-box;
 }
 
@@ -69,7 +67,7 @@ $throw-end: 91%;
   transform: scale(0);
 }
 
-// The hand: drop in with a squash, react to the peel tugs, lift towards the mouth for every bite, wind up for the throw.
+// The hand: drop in with a squash, lean into the peel tugs, hold still while the banana is eaten, wind up for the throw.
 .banana__hand {
   transform-origin: 60px 124px;
   animation: banana-hand $cycle linear infinite;
@@ -77,26 +75,6 @@ $throw-end: 91%;
 
 .banana__fruit {
   animation: banana-fruit $cycle step-end infinite;
-}
-
-.banana__strip--left {
-  transform-origin: 52px 84px;
-  animation: banana-strip-left $cycle linear infinite;
-}
-
-.banana__strip--right {
-  transform-origin: 68px 84px;
-  animation: banana-strip-right $cycle linear infinite;
-}
-
-.banana__strip-tip--left {
-  transform-origin: 51.5px 50px;
-  animation: banana-tip-left $cycle linear infinite;
-}
-
-.banana__strip-tip--right {
-  transform-origin: 67.5px 50px;
-  animation: banana-tip-right $cycle linear infinite;
 }
 
 // The throw is split into a horizontal and a vertical part with different easing, which gives a real arc.
@@ -127,11 +105,11 @@ $ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   @keyframes banana-bite-#{$i} {
     0%,
-    #{$t - 0.2%} {
+    #{$t - 0.6%} {
       transform: scale(0);
       animation-timing-function: $ease-out;
     }
-    #{$t + 0.8%},
+    #{$t + 1.4%},
     #{$fruit-gone} {
       transform: scale(1);
     }
@@ -195,29 +173,6 @@ $ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
   35% {
     transform: none;
   }
-  @for $i from 0 to $bite-count {
-    $t: $bite-start + $i * $bite-step;
-    $side: -1;
-    @if $i % 2 == 0 {
-      $side: 1;
-    }
-
-    #{$t - 2.6%} {
-      transform: none;
-      animation-timing-function: $ease-in-out;
-    }
-    #{$t} {
-      transform: translateY(-8px) rotate(#{$side * 5}deg);
-      animation-timing-function: $ease-out;
-    }
-    #{$t + 1.8%} {
-      transform: translateY(2px) rotate(#{$side * -1}deg);
-      animation-timing-function: $ease-in-out;
-    }
-    #{$t + 3.2%} {
-      transform: none;
-    }
-  }
   // Wind up before the throw.
   #{$fruit-gone + 1%} {
     transform: none;
@@ -241,96 +196,6 @@ $ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
   #{$fruit-gone + 0.01%},
   100% {
     opacity: 0;
-  }
-}
-
-// Right strip carries the stem: it is pulled first. The stem end bends over, then the strip peels down, hangs along the
-// banana and its tip curls outwards.
-@keyframes banana-strip-right {
-  0%,
-  #{$peel-start + 2%} {
-    transform: rotate(0deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 9%} {
-    transform: rotate(162deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 11.5%} {
-    transform: rotate(140deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 13.5%},
-  100% {
-    transform: rotate(148deg);
-  }
-}
-
-@keyframes banana-tip-right {
-  0%,
-  #{$peel-start} {
-    transform: rotate(0deg);
-    animation-timing-function: $ease-out;
-  }
-  #{$peel-start + 2.5%} {
-    transform: rotate(34deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 9%} {
-    transform: rotate(48deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 12%} {
-    transform: rotate(-26deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 14.5%},
-  100% {
-    transform: rotate(-16deg);
-  }
-}
-
-@keyframes banana-strip-left {
-  0%,
-  #{$peel-start + 12%} {
-    transform: rotate(0deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 19%} {
-    transform: rotate(-162deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 21.5%} {
-    transform: rotate(-140deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 23.5%},
-  100% {
-    transform: rotate(-148deg);
-  }
-}
-
-@keyframes banana-tip-left {
-  0%,
-  #{$peel-start + 11%} {
-    transform: rotate(0deg);
-    animation-timing-function: $ease-out;
-  }
-  #{$peel-start + 13%} {
-    transform: rotate(-24deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 19%} {
-    transform: rotate(-40deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 22%} {
-    transform: rotate(26deg);
-    animation-timing-function: $ease-in-out;
-  }
-  #{$peel-start + 24.5%},
-  100% {
-    transform: rotate(16deg);
   }
 }
 
@@ -399,8 +264,6 @@ $ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
   .banana__toss-x,
   .banana__toss-y,
   .banana__fruit,
-  .banana__strip,
-  .banana__strip-tip,
   .banana__peel,
   .banana__bite {
     animation: none;
