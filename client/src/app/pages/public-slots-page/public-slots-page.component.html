@@ -56,7 +56,7 @@
       <p class="slots-hint"><i class="pi pi-info-circle" aria-hidden="true"></i> {{ i18n.t('slots.onlyBookableHint') }}</p>
     }
 
-    @if (loading() && !slots().length) {
+    @if (loading() && (!slots().length || slotsStale())) {
       <div class="slot-days" appSkeletonRegion>
         @for (day of [0, 1]; track day) {
           <section class="slot-day">

@@ -82,6 +82,10 @@ export class PublicSlotsPageComponent implements OnInit {
   protected readonly slots = signal<AvailableSlotResponse[]>([]);
   protected readonly slotsPage = signal<AvailableSlotListResponse | null>(null);
   protected readonly loading = signal(false);
+  /** The list on screen no longer matches the filters or page (it is being replaced), so show the skeleton instead. */
+  protected readonly slotsStale = signal(false);
+  /** Only the newest request may update the list; a slower, older one must not overwrite it. */
+  private slotsRequest = 0;
   protected readonly bookingLoading = signal(false);
   protected readonly subscribeLoading = signal(false);
   protected slotDetailsVisible = false;
@@ -148,12 +152,14 @@ export class PublicSlotsPageComponent implements OnInit {
     this.pendingSlotId = this.route.snapshot.queryParamMap.get('slot');
     bezirkRoute.paramMap.subscribe(() => {
       this.slotsPage.set(null);
+      this.slotsStale.set(true);
       this.loadSlots();
       this.loadNotificationStatus();
     });
   }
 
   loadSlots(): void {
+    const request = ++this.slotsRequest;
     this.loading.set(true);
     this.publicApi.getAvailableSlots({
       bezirkSlug: this.bezirkContext.currentSlug(),
@@ -162,18 +168,31 @@ export class PublicSlotsPageComponent implements OnInit {
       visitFairteiler: this.fairteilerOnly ? true : undefined,
       page: this.slotsPage()?.page ?? 0,
       size: this.pageSize
-    }).pipe(finalize(() => this.loading.set(false)))
+    }).pipe(finalize(() => {
+      if (request === this.slotsRequest) {
+        this.loading.set(false);
+        this.slotsStale.set(false);
+      }
+    }))
       .subscribe({
         next: (response) => {
+          if (request !== this.slotsRequest) {
+            return;
+          }
           this.slots.set(response.slots);
           this.slotsPage.set(response);
           this.openPendingSlot();
         },
-        error: (error) => this.toastError(resolveApiError(error, this.i18n))
+        error: (error) => {
+          if (request === this.slotsRequest) {
+            this.toastError(resolveApiError(error, this.i18n));
+          }
+        }
       });
   }
 
   onSlotsPageChange(event: { page?: number }): void {
+    this.slotsStale.set(true);
     this.slotsPage.update((current) => current ? { ...current, page: event.page ?? 0 } : current);
     this.loadSlots();
   }
@@ -267,6 +286,7 @@ export class PublicSlotsPageComponent implements OnInit {
   }
 
   private reloadFromFirstPage(): void {
+    this.slotsStale.set(true);
     this.slotsPage.update((current) => current ? { ...current, page: 0 } : current);
     this.loadSlots();
   }
