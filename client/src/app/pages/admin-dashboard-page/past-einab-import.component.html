@@ -122,6 +122,9 @@
                   <td>{{ row.line }}</td>
                   <td>
                     {{ row.foodsharingId ?? '-' }}
+                    @if (row.foodsharingId) {
+                      <app-copy-id-button [value]="row.foodsharingId" />
+                    }
                     @if (row.newUser && row.foodsharingId) {
                       <p-tag severity="info" [value]="i18n.t('import.newUser')"></p-tag>
                     }
@@ -137,7 +140,7 @@
                   <td>
                     {{ row.teacherName || '-' }}
                     @if (row.teacherFoodsharingId) {
-                      <span class="past-import__hint">({{ row.teacherFoodsharingId }})</span>
+                      <span class="past-import__hint">({{ row.teacherFoodsharingId }}<app-copy-id-button [value]="row.teacherFoodsharingId" />)</span>
                     }
                     @if (row.newTeacher) {
                       <p-tag severity="info" [value]="i18n.t('import.newUser')"></p-tag>
@@ -155,7 +158,7 @@
           @for (row of rows(); track row.line) {
             <article class="past-import__card">
               <div class="past-import__card-head">
-                <strong>#{{ row.line }} · {{ row.foodsharingId ?? '-' }}</strong>
+                <strong>#{{ row.line }} · {{ row.foodsharingId ?? '-' }}@if (row.foodsharingId) {<app-copy-id-button [value]="row.foodsharingId" />}</strong>
                 <p-tag [severity]="severity(row)" [value]="i18n.t('import.status.' + row.status)"></p-tag>
               </div>
               <div>
@@ -174,7 +177,7 @@
                 <div>
                   {{ i18n.t('import.col.teacher') }}: {{ row.teacherName }}
                   @if (row.teacherFoodsharingId) {
-                    ({{ row.teacherFoodsharingId }})
+                    ({{ row.teacherFoodsharingId }}<app-copy-id-button [value]="row.teacherFoodsharingId" />)
                   }
                 </div>
               }

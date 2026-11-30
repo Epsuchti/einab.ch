@@ -15,6 +15,7 @@ import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { MessageService } from 'primeng/api';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
+import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 
 export interface PastEinAbPerson {
   id: string;
@@ -36,7 +37,7 @@ const MIN_SEARCH_LENGTH = 2;
 @Component({
   selector: 'app-past-einab-form',
   standalone: true,
-  imports: [SkeletonComponent, SkeletonRegionDirective, FormsModule, ButtonModule, CheckboxModule, DatePickerModule, InputTextModule, SelectModule, TextareaModule],
+  imports: [CopyIdButtonComponent, SkeletonComponent, SkeletonRegionDirective, FormsModule, ButtonModule, CheckboxModule, DatePickerModule, InputTextModule, SelectModule, TextareaModule],
   templateUrl: './past-einab-form.component.html',
   styleUrl: './past-einab-form.component.scss'
 })

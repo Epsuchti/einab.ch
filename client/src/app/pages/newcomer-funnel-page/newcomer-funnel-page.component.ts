@@ -26,6 +26,7 @@ import { MessageService } from 'primeng/api';
 import { NewcomerFunnelStepperComponent, newcomerStepLabel } from './newcomer-funnel-stepper.component';
 import { NewcomerNeedsComponent } from './newcomer-needs.component';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
+import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 
 /**
  * Newcomer funnel of the Bezirk. Admins (CAN_MANAGE_USERS) see the people at each step,
@@ -34,7 +35,7 @@ import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton'
 @Component({
   selector: 'app-newcomer-funnel-page',
   standalone: true,
-  imports: [SkeletonComponent, SkeletonRegionDirective, CommonModule, FormsModule, RouterLink, ZurichDateTimePipe, ButtonModule, CardModule, SelectModule, TagModule, NewcomerFunnelStepperComponent, NewcomerNeedsComponent],
+  imports: [CopyIdButtonComponent, SkeletonComponent, SkeletonRegionDirective, CommonModule, FormsModule, RouterLink, ZurichDateTimePipe, ButtonModule, CardModule, SelectModule, TagModule, NewcomerFunnelStepperComponent, NewcomerNeedsComponent],
   templateUrl: './newcomer-funnel-page.component.html',
   styleUrl: './newcomer-funnel-page.component.scss'
 })

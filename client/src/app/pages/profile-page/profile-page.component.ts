@@ -17,11 +17,12 @@ import { I18nService } from '../../core/i18n.service';
 import { PushNotificationService } from '../../core/push-notification.service';
 import { SessionService } from '../../core/session.service';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
+import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 
 @Component({
   selector: 'app-profile-page',
   standalone: true,
-  imports: [SkeletonComponent, SkeletonRegionDirective, CommonModule, RouterLink, ReactiveFormsModule, ButtonModule, CardModule, InputTextModule],
+  imports: [CopyIdButtonComponent, SkeletonComponent, SkeletonRegionDirective, CommonModule, RouterLink, ReactiveFormsModule, ButtonModule, CardModule, InputTextModule],
   templateUrl: './profile-page.component.html',
   styleUrl: './profile-page.component.scss'
 })

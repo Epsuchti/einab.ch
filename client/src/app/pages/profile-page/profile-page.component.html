@@ -34,7 +34,7 @@
         @if (sessionService.session()?.displayName; as name) {
           <div><dt>{{ i18n.t('profile.name') }}</dt><dd>{{ name }}</dd></div>
         }
-        <div><dt>{{ i18n.t('profile.foodsharingId') }}</dt><dd>{{ sessionService.foodsharingId() }}</dd></div>
+        <div><dt>{{ i18n.t('profile.foodsharingId') }}</dt><dd>{{ sessionService.foodsharingId() }}<app-copy-id-button [value]="sessionService.foodsharingId()" /></dd></div>
         @if (sessionService.session()?.bezirk?.name; as bezirk) {
           <div><dt>{{ i18n.t('bezirk.label') }}</dt><dd>{{ bezirk }}</dd></div>
         }
