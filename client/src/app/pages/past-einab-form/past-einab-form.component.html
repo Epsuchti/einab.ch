@@ -8,7 +8,7 @@
           <span class="past-einab__avatar" aria-hidden="true">{{ initials(selected.name) }}</span>
           <div class="past-einab__person-text">
             <strong>{{ selected.name }}</strong>
-            <small>ID {{ selected.foodsharingId }}</small>
+            <small>ID {{ selected.foodsharingId }}<app-copy-id-button [value]="selected.foodsharingId" /></small>
           </div>
           <button type="button" class="link-button" (click)="changePerson()">{{ i18n.t('pastEinAb.change') }}</button>
         </div>

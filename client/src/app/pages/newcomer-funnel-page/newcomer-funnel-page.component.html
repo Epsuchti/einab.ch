@@ -92,7 +92,7 @@
                   <li class="funnel-person" [class.funnel-person--stalled]="user.stalled">
                     <div class="funnel-person__name">
                       <a [routerLink]="bezirkContext.route('admin')" [queryParams]="{ userSearch: user.foodsharingId }">{{ user.name }}</a>
-                      <small>FS-ID {{ user.foodsharingId }}</small>
+                      <small>FS-ID {{ user.foodsharingId }}<app-copy-id-button [value]="user.foodsharingId" /></small>
                     </div>
                     <div class="funnel-person__facts">
                       <span>{{ i18n.t('funnel.person.einAbs').replace('{counted}', '' + user.countedEinAbs).replace('{upcoming}', '' + user.upcomingEinAbs) }}</span>

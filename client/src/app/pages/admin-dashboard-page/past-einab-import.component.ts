@@ -19,6 +19,7 @@ import { ButtonModule } from 'primeng/button';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { TagModule } from 'primeng/tag';
 import { MessageService } from 'primeng/api';
+import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 
 type RowFilter = 'ALL' | 'CREATE' | 'SKIP' | 'NEEDS_ATTENTION';
 
@@ -30,7 +31,7 @@ const PROGRESS_POLL_MS = 3000;
 @Component({
   selector: 'app-past-einab-import',
   standalone: true,
-  imports: [CommonModule, ButtonModule, ProgressBarModule, TagModule],
+  imports: [CopyIdButtonComponent, CommonModule, ButtonModule, ProgressBarModule, TagModule],
   templateUrl: './past-einab-import.component.html',
   styleUrl: './past-einab-import.component.scss'
 })

@@ -67,7 +67,7 @@
           <div class="support-item__who">
             <strong>{{ request.userName || i18n.t('adminSupport.unknownName') }}</strong>
             <small>
-              ID {{ request.foodsharingId }}@if (request.bezirkName) { · {{ request.bezirkName }}}
+              ID {{ request.foodsharingId }}<app-copy-id-button [value]="request.foodsharingId" />@if (request.bezirkName) { · {{ request.bezirkName }}}
               @if (!request.signedIn) { · <span class="support-item__unverified">{{ i18n.t('adminSupport.notSignedIn') }}</span> }
             </small>
           </div>

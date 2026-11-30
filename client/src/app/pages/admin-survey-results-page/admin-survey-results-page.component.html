@@ -128,7 +128,7 @@
                     <span class="survey-avatar" aria-hidden="true">{{ initials(reply.row.name, reply.row.foodsharingId) }}</span>
                     <div class="survey-reply-person">
                       <strong>{{ reply.row.name || reply.row.foodsharingId }}</strong>
-                      <span class="survey-hint">{{ reply.row.foodsharingId }} · {{ reply.row.submittedAt | zurichDateTime }}</span>
+                      <span class="survey-hint">{{ reply.row.foodsharingId }}<app-copy-id-button [value]="reply.row.foodsharingId" /> · {{ reply.row.submittedAt | zurichDateTime }}</span>
                     </div>
                     <span class="survey-reply-number">#{{ reply.number }}</span>
                   </header>
@@ -186,7 +186,7 @@
               <ng-template pTemplate="body" let-row>
                 <tr>
                   <td class="survey-nowrap" [attr.data-label]="i18n.t('surveys.submittedAt')">{{ row.submittedAt | zurichDateTime }}</td>
-                  <td class="survey-nowrap" [attr.data-label]="i18n.t('surveys.respondent')"><strong>{{ row.name }}</strong><div class="survey-hint">{{ row.foodsharingId }}</div></td>
+                  <td class="survey-nowrap" [attr.data-label]="i18n.t('surveys.respondent')"><strong>{{ row.name }}</strong><div class="survey-hint">{{ row.foodsharingId }}<app-copy-id-button [value]="row.foodsharingId" /></div></td>
                   @for (question of results.questions; track question.id) {
                     <td class="survey-answer-cell" [attr.data-label]="question.label">
                       @if (question.type === SurveyQuestionType.Boolean && cell(row, question.id, question.type) !== '-') {

@@ -9,7 +9,7 @@
               <span class="slot-entry__avatar" aria-hidden="true">{{ initials(slot.bookingUser.name) }}</span>
               <div class="slot-entry__who">
                 <strong>{{ slot.bookingUser.name }}</strong>
-                <small><i class="pi pi-id-card" aria-hidden="true"></i>ID {{ slot.bookingUser.foodsharingId }}</small>
+                <small><i class="pi pi-id-card" aria-hidden="true"></i>ID {{ slot.bookingUser.foodsharingId }}<app-copy-id-button [value]="slot.bookingUser.foodsharingId" /></small>
               </div>
               <p-tag [severity]="slot.status === SlotStatus.Booked || slot.status === SlotStatus.Done ? 'success' : slot.status === SlotStatus.Cancelled ? 'danger' : 'secondary'" [value]="i18n.statusLabel(slot.status)"></p-tag>
             </div>
@@ -341,7 +341,7 @@
   <form class="stack-form" [formGroup]="commentForm">
     <dl class="kv-list">
       <dt>{{ i18n.t('common.name') }}</dt>
-      <dd>{{ commentTarget()?.bookingUser?.name }} (ID {{ commentTarget()?.bookingUser?.foodsharingId }})</dd>
+      <dd>{{ commentTarget()?.bookingUser?.name }} (ID {{ commentTarget()?.bookingUser?.foodsharingId }}<app-copy-id-button [value]="commentTarget()?.bookingUser?.foodsharingId" />)</dd>
       @if (commentEinAb(); as einab) {
         <dt>{{ i18n.t('teacher.einabColumn') }}</dt>
         <dd>{{ i18n.categoryLabel(einab.category) }}@if (einab.businessName) { · {{ einab.businessName }}}, {{ einab.startDateTime | zurichDateTime }}</dd>

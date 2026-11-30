@@ -48,11 +48,12 @@ import { ConfirmationService, MenuItem, MessageService } from 'primeng/api';
 import { NewcomerFunnelWidgetComponent } from '../newcomer-funnel-page/newcomer-funnel-widget.component';
 import { PastEinAbFormComponent } from '../past-einab-form/past-einab-form.component';
 import { SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent } from '../../core/skeleton';
+import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 
 @Component({
   selector: 'app-teacher-dashboard-page',
   standalone: true,
-  imports: [SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent,
+  imports: [CopyIdButtonComponent, SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent,
     RouterLink,
     CommonModule,
     NgTemplateOutlet,
