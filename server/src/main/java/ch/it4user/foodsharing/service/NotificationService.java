@@ -230,8 +230,8 @@ public class NotificationService {
         }
         Integer minimumPickupCount = einAb.getMinimumPickupCount();
         return minimumPickupCount == null
-                || slotRepository.countByBookingUserAndStatusAndEinAbBezirkExcludingIgnoredCategories(
-                user, SlotStatus.DONE, bezirk) >= minimumPickupCount;
+                || slotRepository.countPastEinAbsInBezirkExcludingIgnoredCategories(
+                user, bezirk, java.time.Instant.now()) >= minimumPickupCount;
     }
 
     private User requireCurrentUser() {

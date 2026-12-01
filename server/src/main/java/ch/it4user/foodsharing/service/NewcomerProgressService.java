@@ -396,7 +396,8 @@ public class NewcomerProgressService {
                 && lastActivityAt.isBefore(now.minus(STALLED_AFTER));
 
         // Inputs of the remaining booking rules (minimum pickups, one EinAb per giver, one place per EinAb), as PublicService checks them.
-        int doneEinAbs = (int) relevant.stream().filter(slot -> slot.getStatus() == SlotStatus.DONE).count();
+        // Experience for "Erforderliche Erfahrung": EinAbs that are over, booked or done (attended bookings stay BOOKED).
+        int doneEinAbs = counted.size();
         Set<UUID> bookedTeacherIds = relevant.stream()
                 .map(Slot::getTeacher)
                 .filter(java.util.Objects::nonNull)
