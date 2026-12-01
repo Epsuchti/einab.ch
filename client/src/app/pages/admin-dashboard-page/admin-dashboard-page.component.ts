@@ -205,6 +205,8 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly onlyThreePickups = signal(false);
   /** With "Bereit zum Verifizieren": only people an admin still has to act on. */
   protected readonly openTodosOnly = signal(false);
+  /** "Probleme": people who are stuck (Fairteiler visit or an EinAb-Geber:in comment missing). */
+  protected readonly problemsOnly = signal(false);
   protected readonly activeOnly = signal(true);
   protected readonly unverifiedOnly = signal(true);
   protected readonly selectedBezirkFilter = signal('');
@@ -296,6 +298,7 @@ export class AdminDashboardPageComponent implements OnInit {
       size: this.pageSize,
       threePickupsOnly: this.onlyThreePickups(),
       openTodosOnly: this.onlyThreePickups() && this.openTodosOnly(),
+      problemsOnly: this.problemsOnly(),
       activeOnly: this.activeOnly(),
       unverifiedOnly: this.unverifiedOnly(),
       unassigned: selectedBezirkFilter === AdminDashboardPageComponent.UNASSIGNED_BEZIRK,
@@ -484,6 +487,11 @@ export class AdminDashboardPageComponent implements OnInit {
 
   setOnlyThreePickups(checked: boolean): void {
     this.onlyThreePickups.set(checked);
+    this.loadUsersPage(0);
+  }
+
+  setProblemsOnly(checked: boolean): void {
+    this.problemsOnly.set(checked);
     this.loadUsersPage(0);
   }
 

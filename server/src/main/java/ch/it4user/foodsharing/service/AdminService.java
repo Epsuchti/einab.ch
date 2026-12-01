@@ -318,7 +318,8 @@ public class AdminService {
                                    boolean threePickupsOnly,
                                    boolean activeOnly,
                                    boolean unverifiedOnly,
-                                   boolean openTodosOnly) {
+                                   boolean openTodosOnly,
+                                   boolean problemsOnly) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         String normalizedSearch = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
@@ -337,6 +338,7 @@ public class AdminService {
                 .filter(user -> !unverifiedOnly || !user.isVerified())
                 .filter(user -> !threePickupsOnly || isReadyToVerify(user, bezirk, bookingsByUser, commentsByUser))
                 .filter(user -> !openTodosOnly || isOpenTodo(user, bezirk, bookingsByUser, commentsByUser, today))
+                .filter(user -> !problemsOnly || hasProblem(user, bezirk, bookingsByUser, commentsByUser))
                 .sorted(Comparator
                         .comparing((User user) -> latestPickupAt(bookingsByUser.getOrDefault(user.getId(), List.of())),
                                 Comparator.nullsLast(Comparator.reverseOrder()))
@@ -355,15 +357,20 @@ public class AdminService {
                 .collect(Collectors.toSet());
         Map<UUID, LocalDate> waitingUntilByUser = new java.util.HashMap<>();
         Set<UUID> fairteilerMissingUserIds = new HashSet<>();
+        Set<UUID> commentMissingUserIds = new HashSet<>();
         for (User user : bookingUsers.getContent()) {
             waitingUntil(commentsByUser.getOrDefault(user.getId(), List.of()), today)
                     .ifPresent(until -> waitingUntilByUser.put(user.getId(), until));
             if (isFairteilerMissing(user, bezirk, bookingsByUser.getOrDefault(user.getId(), List.of()))) {
                 fairteilerMissingUserIds.add(user.getId());
             }
+            if (isCommentMissing(user, bezirk, bookingsByUser.getOrDefault(user.getId(), List.of()),
+                    commentsByUser.getOrDefault(user.getId(), List.of()))) {
+                commentMissingUserIds.add(user.getId());
+            }
         }
         return new AdminUsersView(bookingUsers, bookingsByUser, commentsByUser, readyToVerifyUserIds,
-                waitingUntilByUser, fairteilerMissingUserIds);
+                waitingUntilByUser, fairteilerMissingUserIds, commentMissingUserIds);
     }
 
     /** Person search of the admin past EinAb form: at most 10 people of the Bezirk or without a Bezirk. */
@@ -526,6 +533,40 @@ public class AdminService {
                 && !isFairteilerMissing(user, selectedBezirk, bookingsByUser.getOrDefault(user.getId(), List.of()));
     }
 
+    /** "Probleme": the person is stuck and needs someone to act (Fairteiler visit or a comment missing). */
+    private boolean hasProblem(User user,
+                               Bezirk selectedBezirk,
+                               Map<UUID, List<Slot>> bookingsByUser,
+                               Map<UUID, List<BookingComment>> commentsByUser) {
+        List<Slot> bookings = bookingsByUser.getOrDefault(user.getId(), List.of());
+        return isFairteilerMissing(user, selectedBezirk, bookings)
+                || isCommentMissing(user, selectedBezirk, bookings, commentsByUser.getOrDefault(user.getId(), List.of()));
+    }
+
+    /**
+     * Not verified yet and the Bezirk's EinAb limit is reached with past EinAbs, but at least one EinAb-Geber:in of
+     * those EinAbs has not commented on the person yet, so the person cannot become ready to verify.
+     */
+    private boolean isCommentMissing(User user, Bezirk selectedBezirk, List<Slot> bookings, List<BookingComment> comments) {
+        if (user.isVerified()) {
+            return false;
+        }
+        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
+        List<Slot> counted = countedPastEinAbs(bookings, bezirk, Instant.now());
+        return counted.size() >= requiredDonePickups(user, selectedBezirk) && !allTeachersCommented(counted, comments);
+    }
+
+    /** Every EinAb-Geber:in of these EinAbs left at least one comment (admin comments do not count). */
+    private static boolean allTeachersCommented(List<Slot> einAbs, List<BookingComment> comments) {
+        Set<UUID> commentingTeacherIds = comments.stream()
+                .filter(comment -> !comment.isAdminComment())
+                .map(comment -> comment.getTeacher().getId())
+                .collect(Collectors.toSet());
+        return einAbs.stream()
+                .map(slot -> slot.getEinAb().getTeacher().getId())
+                .allMatch(commentingTeacherIds::contains);
+    }
+
     private static boolean fairteilerRequired(Bezirk bezirk) {
         return bezirk != null && bezirk.isRequireFairteilerVisitByThirdEinAb();
     }
@@ -574,13 +615,7 @@ public class AdminService {
         if (fairteilerRequired(bezirk) && !hasPastFairteilerVisit(bookings, now)) {
             return false;
         }
-        Set<UUID> commentingTeacherIds = commentsByUser.getOrDefault(user.getId(), List.of()).stream()
-                .filter(comment -> !comment.isAdminComment())
-                .map(comment -> comment.getTeacher().getId())
-                .collect(Collectors.toSet());
-        return counted.stream()
-                .map(slot -> slot.getEinAb().getTeacher().getId())
-                .allMatch(commentingTeacherIds::contains);
+        return allTeachersCommented(counted, commentsByUser.getOrDefault(user.getId(), List.of()));
     }
 
     /**
@@ -605,6 +640,7 @@ public class AdminService {
                                  Map<UUID, List<BookingComment>> commentsByUser,
                                  Set<UUID> readyToVerifyUserIds,
                                  Map<UUID, LocalDate> waitingUntilByUser,
-                                 Set<UUID> fairteilerMissingUserIds) {
+                                 Set<UUID> fairteilerMissingUserIds,
+                                 Set<UUID> commentMissingUserIds) {
     }
 }
