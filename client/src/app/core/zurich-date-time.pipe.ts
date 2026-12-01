@@ -8,7 +8,7 @@ import { I18nService } from './i18n.service';
  * - `short`: same as `medium`, e.g. "13.11.2026, 18:00".
  * - `date`: date without time, e.g. "13.11.2026".
  * - `time`: time only, e.g. "18:00".
- * - `day`: "heute" / "morgen" or the weekday with day and month name, e.g. "Fr., 13. November" (for group headings).
+ * - `day`: "Heute" / "Morgen", otherwise the date, e.g. "13.11.2026" (for group headings).
  */
 export type ZurichDateTimeVariant = 'short' | 'medium' | 'date' | 'time' | 'day';
 
@@ -31,8 +31,6 @@ export class ZurichDateTimePipe implements PipeTransform {
 
     const locale = this.i18n.language() === 'en' ? 'en-CH' : 'de-CH';
     const timeZone = 'Europe/Zurich';
-    const sameYear = zurichYear(date) === zurichYear(new Date());
-    const year = sameYear ? undefined : 'numeric';
 
     const numericDate: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric', timeZone };
 
@@ -49,17 +47,13 @@ export class ZurichDateTimePipe implements PipeTransform {
         if (offset === 1) {
           return capitalize(this.i18n.t('common.tomorrow'));
         }
-        return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year, timeZone }).format(date);
+        return new Intl.DateTimeFormat(locale, numericDate).format(date);
       }
       case 'short':
       default:
         return new Intl.DateTimeFormat(locale, { ...numericDate, hour: '2-digit', minute: '2-digit' }).format(date);
     }
   }
-}
-
-function zurichYear(date: Date): string {
-  return new Intl.DateTimeFormat('de-CH', { year: 'numeric', timeZone: 'Europe/Zurich' }).format(date);
 }
 
 /** Calendar date in Zurich as YYYY-MM-DD, for grouping and comparing days. */
