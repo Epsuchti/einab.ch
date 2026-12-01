@@ -90,6 +90,23 @@ public interface SlotRepository extends JpaRepository<Slot, UUID> {
             )
           )
           and (
+            :bookingUser is null
+            or s.einAb.minimumPickupCount is null
+            or s.einAb.minimumPickupCount <= 0
+            or s.einAb.category member of s.einAb.bezirk.ignoredCategories
+            or (
+              select count(experienceSlot) from Slot experienceSlot
+              where experienceSlot.bookingUser = :bookingUser
+                and experienceSlot.status in (
+                  ch.it4user.foodsharing.domain.enumtype.SlotStatus.BOOKED,
+                  ch.it4user.foodsharing.domain.enumtype.SlotStatus.DONE
+                )
+                and experienceSlot.einAb.bezirk = :bezirk
+                and experienceSlot.einAb.startDateTime < s.einAb.startDateTime
+                and experienceSlot.einAb.category not member of experienceSlot.einAb.bezirk.ignoredCategories
+            ) >= s.einAb.minimumPickupCount
+          )
+          and (
             :searchPattern is null
             or lower(s.einAb.teacher.name) like :searchPattern
             or lower(coalesce(s.einAb.publicLocation, '')) like :searchPattern

@@ -1176,7 +1176,7 @@
   "slots.allCategories": "Alle",
   "slots.emptyFiltered": "Keine EinAbs passen zu deinen Filtern.",
   "slots.resetFilters": "Filter zurücksetzen",
-  "slots.onlyBookableHint": "Du siehst nur EinAbs, die du mit deiner Erfahrung buchen kannst.",
+  "slots.onlyBookableHint": "Du siehst nur EinAbs, die zu deiner Erfahrung passen und die du noch nicht gemacht hast.",
   "slots.withFairteiler": "mit Fairteiler",
   "slots.freeOne": "1 Platz frei",
   "slots.freeMany": "{0} Plätze frei",

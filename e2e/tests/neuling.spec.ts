@@ -76,7 +76,7 @@ test('Neuling: EinAb finden, buchen und stornieren', async ({ page }, testInfo) 
 
   await step(shots, 'freie-einabs-als-neuling', async () => {
     await openNav(page, 'Freie EinAbs');
-    await expect(page.getByText('Du siehst nur EinAbs, die du mit deiner Erfahrung buchen kannst.')).toBeVisible();
+    await expect(page.getByText('Du siehst nur EinAbs, die zu deiner Erfahrung passen und die du noch nicht gemacht hast.')).toBeVisible();
   });
 
   await step(shots, 'einab-details-als-neuling', async () => {

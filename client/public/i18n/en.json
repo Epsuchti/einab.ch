@@ -1176,7 +1176,7 @@
   "slots.allCategories": "All",
   "slots.emptyFiltered": "No EinAbs match your filters.",
   "slots.resetFilters": "Reset filters",
-  "slots.onlyBookableHint": "You only see EinAbs you can book with your experience.",
+  "slots.onlyBookableHint": "You only see EinAbs that match your experience and that you haven't done yet.",
   "slots.withFairteiler": "with Fairteiler",
   "slots.freeOne": "1 place free",
   "slots.freeMany": "{0} places free",
