@@ -203,6 +203,8 @@ export class AdminDashboardPageComponent implements OnInit {
     value: chat.id
   })));
   protected readonly onlyThreePickups = signal(false);
+  /** With "Bereit zum Verifizieren": only people an admin still has to act on. */
+  protected readonly openTodosOnly = signal(false);
   protected readonly activeOnly = signal(true);
   protected readonly unverifiedOnly = signal(true);
   protected readonly selectedBezirkFilter = signal('');
@@ -293,6 +295,7 @@ export class AdminDashboardPageComponent implements OnInit {
       page,
       size: this.pageSize,
       threePickupsOnly: this.onlyThreePickups(),
+      openTodosOnly: this.onlyThreePickups() && this.openTodosOnly(),
       activeOnly: this.activeOnly(),
       unverifiedOnly: this.unverifiedOnly(),
       unassigned: selectedBezirkFilter === AdminDashboardPageComponent.UNASSIGNED_BEZIRK,
@@ -481,6 +484,11 @@ export class AdminDashboardPageComponent implements OnInit {
 
   setOnlyThreePickups(checked: boolean): void {
     this.onlyThreePickups.set(checked);
+    this.loadUsersPage(0);
+  }
+
+  setOpenTodosOnly(checked: boolean): void {
+    this.openTodosOnly.set(checked);
     this.loadUsersPage(0);
   }
 

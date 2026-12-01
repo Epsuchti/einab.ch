@@ -317,7 +317,8 @@ public class AdminService {
                                    int size,
                                    boolean threePickupsOnly,
                                    boolean activeOnly,
-                                   boolean unverifiedOnly) {
+                                   boolean unverifiedOnly,
+                                   boolean openTodosOnly) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         String normalizedSearch = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
@@ -329,11 +330,13 @@ public class AdminService {
                 : userRepository.findAllByBezirk(bezirk);
         Map<UUID, List<Slot>> bookingsByUser = groupBookings(users, bezirk, allBezirke);
         Map<UUID, List<BookingComment>> commentsByUser = groupComments(users);
+        LocalDate today = LocalDate.now(ZURICH);
         List<User> sortedUsers = users.stream()
                 .filter(user -> matchesSearch(user, normalizedSearch))
                 .filter(user -> !activeOnly || user.isActive())
                 .filter(user -> !unverifiedOnly || !user.isVerified())
                 .filter(user -> !threePickupsOnly || isReadyToVerify(user, bezirk, bookingsByUser, commentsByUser))
+                .filter(user -> !openTodosOnly || isOpenTodo(user, bezirk, bookingsByUser, commentsByUser, today))
                 .sorted(Comparator
                         .comparing((User user) -> latestPickupAt(bookingsByUser.getOrDefault(user.getId(), List.of())),
                                 Comparator.nullsLast(Comparator.reverseOrder()))
@@ -350,7 +353,6 @@ public class AdminService {
                 .filter(user -> isReadyToVerify(user, bezirk, bookingsByUser, commentsByUser))
                 .map(User::getId)
                 .collect(Collectors.toSet());
-        LocalDate today = LocalDate.now(ZURICH);
         Map<UUID, LocalDate> waitingUntilByUser = new java.util.HashMap<>();
         Set<UUID> fairteilerMissingUserIds = new HashSet<>();
         for (User user : bookingUsers.getContent()) {
@@ -501,25 +503,49 @@ public class AdminService {
 
     /**
      * The Bezirk requires a Fairteiler visit, the person is not verified yet and has reached the Bezirk's EinAb limit
-     * (booked or done, without ignored categories), but none of their EinAbs includes a Fairteiler visit.
+     * with past EinAbs, but none of their past EinAbs included a Fairteiler visit.
      */
     private boolean isFairteilerMissing(User user, Bezirk selectedBezirk, List<Slot> bookings) {
         Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
-        if (bezirk == null || !bezirk.isRequireFairteilerVisitByThirdEinAb() || user.isVerified()) {
+        if (!fairteilerRequired(bezirk) || user.isVerified()) {
             return false;
         }
-        List<Slot> counting = bookings.stream()
+        Instant now = Instant.now();
+        return countedPastEinAbs(bookings, bezirk, now).size() >= requiredDonePickups(user, selectedBezirk)
+                && !hasPastFairteilerVisit(bookings, now);
+    }
+
+    /** An admin still has to act: not waiting for the user, no verification message sent yet, no missing Fairteiler visit. */
+    private boolean isOpenTodo(User user,
+                               Bezirk selectedBezirk,
+                               Map<UUID, List<Slot>> bookingsByUser,
+                               Map<UUID, List<BookingComment>> commentsByUser,
+                               LocalDate today) {
+        return user.getVerificationMessageSentAt() == null
+                && waitingUntil(commentsByUser.getOrDefault(user.getId(), List.of()), today).isEmpty()
+                && !isFairteilerMissing(user, selectedBezirk, bookingsByUser.getOrDefault(user.getId(), List.of()));
+    }
+
+    private static boolean fairteilerRequired(Bezirk bezirk) {
+        return bezirk != null && bezirk.isRequireFairteilerVisitByThirdEinAb();
+    }
+
+    /** Past EinAbs that count (booked or done, start in the past), without the Bezirk's ignored categories. */
+    private static List<Slot> countedPastEinAbs(List<Slot> bookings, Bezirk bezirk, Instant now) {
+        Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> ignored = bezirk == null ? Set.of() : bezirk.getIgnoredCategories();
+        return bookings.stream()
                 .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
-                .toList();
-        boolean hasFairteilerVisit = counting.stream().anyMatch(slot -> slot.getEinAb().isVisitFairteiler());
-        if (hasFairteilerVisit) {
-            return false;
-        }
-        Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> ignored = bezirk.getIgnoredCategories();
-        long countedEinAbs = counting.stream()
+                .filter(slot -> slot.getEinAb().getStartDateTime().isBefore(now))
                 .filter(slot -> !ignored.contains(slot.getEinAb().getCategory()))
-                .count();
-        return countedEinAbs >= Math.max(1, bezirk.getMaxActiveBookingsPerUser());
+                .toList();
+    }
+
+    /** A past EinAb with a Fairteiler visit; like the booking rule, it also counts in an ignored category. */
+    private static boolean hasPastFairteilerVisit(List<Slot> bookings, Instant now) {
+        return bookings.stream()
+                .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
+                .filter(slot -> slot.getEinAb().getStartDateTime().isBefore(now))
+                .anyMatch(slot -> slot.getEinAb().isVisitFairteiler());
     }
 
     private java.time.Instant latestPickupAt(List<Slot> bookings) {
@@ -530,33 +556,29 @@ public class AdminService {
                 .orElse(null);
     }
 
-    /** The "Bereit zum Verifizieren" condition: enough DONE EinAbs, each commented on by its EinAb-Geber:in. */
+    /**
+     * The "Bereit zum Verifizieren" condition: enough past EinAbs (as many as the Bezirk's limit, without ignored
+     * categories), each commented on by its EinAb-Geber:in, and a past Fairteiler visit when the Bezirk requires one.
+     */
     private boolean isReadyToVerify(User user,
                                     Bezirk selectedBezirk,
                                     Map<UUID, List<Slot>> bookingsByUser,
                                     Map<UUID, List<BookingComment>> commentsByUser) {
-        return hasThreeCommentedPickups(
-                requiredDonePickups(user, selectedBezirk),
-                bookingsByUser.getOrDefault(user.getId(), List.of()),
-                commentsByUser.getOrDefault(user.getId(), List.of()));
-    }
-
-    /**
-     * True when the user has at least {@code requiredPickups} successful (DONE) EinAbs and
-     * every teacher of those EinAbs has left at least one comment on the user.
-     */
-    private boolean hasThreeCommentedPickups(int requiredPickups, List<Slot> bookings, List<BookingComment> comments) {
-        List<Slot> doneBookings = bookings.stream()
-                .filter(slot -> slot.getStatus() == SlotStatus.DONE)
-                .toList();
-        if (doneBookings.size() < requiredPickups) {
+        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
+        List<Slot> bookings = bookingsByUser.getOrDefault(user.getId(), List.of());
+        Instant now = Instant.now();
+        List<Slot> counted = countedPastEinAbs(bookings, bezirk, now);
+        if (counted.size() < requiredDonePickups(user, selectedBezirk)) {
             return false;
         }
-        Set<UUID> commentingTeacherIds = comments.stream()
+        if (fairteilerRequired(bezirk) && !hasPastFairteilerVisit(bookings, now)) {
+            return false;
+        }
+        Set<UUID> commentingTeacherIds = commentsByUser.getOrDefault(user.getId(), List.of()).stream()
                 .filter(comment -> !comment.isAdminComment())
                 .map(comment -> comment.getTeacher().getId())
                 .collect(Collectors.toSet());
-        return doneBookings.stream()
+        return counted.stream()
                 .map(slot -> slot.getEinAb().getTeacher().getId())
                 .allMatch(commentingTeacherIds::contains);
     }

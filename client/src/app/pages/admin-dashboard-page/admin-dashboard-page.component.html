@@ -10,56 +10,71 @@
 
   @if (activeTab() === 'users') {
   <p-card class="admin-users-card page-card--flat">
-    <div class="admin-users-toolbar">
-      <label>
-        {{ i18n.t('bezirk.label') }}
-        <p-select
-          [options]="userFilterOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [ngModel]="selectedBezirkFilter()"
-          (ngModelChange)="setBezirkFilter($event)"
-          appendTo="body"
+    <div class="admin-users-toolbar admin-users-toolbar--stacked">
+      <div class="admin-users-toolbar__fields">
+        <label>
+          {{ i18n.t('bezirk.label') }}
+          <p-select
+            [options]="userFilterOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ngModel]="selectedBezirkFilter()"
+            (ngModelChange)="setBezirkFilter($event)"
+            appendTo="body"
+          >
+          </p-select>
+        </label>
+        <label class="admin-users-toolbar__search">
+          {{ i18n.t('admin.searchUsers') }}
+          <input
+            pInputText
+            type="search"
+            [ngModel]="userSearch()"
+            (ngModelChange)="setUserSearch($event)"
+            [placeholder]="i18n.t('admin.searchUsersPlaceholder')"
+          />
+        </label>
+        <span class="admin-users-count"
+          >{{ usersPage()?.totalElements ?? 0 }} {{ i18n.t('admin.users') }}</span
         >
-        </p-select>
-      </label>
-      <label>
-        {{ i18n.t('admin.searchUsers') }}
-        <input
-          pInputText
-          type="search"
-          [ngModel]="userSearch()"
-          (ngModelChange)="setUserSearch($event)"
-          [placeholder]="i18n.t('admin.searchUsersPlaceholder')"
-        />
-      </label>
-      <label class="filter-toggle">
-        <p-checkbox
-          [binary]="true"
-          [ngModel]="activeOnly()"
-          (onChange)="setActiveOnly($event.checked)"
-        ></p-checkbox>
-        <span>{{ i18n.t('admin.onlyActiveUsers') }}</span>
-      </label>
-      <label class="filter-toggle">
-        <p-checkbox
-          [binary]="true"
-          [ngModel]="unverifiedOnly()"
-          (onChange)="setUnverifiedOnly($event.checked)"
-        ></p-checkbox>
-        <span>{{ i18n.t('admin.onlyUnverifiedUsers') }}</span>
-      </label>
-      <label class="filter-toggle">
-        <p-checkbox
-          [binary]="true"
-          [ngModel]="onlyThreePickups()"
-          (onChange)="setOnlyThreePickups($event.checked)"
-        ></p-checkbox>
-        <span>{{ i18n.t('admin.onlyThreePickups') }}</span>
-      </label>
-      <span class="admin-users-count"
-        >{{ usersPage()?.totalElements ?? 0 }} {{ i18n.t('admin.users') }}</span
-      >
+      </div>
+      <div class="admin-users-filters" role="group" [attr.aria-label]="i18n.t('admin.filters')">
+        <span class="admin-users-filters__label"><i class="pi pi-filter" aria-hidden="true"></i>{{ i18n.t('admin.filters') }}</span>
+        <label class="filter-toggle admin-filter-chip">
+          <p-checkbox
+            [binary]="true"
+            [ngModel]="activeOnly()"
+            (onChange)="setActiveOnly($event.checked)"
+          ></p-checkbox>
+          <span>{{ i18n.t('admin.onlyActiveUsers') }}</span>
+        </label>
+        <label class="filter-toggle admin-filter-chip">
+          <p-checkbox
+            [binary]="true"
+            [ngModel]="unverifiedOnly()"
+            (onChange)="setUnverifiedOnly($event.checked)"
+          ></p-checkbox>
+          <span>{{ i18n.t('admin.onlyUnverifiedUsers') }}</span>
+        </label>
+        <label class="filter-toggle admin-filter-chip">
+          <p-checkbox
+            [binary]="true"
+            [ngModel]="onlyThreePickups()"
+            (onChange)="setOnlyThreePickups($event.checked)"
+          ></p-checkbox>
+          <span>{{ i18n.t('admin.onlyThreePickups') }}</span>
+        </label>
+        @if (onlyThreePickups()) {
+          <label class="filter-toggle admin-filter-chip" [attr.title]="i18n.t('admin.openTodosOnlyHelp')">
+            <p-checkbox
+              [binary]="true"
+              [ngModel]="openTodosOnly()"
+              (onChange)="setOpenTodosOnly($event.checked)"
+            ></p-checkbox>
+            <span>{{ i18n.t('admin.openTodosOnly') }}</span>
+          </label>
+        }
+      </div>
     </div>
 
     @if (usersLoading()) {

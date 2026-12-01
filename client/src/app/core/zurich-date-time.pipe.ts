@@ -3,9 +3,9 @@ import { Pipe, PipeTransform, inject } from '@angular/core';
 import { I18nService } from './i18n.service';
 
 /**
- * Dates always show as "13.11.2026" (no weekday, always with the year).
- * - `medium` (default): date and time, e.g. "13.11.2026, 18:00".
- * - `short`: same as `medium`, e.g. "13.11.2026, 18:00".
+ * Dates always show as "13.11.2026" (no weekday, always with the year), and never with a comma before the time.
+ * - `medium` (default): date and time, e.g. "13.11.2026 18:00".
+ * - `short`: same as `medium`, e.g. "13.11.2026 18:00".
  * - `date`: date without time, e.g. "13.11.2026".
  * - `time`: time only, e.g. "18:00".
  * - `day`: "Heute" / "Morgen", otherwise the date, e.g. "13.11.2026" (for group headings).
@@ -33,9 +33,11 @@ export class ZurichDateTimePipe implements PipeTransform {
     const timeZone = 'Europe/Zurich';
     const numericDate: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric', timeZone };
 
+    const time = () => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone }).format(date);
+
     switch (variant) {
       case 'time':
-        return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone }).format(date);
+        return time();
       case 'date':
         return new Intl.DateTimeFormat(locale, numericDate).format(date);
       case 'day': {
@@ -50,7 +52,8 @@ export class ZurichDateTimePipe implements PipeTransform {
       }
       case 'short':
       default:
-        return new Intl.DateTimeFormat(locale, { ...numericDate, hour: '2-digit', minute: '2-digit' }).format(date);
+        // Date and time put together by hand: Intl adds a comma between them ("13.11.2026, 18:00").
+        return `${new Intl.DateTimeFormat(locale, numericDate).format(date)} ${time()}`;
     }
   }
 }

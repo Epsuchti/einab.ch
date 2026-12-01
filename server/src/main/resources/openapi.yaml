@@ -1632,6 +1632,13 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: openTodosOnly
+          in: query
+          required: false
+          description: Only people an admin still has to act on - not waiting for the user, no verification message sent yet and no missing Fairteiler visit.
+          schema:
+            type: boolean
+            default: false
         - name: activeOnly
           in: query
           required: false

@@ -1661,3 +1661,107 @@
 :host ::ng-deep tr.admin-user-details-row.admin-user--waiting .admin-user-sticky-bar {
   background: #fff7d6;
 }
+
+/* Opened "Wartet auf Person" card on phones: the pinned header is yellow too. */
+.admin-user-card.admin-user--waiting .admin-user-card__header--sticky {
+  background: #fff7d6;
+}
+
+/* User list header: Bezirk, search and count in the first row, the filters as chips in their own row below. */
+.admin-users-toolbar--stacked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.admin-users-toolbar__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.admin-users-toolbar__fields > label {
+  display: grid;
+  min-width: min(100%, 13rem);
+  gap: 0.4rem;
+  color: var(--app-text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.admin-users-toolbar__fields > label :is(.p-select, .p-inputtext) {
+  color: var(--app-text);
+  font-size: 0.975rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.admin-users-toolbar__search {
+  flex: 1 1 18rem;
+}
+
+.admin-users-toolbar__fields .admin-users-count {
+  margin-left: auto;
+  padding-bottom: 0.7rem;
+  white-space: nowrap;
+}
+
+.admin-users-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--app-border);
+}
+
+.admin-users-filters__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-right: 0.25rem;
+  color: var(--app-text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.admin-users-toolbar .admin-filter-chip {
+  height: auto;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.85rem 0.3rem 0.6rem;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface, #fff);
+  font-size: 0.9rem;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-users-toolbar .admin-filter-chip:hover {
+  border-color: var(--app-primary);
+}
+
+.admin-users-toolbar .admin-filter-chip:has(.p-checkbox-checked) {
+  border-color: var(--app-primary);
+  background: var(--app-primary-soft);
+  color: var(--app-primary-strong);
+  font-weight: 650;
+}
+
+@media (max-width: 640px) {
+  .admin-users-toolbar__fields > label {
+    flex: 1 1 100%;
+  }
+
+  .admin-users-toolbar__fields .admin-users-count {
+    margin-left: 0;
+    padding-bottom: 0;
+  }
+}
