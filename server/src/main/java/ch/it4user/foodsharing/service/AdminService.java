@@ -544,8 +544,8 @@ public class AdminService {
     }
 
     /**
-     * Not verified yet and the Bezirk's EinAb limit is reached with past EinAbs, but at least one EinAb-Geber:in of
-     * those EinAbs has not commented on the person yet, so the person cannot become ready to verify.
+     * Not verified yet and the Bezirk's EinAb limit is reached with past EinAbs, but at least one of those EinAbs has
+     * no comment yet, so the person cannot become ready to verify.
      */
     private boolean isCommentMissing(User user, Bezirk selectedBezirk, List<Slot> bookings, List<BookingComment> comments) {
         if (user.isVerified()) {
@@ -553,18 +553,29 @@ public class AdminService {
         }
         Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
         List<Slot> counted = countedPastEinAbs(bookings, bezirk, Instant.now());
-        return counted.size() >= requiredDonePickups(user, selectedBezirk) && !allTeachersCommented(counted, comments);
+        return counted.size() >= requiredDonePickups(user, selectedBezirk) && !allEinAbsCommented(counted, comments);
     }
 
-    /** Every EinAb-Geber:in of these EinAbs left at least one comment (admin comments do not count). */
-    private static boolean allTeachersCommented(List<Slot> einAbs, List<BookingComment> comments) {
-        Set<UUID> commentingTeacherIds = comments.stream()
-                .filter(comment -> !comment.isAdminComment())
-                .map(comment -> comment.getTeacher().getId())
-                .collect(Collectors.toSet());
-        return einAbs.stream()
-                .map(slot -> slot.getEinAb().getTeacher().getId())
-                .allMatch(commentingTeacherIds::contains);
+    /**
+     * Every one of these EinAbs has its own comment (written on that EinAb, by its EinAb-Geber:in or an admin). Admin
+     * comments on the person do not count. Older comments that are not linked to an EinAb (from before comments were
+     * saved per EinAb) still count for the EinAbs of the EinAb-Geber:in who wrote them.
+     */
+    private static boolean allEinAbsCommented(List<Slot> einAbs, List<BookingComment> comments) {
+        Set<UUID> commentedSlotIds = new HashSet<>();
+        Set<UUID> teachersWithUnlinkedComment = new HashSet<>();
+        for (BookingComment comment : comments) {
+            if (comment.isAdminComment()) {
+                continue;
+            }
+            if (comment.getSlot() != null) {
+                commentedSlotIds.add(comment.getSlot().getId());
+            } else {
+                teachersWithUnlinkedComment.add(comment.getTeacher().getId());
+            }
+        }
+        return einAbs.stream().allMatch(slot -> commentedSlotIds.contains(slot.getId())
+                || teachersWithUnlinkedComment.contains(slot.getEinAb().getTeacher().getId()));
     }
 
     private static boolean fairteilerRequired(Bezirk bezirk) {
@@ -599,7 +610,7 @@ public class AdminService {
 
     /**
      * The "Bereit zum Verifizieren" condition: enough past EinAbs (as many as the Bezirk's limit, without ignored
-     * categories), each commented on by its EinAb-Geber:in, and a past Fairteiler visit when the Bezirk requires one.
+     * categories), each with its own comment, and a past Fairteiler visit when the Bezirk requires one.
      */
     private boolean isReadyToVerify(User user,
                                     Bezirk selectedBezirk,
@@ -615,7 +626,7 @@ public class AdminService {
         if (fairteilerRequired(bezirk) && !hasPastFairteilerVisit(bookings, now)) {
             return false;
         }
-        return allTeachersCommented(counted, commentsByUser.getOrDefault(user.getId(), List.of()));
+        return allEinAbsCommented(counted, commentsByUser.getOrDefault(user.getId(), List.of()));
     }
 
     /**
