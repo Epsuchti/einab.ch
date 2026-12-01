@@ -3,9 +3,10 @@ import { Pipe, PipeTransform, inject } from '@angular/core';
 import { I18nService } from './i18n.service';
 
 /**
- * - `medium` (default): weekday, date and time, e.g. "Fr., 13.11., 18:00"; the year only when it is not the current one.
- * - `short`: compact numeric date and time, e.g. "13.11.26, 18:00".
- * - `date`: weekday and date without time, e.g. "Fr., 13.11.".
+ * Dates always show as "13.11.2026" (no weekday, always with the year).
+ * - `medium` (default): date and time, e.g. "13.11.2026, 18:00".
+ * - `short`: same as `medium`, e.g. "13.11.2026, 18:00".
+ * - `date`: date without time, e.g. "13.11.2026".
  * - `time`: time only, e.g. "18:00".
  * - `day`: "heute" / "morgen" or the weekday with day and month name, e.g. "Fr., 13. November" (for group headings).
  */
@@ -33,13 +34,13 @@ export class ZurichDateTimePipe implements PipeTransform {
     const sameYear = zurichYear(date) === zurichYear(new Date());
     const year = sameYear ? undefined : 'numeric';
 
+    const numericDate: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric', timeZone };
+
     switch (variant) {
-      case 'short':
-        return new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short', timeZone }).format(date);
       case 'time':
         return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone }).format(date);
       case 'date':
-        return new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit', year, timeZone }).format(date);
+        return new Intl.DateTimeFormat(locale, numericDate).format(date);
       case 'day': {
         const offset = dayOffset(date);
         if (offset === 0) {
@@ -50,16 +51,9 @@ export class ZurichDateTimePipe implements PipeTransform {
         }
         return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year, timeZone }).format(date);
       }
+      case 'short':
       default:
-        return new Intl.DateTimeFormat(locale, {
-          weekday: 'short',
-          day: '2-digit',
-          month: '2-digit',
-          year,
-          hour: '2-digit',
-          minute: '2-digit',
-          timeZone
-        }).format(date);
+        return new Intl.DateTimeFormat(locale, { ...numericDate, hour: '2-digit', minute: '2-digit' }).format(date);
     }
   }
 }
