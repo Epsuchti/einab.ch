@@ -1221,7 +1221,6 @@
   "admin.progress": "Progress",
   "admin.einAbCount": "{0} EinAbs",
   "admin.einAbsDone": "EinAbs done",
-  "admin.ready": "Ready",
   "admin.verifyShort": "Verify",
   "permissionHelp.canGiveEinAbs": "Can create EinAbs and look after participants.",
   "permissionHelp.canManageUsers": "Sees this admin page and manages users and the district.",

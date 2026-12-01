@@ -865,9 +865,9 @@
   white-space: nowrap;
 }
 
-.user-progress__badge--ready {
-  background: #fde7c8;
-  color: #7a4a00;
+.user-progress__badge--message-sent {
+  background: var(--app-primary-soft);
+  color: var(--app-primary-strong);
 }
 
 .user-progress__badge--done {
