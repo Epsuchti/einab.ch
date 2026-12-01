@@ -1070,7 +1070,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
       date.setDate(date.getDate() + 14 + offset);
       return date;
     };
-    const shortDate = (date: Date) => date.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'numeric' });
+    const shortDate = (date: Date) => date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
     const days = Array.from({ length: 11 }, (_, index) => {
       const offset = index - 5;
       const blocked = offset !== 0 && Math.max(0, Math.abs(offset) - 1) < gap;
@@ -1087,7 +1087,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
         .replace('{date}', shortDate(dateAt(gap + 1))),
       message: others.length
         ? this.i18n.t('adminAutomation.gapPreviewMessageStores')
-          .replace('{date}', dateAt(0).toLocaleDateString('de-CH'))
+          .replace('{date}', shortDate(dateAt(0)))
           .replace('{store}', exampleStore)
           .replace('{stores}', `${names.slice(0, -1).join(', ')} ${this.i18n.t('adminAutomation.gapPreviewAnd')} ${names[names.length - 1]}`)
           .replace('{gap}', dayText(gap))

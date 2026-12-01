@@ -167,3 +167,6 @@ databaseChangeLog:
   - include:
       file: db.changelog-058-bezirk-info-languages.yaml
       relativeToChangelogFile: true
+  - include:
+      file: db.changelog-059-admin-comments.yaml
+      relativeToChangelogFile: true

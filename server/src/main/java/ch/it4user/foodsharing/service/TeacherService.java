@@ -152,6 +152,32 @@ public class TeacherService {
         return bookingCommentRepository.save(bookingComment);
     }
 
+    /** Everyone may edit their own comments (admins may edit all of them through the admin API). */
+    @Transactional
+    public BookingComment updateOwnComment(User author, UUID commentId, String comment) {
+        BookingComment bookingComment = requireOwnComment(author, commentId);
+        String text = comment == null ? "" : comment.trim();
+        if (text.isEmpty() || text.length() > 4000) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("comment"));
+        }
+        bookingComment.setComment(text);
+        return bookingComment;
+    }
+
+    @Transactional
+    public void deleteOwnComment(User author, UUID commentId) {
+        bookingCommentRepository.delete(requireOwnComment(author, commentId));
+    }
+
+    private BookingComment requireOwnComment(User author, UUID commentId) {
+        BookingComment bookingComment = bookingCommentRepository.findWithDetailsById(commentId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+        if (!bookingComment.getTeacher().getId().equals(author.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ApiErrorCode.ACCESS_DENIED);
+        }
+        return bookingComment;
+    }
+
     public List<ch.it4user.foodsharing.openapi.model.IcalCandidate> getIcalCandidates(String bezirkSlug, User teacher) {
         bezirkService.requireActive(bezirkSlug);
         return getIcalCandidates(teacher);

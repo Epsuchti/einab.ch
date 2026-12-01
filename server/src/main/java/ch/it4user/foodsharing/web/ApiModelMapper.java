@@ -227,6 +227,8 @@ public class ApiModelMapper {
                 .map(user -> {
                     AdminBookingUserResponse userResponse = toAdminBookingUserResponse(user, view.bookingsByUser(), view.commentsByUser());
                     userResponse.setReadyToVerify(view.readyToVerifyUserIds().contains(user.getId()));
+                    userResponse.setWaitingForUserUntil(view.waitingUntilByUser().get(user.getId()));
+                    userResponse.setFairteilerMissing(view.fairteilerMissingUserIds().contains(user.getId()));
                     return userResponse;
                 })
                 .toList());
@@ -415,8 +417,12 @@ public class ApiModelMapper {
         response.setSlotId(comment.getSlot() == null ? null : comment.getSlot().getId());
         response.setTeacherId(comment.getTeacher().getId());
         response.setTeacherName(comment.getTeacher().getName());
+        response.setTeacherFoodsharingId(comment.getTeacher().getFoodsharingId());
         response.setComment(comment.getComment());
+        response.setAdminComment(comment.isAdminComment());
+        response.setCheckAgainOn(comment.getCheckAgainOn());
         response.setCreatedAt(toOffsetDateTime(comment.getCreatedAt()));
+        response.setUpdatedAt(toOffsetDateTime(comment.getUpdatedAt()));
         return response;
     }
 

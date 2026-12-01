@@ -27,6 +27,7 @@ import { resolveApiError } from '../../core/api-error';
 import { revealInvalidControls } from '../../core/reveal-invalid-controls';
 import { BezirkContextService } from '../../core/bezirk-context.service';
 import { confirmAction } from '../../core/confirm-action';
+import { SessionService } from '../../core/session.service';
 import { I18nService } from '../../core/i18n.service';
 import { LoadingTracker } from '../../core/loading-tracker';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
@@ -137,6 +138,8 @@ export class TeacherDashboardPageComponent implements OnInit {
   protected readonly commentTargetBezirkSlug = signal<string | null>(null);
   /** EinAb of the booking being commented, shown in the comment dialog. */
   protected readonly commentEinAb = signal<TeacherEinAbResponse | null>(null);
+  /** Own comment being edited in the comment dialog; null when writing a new one. */
+  protected readonly editingComment = signal<BookingCommentResponse | null>(null);
   /** Items of the one action menu per EinAb (edit, calendar, hand over, delete). */
   protected readonly einAbActionItems = signal<MenuItem[]>([]);
   /** The Bezirk select in the EinAb form stays hidden until "ändern" is clicked. */
@@ -232,6 +235,7 @@ export class TeacherDashboardPageComponent implements OnInit {
   });
 
   private readonly teacherApi = inject(TeacherService);
+  private readonly sessionService = inject(SessionService);
   protected readonly bezirkContext = inject(BezirkContextService);
   private readonly messageService = inject(MessageService);
   private readonly confirmationService = inject(ConfirmationService);
@@ -706,8 +710,44 @@ export class TeacherDashboardPageComponent implements OnInit {
     this.commentEinAb.set(einab ?? null);
     this.commentTarget.set(slot);
     this.commentTargetBezirkSlug.set(bezirkSlug);
+    this.editingComment.set(null);
     this.commentForm.reset({ comment: '' });
     this.commentDialogVisible.set(true);
+  }
+
+  /** Everyone may edit and delete the comments they wrote themselves. */
+  isOwnComment(comment: BookingCommentResponse): boolean {
+    const own = this.sessionService.session()?.foodsharingId;
+    return !!own && comment.teacherFoodsharingId === own;
+  }
+
+  openEditCommentDialog(comment: BookingCommentResponse, slot: SlotResponse, bezirkSlug: string, einab?: TeacherEinAbResponse): void {
+    if (!slot.bookingUser) return;
+    this.commentEinAb.set(einab ?? null);
+    this.commentTarget.set(slot);
+    this.commentTargetBezirkSlug.set(bezirkSlug);
+    this.editingComment.set(comment);
+    this.commentForm.reset({ comment: comment.comment });
+    this.commentDialogVisible.set(true);
+  }
+
+  confirmDeleteComment(comment: BookingCommentResponse, slot: SlotResponse, bezirkSlug: string): void {
+    confirmAction(this.confirmationService, this.i18n, {
+      header: this.i18n.t('confirmDialog.deleteComment.title'),
+      acceptLabel: this.i18n.t('confirmDialog.deleteComment.accept'),
+      destructive: true,
+      message: this.i18n.t('confirm.deleteComment'),
+      accept: () => {
+        this.confirmationService.close();
+        this.teacherApi.deleteOwnComment({ commentId: comment.id }).subscribe({
+          next: () => {
+            this.messageService.add({ severity: 'success', summary: this.i18n.t('admin.commentDeleted') });
+            this.refreshComments(slot.id, bezirkSlug);
+          },
+          error: (error) => this.toastError(resolveApiError(error, this.i18n))
+        });
+      }
+    });
   }
 
   saveComment(): void {
@@ -718,11 +758,17 @@ export class TeacherDashboardPageComponent implements OnInit {
 
     this.commentLoading.set(true);
     const createBookingCommentRequest: CreateBookingCommentRequest = { comment };
-    this.teacherApi.addTeacherSlotComment({ bezirkSlug, slotId: slot.id, createBookingCommentRequest }).subscribe({
+    const editing = this.editingComment();
+    const request = editing
+      ? this.teacherApi.updateOwnComment({ commentId: editing.id, createBookingCommentRequest })
+      : this.teacherApi.addTeacherSlotComment({ bezirkSlug, slotId: slot.id, createBookingCommentRequest });
+    request.subscribe({
       next: () => {
+        this.messageService.add({ severity: 'success', summary: this.i18n.t('admin.commentSaved') });
         this.commentDialogVisible.set(false);
         this.commentTarget.set(null);
         this.commentTargetBezirkSlug.set(null);
+        this.editingComment.set(null);
         this.refreshComments(slot.id, bezirkSlug);
       },
       error: (error) => {

@@ -29,7 +29,14 @@
             @if (commentsForSlot(slot.id).length) {
               <ul class="slot-entry__comments">
                 @for (comment of commentsForSlot(slot.id); track comment.id) {
-                  <li><i class="pi pi-comment" aria-hidden="true"></i><div><p>{{ comment.comment }}</p><small>{{ comment.teacherName }} · {{ comment.createdAt | zurichDateTime: 'short' }}</small></div></li>
+                  <li><i class="pi pi-comment" aria-hidden="true"></i><div class="slot-entry__comment-body"><p>{{ comment.comment }}</p><small>{{ comment.teacherName }} · {{ comment.createdAt | zurichDateTime: 'short' }}</small></div>
+                    @if (isOwnComment(comment)) {
+                      <span class="slot-entry__comment-actions">
+                        <button pButton type="button" size="small" severity="secondary" [text]="true" icon="pi pi-pencil" [attr.aria-label]="i18n.t('admin.editComment')" [attr.title]="i18n.t('admin.editComment')" (click)="openEditCommentDialog(comment, slot, einab.bezirk.slug, einab)"></button>
+                        <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-trash" [attr.aria-label]="i18n.t('admin.deleteComment')" [attr.title]="i18n.t('admin.deleteComment')" (click)="confirmDeleteComment(comment, slot, einab.bezirk.slug)"></button>
+                      </span>
+                    }
+                  </li>
                 }
               </ul>
             }
@@ -167,9 +174,9 @@
         <td>{{ i18n.categoryLabel(einab.category) }}@if (einab.visitFairteiler) { <span class="einab-badge"><i class="pi pi-box" aria-hidden="true"></i> {{ i18n.t('slots.withFairteiler') }}</span> }</td>
         <td>{{ isOnline(einab.category) ? i18n.t('category.online') : (einab.businessName ? einab.businessName + ' · ' : '') + (einab.publicLocation ?? einab.location ?? '-') }}</td>
         <td>{{ isOnline(einab.category) ? i18n.t('common.unlimited') : bookedSlotCount(einab) + ' / ' + einab.slotCount }}</td>
-        <td class="actions-cell">
+        <td class="actions-td"><div class="actions-cell">
           <button pButton size="small" severity="secondary" [text]="true" icon="pi pi-ellipsis-v" [attr.aria-label]="i18n.t('common.actions')" (click)="$event.stopPropagation(); openEinAbActions($event, einab)"></button>
-        </td>
+        </div></td>
       </tr>
     </ng-template>
     <ng-template pTemplate="expandedrow" let-einab>
@@ -337,7 +344,7 @@
   }
 </p-dialog>
 
-<p-dialog [(visible)]="commentDialogVisible" [modal]="true" [draggable]="false" [style]="{ width: 'min(36rem, 96vw)' }" [header]="i18n.t('teacherBookings.addComment')">
+<p-dialog [(visible)]="commentDialogVisible" [modal]="true" [draggable]="false" [style]="{ width: 'min(36rem, 96vw)' }" [header]="i18n.t(editingComment() ? 'admin.editComment' : 'teacherBookings.addComment')">
   <form class="stack-form" [formGroup]="commentForm">
     <dl class="kv-list">
       <dt>{{ i18n.t('common.name') }}</dt>
@@ -347,7 +354,7 @@
         <dd>{{ i18n.categoryLabel(einab.category) }}@if (einab.businessName) { · {{ einab.businessName }}}, {{ einab.startDateTime | zurichDateTime }}</dd>
       }
     </dl>
-    @if (commentsForSlot(commentTarget()?.id ?? '').length) {
+    @if (!editingComment() && commentsForSlot(commentTarget()?.id ?? '').length) {
       <ul class="slot-entry__comments">
         @for (comment of commentsForSlot(commentTarget()?.id ?? ''); track comment.id) {
           <li><i class="pi pi-comment" aria-hidden="true"></i><div><p>{{ comment.comment }}</p><small>{{ comment.teacherName }} · {{ comment.createdAt | zurichDateTime: 'short' }}</small></div></li>

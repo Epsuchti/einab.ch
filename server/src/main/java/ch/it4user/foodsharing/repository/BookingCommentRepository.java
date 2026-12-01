@@ -23,6 +23,9 @@ public interface BookingCommentRepository extends JpaRepository<BookingComment, 
     @EntityGraph(attributePaths = {"teacher", "teacher.bezirk", "bookingUser", "bookingUser.bezirk", "slot"})
     List<BookingComment> findAllBySlotAndBookingUserOrderByCreatedAtAsc(Slot slot, User bookingUser);
 
+    @EntityGraph(attributePaths = {"teacher", "bookingUser", "slot"})
+    java.util.Optional<BookingComment> findWithDetailsById(UUID id);
+
     /** Keeps comments on the person when their slot is deleted together with its EinAb. */
     @Modifying
     @Query("update BookingComment c set c.slot = null where c.slot in :slots")

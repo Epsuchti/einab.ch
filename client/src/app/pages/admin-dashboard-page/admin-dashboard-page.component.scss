@@ -220,9 +220,7 @@
 
 .admin-user-details {
   gap: 1.25rem;
-  margin-left: 1.25rem;
-  padding: 1.25rem 1.25rem 1.5rem 1.5rem;
-  border-left: 3px solid var(--app-primary-soft);
+  padding: 1.25rem 1.25rem 1.5rem;
 }
 
 .admin-user-section {
@@ -1546,4 +1544,120 @@
   margin-left: 0.35rem;
   color: var(--app-primary);
   font-size: 0.75rem;
+}
+
+/* Status column flags and "Wartet auf Person" (admin comment with a check-again date that has not passed). */
+.user-status-flags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.user-progress__badge--waiting {
+  background: #fdecb3;
+  color: #6b4e00;
+}
+
+.user-progress__badge--fairteiler-missing {
+  background: #fde2dd;
+  color: #9a2b1a;
+}
+
+/* The row too: the actions cell is a flex box that does not fill the row height, and PrimeNG colours open and hovered rows. */
+:host ::ng-deep tr.admin-user--waiting,
+:host ::ng-deep tr.admin-user--waiting > td {
+  background: #fff7d6 !important;
+}
+
+:host ::ng-deep tr.admin-user--waiting:hover,
+:host ::ng-deep tr.admin-user--waiting:hover > td {
+  background: #fdf0bf !important;
+}
+
+.admin-user-card.admin-user--waiting {
+  border-color: #f0d67a;
+  background: linear-gradient(135deg, #fff7d6 55%, #fdf0bf);
+}
+
+/* Admin comments: not tied to an EinAb, shown on a blue-ish background. */
+:host ::ng-deep tr.admin-comment,
+:host ::ng-deep tr.admin-comment > td,
+:host ::ng-deep tr.admin-comment:hover > td {
+  background: #e8f0fb !important;
+}
+
+/* A normal table cell (not a flex box), so it fills the whole row height and leaves no gap. */
+.admin-comment__actions-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.admin-comment__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.admin-user-comment.admin-comment {
+  border-color: #b9cdee;
+  background: #e8f0fb;
+}
+
+.admin-comment__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.2rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: #cfdef5;
+  color: #1f3f73;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-comment__text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.admin-comment__check-again {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+  color: var(--app-text-muted);
+}
+
+.admin-user-section__header--with-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.admin-user-comment-add {
+  justify-self: start;
+  margin: 0.5rem 0;
+}
+
+/* Also on phones, where the other rows of a comment become a grid. */
+.admin-user-comment > div.admin-user-comment__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.admin-user-comment small.admin-comment__check-again {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* Expanded "Wartet auf Person" user on desktop: the whole block is yellow, like the card on phones. */
+:host ::ng-deep tr.admin-user-details-row.admin-user--waiting > td,
+:host ::ng-deep tr.admin-user-details-row.admin-user--waiting .admin-user-sticky-bar {
+  background: #fff7d6;
 }

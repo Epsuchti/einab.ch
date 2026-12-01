@@ -20,6 +20,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -32,6 +34,8 @@ public class AdminService {
     private static final List<SlotStatus> ACTIVE_BOOKING_STATUSES = List.of(SlotStatus.BOOKED, SlotStatus.DONE);
     private static final List<SlotStatus> USER_BOOKING_DISPLAY_STATUSES = List.of(SlotStatus.BOOKED, SlotStatus.DONE, SlotStatus.CANCELLED);
     private static final int MAX_DELETE_REASON_LENGTH = 1000;
+    private static final int MAX_COMMENT_LENGTH = 4000;
+    private static final ZoneId ZURICH = ZoneId.of("Europe/Zurich");
 
     private final TeacherService teacherService;
     private final BezirkService bezirkService;
@@ -213,8 +217,9 @@ public class AdminService {
                 org.springframework.data.domain.PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
     }
 
+    /** When the pickup no longer counts, an optional reason is saved as the admin's comment on the EinAb. */
     @Transactional
-    public Slot setBookingCounted(String bezirkSlug, UUID slotId, boolean counted) {
+    public Slot setBookingCounted(String bezirkSlug, UUID slotId, boolean counted, User admin, String reason) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         Slot slot = slotRepository.findForUpdateByIdAndBezirk(slotId, bezirk)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.BOOKING_NOT_FOUND));
@@ -234,6 +239,15 @@ public class AdminService {
                 throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.ONLY_COUNTED_APPOINTMENTS_NOT_COUNTABLE);
             }
             slot.setStatus(SlotStatus.CANCELLED);
+            String text = reason == null ? "" : reason.trim();
+            if (admin != null && !text.isEmpty()) {
+                BookingComment bookingComment = new BookingComment();
+                bookingComment.setBookingUser(slot.getBookingUser());
+                bookingComment.setSlot(slot);
+                bookingComment.setTeacher(admin);
+                bookingComment.setComment(requireCommentText(text));
+                bookingCommentRepository.save(bookingComment);
+            }
         }
         slot.setDoneAt(null);
         return slot;
@@ -255,6 +269,46 @@ public class AdminService {
         return bookingCommentRepository.save(bookingComment);
     }
 
+    /** An admin comment on the person, not tied to an EinAb. While {@code checkAgainOn} is today or later, the person is "waiting for user". */
+    @Transactional
+    public BookingComment addAdminComment(UUID bookingUserId, User admin, String comment, LocalDate checkAgainOn) {
+        User bookingUser = userRepository.findWithBezirkById(bookingUserId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.BOOKING_USER_NOT_FOUND));
+        BookingComment bookingComment = new BookingComment();
+        bookingComment.setBookingUser(bookingUser);
+        bookingComment.setTeacher(admin);
+        bookingComment.setAdminComment(true);
+        bookingComment.setComment(requireCommentText(comment));
+        bookingComment.setCheckAgainOn(checkAgainOn);
+        return bookingCommentRepository.save(bookingComment);
+    }
+
+    /** Admins may edit any comment; the check-again date only applies to admin comments. */
+    @Transactional
+    public BookingComment updateComment(UUID commentId, String comment, LocalDate checkAgainOn) {
+        BookingComment bookingComment = bookingCommentRepository.findWithDetailsById(commentId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+        bookingComment.setComment(requireCommentText(comment));
+        bookingComment.setCheckAgainOn(bookingComment.isAdminComment() ? checkAgainOn : null);
+        return bookingComment;
+    }
+
+    @Transactional
+    public void deleteComment(UUID commentId) {
+        BookingComment bookingComment = bookingCommentRepository.findById(commentId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+        bookingCommentRepository.delete(bookingComment);
+    }
+
+    private static String requireCommentText(String comment) {
+        String text = comment == null ? "" : comment.trim();
+        if (text.isEmpty() || text.length() > MAX_COMMENT_LENGTH) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("comment"));
+        }
+        return text;
+    }
+
+    @Transactional(readOnly = true)
     public AdminUsersView getUsers(String bezirkSlug,
                                    String search,
                                    boolean unassigned,
@@ -296,7 +350,18 @@ public class AdminService {
                 .filter(user -> isReadyToVerify(user, bezirk, bookingsByUser, commentsByUser))
                 .map(User::getId)
                 .collect(Collectors.toSet());
-        return new AdminUsersView(bookingUsers, bookingsByUser, commentsByUser, readyToVerifyUserIds);
+        LocalDate today = LocalDate.now(ZURICH);
+        Map<UUID, LocalDate> waitingUntilByUser = new java.util.HashMap<>();
+        Set<UUID> fairteilerMissingUserIds = new HashSet<>();
+        for (User user : bookingUsers.getContent()) {
+            waitingUntil(commentsByUser.getOrDefault(user.getId(), List.of()), today)
+                    .ifPresent(until -> waitingUntilByUser.put(user.getId(), until));
+            if (isFairteilerMissing(user, bezirk, bookingsByUser.getOrDefault(user.getId(), List.of()))) {
+                fairteilerMissingUserIds.add(user.getId());
+            }
+        }
+        return new AdminUsersView(bookingUsers, bookingsByUser, commentsByUser, readyToVerifyUserIds,
+                waitingUntilByUser, fairteilerMissingUserIds);
     }
 
     /** Person search of the admin past EinAb form: at most 10 people of the Bezirk or without a Bezirk. */
@@ -424,6 +489,39 @@ public class AdminService {
         return comments.stream().collect(Collectors.groupingBy(comment -> comment.getBookingUser().getId()));
     }
 
+    /** The latest check-again date of the person's admin comments, when it is today or later. */
+    private static java.util.Optional<LocalDate> waitingUntil(List<BookingComment> comments, LocalDate today) {
+        return comments.stream()
+                .filter(BookingComment::isAdminComment)
+                .map(BookingComment::getCheckAgainOn)
+                .filter(java.util.Objects::nonNull)
+                .filter(date -> !date.isBefore(today))
+                .max(Comparator.naturalOrder());
+    }
+
+    /**
+     * The Bezirk requires a Fairteiler visit, the person is not verified yet and has reached the Bezirk's EinAb limit
+     * (booked or done, without ignored categories), but none of their EinAbs includes a Fairteiler visit.
+     */
+    private boolean isFairteilerMissing(User user, Bezirk selectedBezirk, List<Slot> bookings) {
+        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
+        if (bezirk == null || !bezirk.isRequireFairteilerVisitByThirdEinAb() || user.isVerified()) {
+            return false;
+        }
+        List<Slot> counting = bookings.stream()
+                .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
+                .toList();
+        boolean hasFairteilerVisit = counting.stream().anyMatch(slot -> slot.getEinAb().isVisitFairteiler());
+        if (hasFairteilerVisit) {
+            return false;
+        }
+        Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> ignored = bezirk.getIgnoredCategories();
+        long countedEinAbs = counting.stream()
+                .filter(slot -> !ignored.contains(slot.getEinAb().getCategory()))
+                .count();
+        return countedEinAbs >= Math.max(1, bezirk.getMaxActiveBookingsPerUser());
+    }
+
     private java.time.Instant latestPickupAt(List<Slot> bookings) {
         return bookings.stream()
                 .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
@@ -455,6 +553,7 @@ public class AdminService {
             return false;
         }
         Set<UUID> commentingTeacherIds = comments.stream()
+                .filter(comment -> !comment.isAdminComment())
                 .map(comment -> comment.getTeacher().getId())
                 .collect(Collectors.toSet());
         return doneBookings.stream()
@@ -482,6 +581,8 @@ public class AdminService {
     public record AdminUsersView(Page<User> users,
                                  Map<UUID, List<Slot>> bookingsByUser,
                                  Map<UUID, List<BookingComment>> commentsByUser,
-                                 Set<UUID> readyToVerifyUserIds) {
+                                 Set<UUID> readyToVerifyUserIds,
+                                 Map<UUID, LocalDate> waitingUntilByUser,
+                                 Set<UUID> fairteilerMissingUserIds) {
     }
 }

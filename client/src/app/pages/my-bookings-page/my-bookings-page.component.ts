@@ -90,7 +90,8 @@ export class MyBookingsPageComponent implements OnInit {
     });
   }
 
-  protected dateParts(startDateTime: string): { day: string; month: string; weekday: string; time: string } {
+  /** Date tile of a booking card: day and short month, e.g. "4" / "Dez". */
+  protected dateParts(startDateTime: string): { day: string; month: string } {
     const date = new Date(startDateTime);
     const locale = this.i18n.language() === 'en' ? 'en-CH' : 'de-CH';
     const part = (options: Intl.DateTimeFormatOptions) =>
@@ -98,8 +99,6 @@ export class MyBookingsPageComponent implements OnInit {
     return {
       day: part({ day: 'numeric' }),
       month: part({ month: 'short' }).replace('.', ''),
-      weekday: part({ weekday: 'short' }).replace('.', ''),
-      time: part({ hour: '2-digit', minute: '2-digit' }),
     };
   }
 
