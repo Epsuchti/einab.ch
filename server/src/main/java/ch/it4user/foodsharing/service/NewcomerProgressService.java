@@ -101,7 +101,7 @@ public class NewcomerProgressService {
                            boolean fairteilerBooked,
                            Set<EinAbCategory> doneCategories,
                            Set<EinAbCategory> bookableCategories,
-                           int doneEinAbs,
+                           List<Instant> einAbStarts,
                            Set<UUID> bookedTeacherIds,
                            Set<UUID> bookedEinAbIds,
                            Instant lastActivityAt,
@@ -269,9 +269,14 @@ public class NewcomerProgressService {
         Integer minimumPickupCount = slot.getEinAb().getMinimumPickupCount();
         return progress.bookableCategories().contains(slot.getEinAb().getCategory())
                 && (!progress.restrictedToFairteiler() || slot.getEinAb().isVisitFairteiler())
-                && (minimumPickupCount == null || progress.doneEinAbs() >= minimumPickupCount)
+                && (minimumPickupCount == null || experienceBefore(progress, slot.getEinAb().getStartDateTime()) >= minimumPickupCount)
                 && !blockedByGiver(bezirk, progress, slot.getTeacher())
                 && !progress.bookedEinAbIds().contains(slot.getEinAb().getId());
+    }
+
+    /** Experience for "Erforderliche Erfahrung": the newcomer's EinAbs that start before this one (done by then). */
+    private static long experienceBefore(Progress progress, Instant start) {
+        return progress.einAbStarts().stream().filter(einAbStart -> einAbStart.isBefore(start)).count();
     }
 
     /** With one EinAb per giver switched on, a newcomer cannot book a giver they already had. */
@@ -396,8 +401,8 @@ public class NewcomerProgressService {
                 && lastActivityAt.isBefore(now.minus(STALLED_AFTER));
 
         // Inputs of the remaining booking rules (minimum pickups, one EinAb per giver, one place per EinAb), as PublicService checks them.
-        // Experience for "Erforderliche Erfahrung": EinAbs that are over, booked or done (attended bookings stay BOOKED).
-        int doneEinAbs = counted.size();
+        // For "Erforderliche Erfahrung": every booked or done EinAb counts for EinAbs that start after it.
+        List<Instant> einAbStarts = relevant.stream().map(slot -> slot.getEinAb().getStartDateTime()).toList();
         Set<UUID> bookedTeacherIds = relevant.stream()
                 .map(Slot::getTeacher)
                 .filter(java.util.Objects::nonNull)
@@ -409,7 +414,7 @@ public class NewcomerProgressService {
                 .collect(Collectors.toSet());
 
         return new Progress(user, target, counted.size(), upcoming.size(), fairteilerRequired, fairteilerDone,
-                fairteilerBooked, doneCategories, bookableCategories, doneEinAbs, bookedTeacherIds, bookedEinAbIds,
+                fairteilerBooked, doneCategories, bookableCategories, einAbStarts, bookedTeacherIds, bookedEinAbIds,
                 lastActivityAt, stage, nextStep, stalled);
     }
 

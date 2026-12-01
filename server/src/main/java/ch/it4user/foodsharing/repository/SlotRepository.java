@@ -184,9 +184,10 @@ public interface SlotRepository extends JpaRepository<Slot, UUID> {
                                                     Pageable pageable);
 
     /**
-     * Experience for "Erforderliche Erfahrung": the user's EinAbs in the Bezirk that are over (started before
-     * {@code now}), booked or done, without the Bezirk's ignored categories. A booking attended the normal way stays
-     * BOOKED; only EinAbs entered afterwards are DONE, so both count.
+     * Experience for "Erforderliche Erfahrung" of an EinAb starting at {@code before}: the user's EinAbs in the Bezirk
+     * that start earlier, booked or done, without the Bezirk's ignored categories. An EinAb booked for an earlier day
+     * counts already, since it is done by the time of the later one. A booking attended the normal way stays BOOKED;
+     * only EinAbs entered afterwards are DONE, so both count.
      */
     @Query("""
         select count(s) from Slot s
@@ -195,14 +196,14 @@ public interface SlotRepository extends JpaRepository<Slot, UUID> {
             ch.it4user.foodsharing.domain.enumtype.SlotStatus.BOOKED,
             ch.it4user.foodsharing.domain.enumtype.SlotStatus.DONE
           )
-          and s.einAb.startDateTime < :now
+          and s.einAb.startDateTime < :before
           and s.einAb.bezirk = :bezirk
           and s.einAb.category not member of s.einAb.bezirk.ignoredCategories
         """)
-    long countPastEinAbsInBezirkExcludingIgnoredCategories(
+    long countEinAbsStartingBeforeInBezirkExcludingIgnoredCategories(
             @Param("bookingUser") User bookingUser,
             @Param("bezirk") Bezirk bezirk,
-            @Param("now") java.time.Instant now);
+            @Param("before") java.time.Instant before);
 
     /**
      * Counts the user's EinAbs over all Bezirke, past and upcoming, for the booking limit. A user has one Bezirk,
