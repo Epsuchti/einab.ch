@@ -909,10 +909,6 @@
   color: var(--app-text-muted);
 }
 
-.admin-user-card__verify {
-  flex: 0 0 auto;
-}
-
 .user-permission-toggle__help {
   display: block;
   color: var(--app-text-muted);
@@ -1248,25 +1244,6 @@
 
 .admin-user-card__header--sticky .admin-user-card__expand-button span {
   display: none;
-}
-
-@media (max-width: 480px) {
-  /* Verify shrinks to its icon so the name and badges keep the room. */
-  .admin-user-card__header--sticky .admin-user-card__verify {
-    width: 2.5rem;
-    height: 2.5rem;
-    padding: 0;
-    justify-content: center;
-    border-radius: 50%;
-  }
-
-  :host ::ng-deep .admin-user-card__header--sticky .admin-user-card__verify .p-button-label {
-    display: none;
-  }
-
-  :host ::ng-deep .admin-user-card__header--sticky .admin-user-card__verify .p-button-icon {
-    margin: 0;
-  }
 }
 
 .admin-bezirke {
