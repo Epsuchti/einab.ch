@@ -852,11 +852,6 @@ export class AdminDashboardPageComponent implements OnInit {
     this.userActionsMenu()?.toggle(event);
   }
 
-  /** Not verified yet and would show up under "Bereit zum Verifizieren" (the server uses the same check for both). */
-  protected isReadyToVerify(user: AdminBookingUserResponse): boolean {
-    return user.user.active && !user.user.verified && user.readyToVerify;
-  }
-
   /** Date and time like everywhere else in the app, e.g. "16.11.2026, 18:00". */
   protected relativeTime(value: string | undefined | null): string {
     return value ? this.zurichDateTime.transform(value) || '-' : '-';
