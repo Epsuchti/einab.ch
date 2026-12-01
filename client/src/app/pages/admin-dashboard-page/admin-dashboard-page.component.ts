@@ -56,6 +56,7 @@ import { MultiSelectModule } from 'primeng/multiselect';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
+import { DatePickerModule } from 'primeng/datepicker';
 import { ConfirmationService, MenuItem, MessageService } from 'primeng/api';
 import { Observable, finalize, map, of } from 'rxjs';
 import { SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent } from '../../core/skeleton';
@@ -93,6 +94,7 @@ type InfoLanguage = 'de' | 'gws' | 'en';
     InputNumberModule,
     InputTextModule,
     ReactiveFormsModule,
+    DatePickerModule,
     PaginatorModule,
     SelectModule,
     MultiSelectModule,
@@ -216,10 +218,24 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly refreshingUserIds = signal<Record<string, boolean>>({});
   protected readonly expandedPickupUserIds = signal<Record<string, boolean>>({});
   protected readonly commentLoading = signal(false);
+  protected readonly notCountedDialogVisible = signal(false);
+  protected readonly notCountedTarget = signal<BookingDetailResponse | null>(null);
+  protected readonly notCountedReason = signal('');
+  protected readonly notCountedLoading = signal(false);
   protected readonly commentDialogVisible = signal(false);
   protected readonly commentTarget = signal<BookingDetailResponse | null>(null);
-  protected readonly commentForm = inject(FormBuilder).nonNullable.group({
-    comment: ['', [Validators.required, Validators.minLength(2)]]
+  /** The person of the comment dialog, shown above the text field. */
+  protected readonly commentPerson = signal<{ name: string; foodsharingId: string } | null>(null);
+  /** 'slot': new comment on an EinAb booking; 'admin': new admin comment on the person; 'edit': existing comment. */
+  protected readonly commentMode = signal<'slot' | 'admin' | 'edit'>('slot');
+  protected readonly commentAdminUserId = signal<string | null>(null);
+  protected readonly editingComment = signal<BookingCommentResponse | null>(null);
+  protected readonly commentShowsCheckAgain = computed(() =>
+    this.commentMode() === 'admin' || (this.commentMode() === 'edit' && !!this.editingComment()?.adminComment));
+  protected readonly commentMinDate = new Date();
+  protected readonly commentForm = inject(FormBuilder).group({
+    comment: inject(FormBuilder).nonNullable.control('', [Validators.required, Validators.minLength(2)]),
+    checkAgainOn: inject(FormBuilder).control<Date | null>(null)
   });
 
   protected readonly pageSize = 20;
@@ -923,6 +939,13 @@ export class AdminDashboardPageComponent implements OnInit {
     if (!this.isPast(booking.startDateTime)) {
       return;
     }
+    if (!counted) {
+      this.notCountedTarget.set(booking);
+      this.notCountedReason.set('');
+      this.notCountedLoading.set(false);
+      this.notCountedDialogVisible.set(true);
+      return;
+    }
     confirmAction(this.confirmationService, this.i18n, {
       header: this.i18n.t(counted ? 'confirmDialog.countAgain.title' : 'confirmDialog.markDidNotShowUp.title'),
       acceptLabel: this.i18n.t(counted ? 'confirmDialog.countAgain.accept' : 'confirmDialog.markDidNotShowUp.accept'),
@@ -941,34 +964,108 @@ export class AdminDashboardPageComponent implements OnInit {
     });
   }
 
+  /** "Diese Abholung zählt nicht", with an optional reason that is saved as a comment on the EinAb. */
+  saveNotCounted(): void {
+    const booking = this.notCountedTarget();
+    if (!booking || this.notCountedLoading()) {
+      return;
+    }
+    const comment = this.notCountedReason().trim() || undefined;
+    this.notCountedLoading.set(true);
+    this.adminApi.setAdminBookingCounted({
+      bezirkSlug: booking.bezirk.slug,
+      slotId: booking.slotId,
+      adminBookingCountRequest: { counted: false, comment }
+    }).subscribe({
+      next: () => {
+        this.notCountedLoading.set(false);
+        this.notCountedDialogVisible.set(false);
+        this.notCountedTarget.set(null);
+        this.messageService.add({ severity: 'success', summary: this.i18n.t('admin.notCountedSaved') });
+        this.loadUsersPage(this.usersPage()?.page ?? 0);
+      },
+      error: (error) => {
+        this.notCountedLoading.set(false);
+        this.toastError(resolveApiError(error, this.i18n));
+      }
+    });
+  }
+
   openCommentDialog(booking: BookingDetailResponse): void {
     if (!booking.bookingUser) {
       return;
     }
+    this.commentMode.set('slot');
     this.commentTarget.set(booking);
-    this.commentForm.reset({ comment: '' });
+    this.commentPerson.set({ name: booking.bookingUser.name, foodsharingId: booking.bookingUser.foodsharingId });
+    this.showCommentDialog('', null);
+  }
+
+  openAdminCommentDialog(user: AdminBookingUserResponse): void {
+    this.commentMode.set('admin');
+    this.commentAdminUserId.set(user.user.id);
+    this.commentPerson.set({ name: user.user.name, foodsharingId: user.user.foodsharingId });
+    this.showCommentDialog('', null);
+  }
+
+  openEditCommentDialog(user: AdminBookingUserResponse, comment: BookingCommentResponse): void {
+    this.commentMode.set('edit');
+    this.editingComment.set(comment);
+    this.commentPerson.set({ name: user.user.name, foodsharingId: user.user.foodsharingId });
+    this.showCommentDialog(comment.comment, comment.checkAgainOn ? parseLocalDate(comment.checkAgainOn) : null);
+  }
+
+  private showCommentDialog(comment: string, checkAgainOn: Date | null): void {
+    this.commentForm.reset({ comment, checkAgainOn });
     this.commentLoading.set(false);
     this.commentDialogVisible.set(true);
   }
 
+  protected commentDialogHeader(): string {
+    switch (this.commentMode()) {
+      case 'admin': return this.i18n.t('admin.addAdminComment');
+      case 'edit': return this.i18n.t('admin.editComment');
+      default: return this.i18n.t('teacherBookings.addComment');
+    }
+  }
+
   saveComment(): void {
-    const booking = this.commentTarget();
-    const comment = this.commentForm.getRawValue().comment.trim();
-    if (!booking?.bookingUser || !comment || this.commentForm.invalid || this.commentLoading()) {
+    const value = this.commentForm.getRawValue();
+    const comment = (value.comment ?? '').trim();
+    if (!comment || this.commentForm.invalid || this.commentLoading()) {
       return;
+    }
+    const checkAgainOn = this.commentShowsCheckAgain() && value.checkAgainOn ? formatLocalDate(value.checkAgainOn) : undefined;
+    let request: Observable<unknown>;
+    const mode = this.commentMode();
+    if (mode === 'admin') {
+      const bookingUserId = this.commentAdminUserId();
+      if (!bookingUserId) return;
+      request = this.adminApi.addAdminUserComment({ bookingUserId, adminCommentRequest: { comment, checkAgainOn } });
+    } else if (mode === 'edit') {
+      const editing = this.editingComment();
+      if (!editing) return;
+      request = this.adminApi.updateAdminComment({ commentId: editing.id, adminCommentRequest: { comment, checkAgainOn } });
+    } else {
+      const booking = this.commentTarget();
+      if (!booking?.bookingUser) return;
+      const createBookingCommentRequest: CreateBookingCommentRequest = { comment };
+      request = this.adminApi.addAdminSlotComment({
+        bezirkSlug: booking.bezirk.slug,
+        slotId: booking.slotId,
+        createBookingCommentRequest
+      });
     }
 
     this.commentLoading.set(true);
-    const createBookingCommentRequest: CreateBookingCommentRequest = { comment };
-    this.adminApi.addAdminSlotComment({
-      bezirkSlug: booking.bezirk.slug,
-      slotId: booking.slotId,
-      createBookingCommentRequest
-    }).subscribe({
+    request.subscribe({
       next: () => {
+        this.messageService.add({ severity: 'success', summary: this.i18n.t('admin.commentSaved') });
         this.commentLoading.set(false);
         this.commentDialogVisible.set(false);
         this.commentTarget.set(null);
+        this.editingComment.set(null);
+        this.commentAdminUserId.set(null);
         this.loadUsersPage(this.usersPage()?.page ?? 0);
       },
       error: (error) => {
@@ -976,6 +1073,36 @@ export class AdminDashboardPageComponent implements OnInit {
         this.toastError(resolveApiError(error, this.i18n));
       }
     });
+  }
+
+  confirmDeleteComment(comment: BookingCommentResponse): void {
+    confirmAction(this.confirmationService, this.i18n, {
+      header: this.i18n.t('confirmDialog.deleteComment.title'),
+      acceptLabel: this.i18n.t('confirmDialog.deleteComment.accept'),
+      destructive: true,
+      message: this.i18n.t('confirm.deleteComment'),
+      accept: () => {
+        this.confirmationService.close();
+        this.adminApi.deleteAdminComment({ commentId: comment.id }).subscribe({
+          next: () => {
+            this.messageService.add({ severity: 'success', summary: this.i18n.t('admin.commentDeleted') });
+            this.loadUsersPage(this.usersPage()?.page ?? 0);
+          },
+          error: (error) => this.toastError(resolveApiError(error, this.i18n))
+        });
+      }
+    });
+  }
+
+  /** The person has an admin comment whose check-again date is today or later: nothing to do until then. */
+  protected isWaitingForUser(user: AdminBookingUserResponse): boolean {
+    return !!user.waitingForUserUntil;
+  }
+
+  /** Admin comments first (newest first), then the EinAb comments in their order. */
+  protected sortedComments(user: AdminBookingUserResponse): BookingCommentResponse[] {
+    const admin = user.comments.filter((comment) => comment.adminComment).reverse();
+    return [...admin, ...user.comments.filter((comment) => !comment.adminComment)];
   }
 
   userPanels(): AdminBookingUserResponse[] {
@@ -1260,4 +1387,15 @@ function slugify(name: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 100)
     .replace(/-+$/g, '');
+}
+
+/** "2026-12-24" as a local date (no time zone shift). */
+function parseLocalDate(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function formatLocalDate(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

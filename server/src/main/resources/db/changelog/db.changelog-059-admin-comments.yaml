@@ -1,0 +1,17 @@
+databaseChangeLog:
+  - changeSet:
+      id: 059-admin-comments
+      author: claude
+      changes:
+        - addColumn:
+            tableName: booking_comments
+            columns:
+              - column:
+                  name: admin_comment
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: check_again_on
+                  type: DATE

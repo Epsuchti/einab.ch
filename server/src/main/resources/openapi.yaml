@@ -1095,6 +1095,45 @@ paths:
                 $ref: '#/components/schemas/NewcomerFunnelResponse'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/teacher/comments/{commentId}:
+    put:
+      tags: [teacher]
+      operationId: updateOwnComment
+      summary: Edit a comment the current user wrote
+      parameters:
+        - $ref: '#/components/parameters/CommentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingCommentRequest'
+      responses:
+        '200':
+          description: Updated comment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCommentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [teacher]
+      operationId: deleteOwnComment
+      summary: Delete a comment the current user wrote
+      parameters:
+        - $ref: '#/components/parameters/CommentId'
+      responses:
+        '204':
+          description: Comment deleted
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/teacher/bezirke/{bezirkSlug}/slots/{slotId}/comments:
     get:
       tags: [teacher]
@@ -1904,6 +1943,71 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BookingUserResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/users/{bookingUserId}/comments:
+    post:
+      tags: [admin]
+      operationId: addAdminUserComment
+      summary: Add an admin comment on the user that is not tied to an EinAb
+      parameters:
+        - $ref: '#/components/parameters/BookingUserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCommentRequest'
+      responses:
+        '201':
+          description: Comment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCommentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/comments/{commentId}:
+    put:
+      tags: [admin]
+      operationId: updateAdminComment
+      summary: Edit any comment (EinAb or admin comment)
+      parameters:
+        - $ref: '#/components/parameters/CommentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminCommentRequest'
+      responses:
+        '200':
+          description: Updated comment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCommentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [admin]
+      operationId: deleteAdminComment
+      summary: Delete any comment (EinAb or admin comment)
+      parameters:
+        - $ref: '#/components/parameters/CommentId'
+      responses:
+        '204':
+          description: Comment deleted
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
   /api/admin/users/{bookingUserId}/verification-message-sent:
@@ -3117,6 +3221,13 @@ components:
       schema:
         type: string
         format: uuid
+    CommentId:
+      name: commentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
   responses:
     BadRequest:
       description: Validation error
@@ -3495,6 +3606,10 @@ components:
       properties:
         counted:
           type: boolean
+        comment:
+          type: string
+          maxLength: 4000
+          description: Optional reason when the pickup does not count; saved as a comment on the EinAb.
     Language:
       type: string
       enum: [de, en, gws]
@@ -5109,6 +5224,13 @@ components:
         readyToVerify:
           type: boolean
           description: Matches the "Bereit zum Verifizieren" filter (threePickupsOnly).
+        waitingForUserUntil:
+          type: string
+          format: date
+          description: Latest check-again date of the admin comments when it is today or later ("Wartet auf Person").
+        fairteilerMissing:
+          type: boolean
+          description: The Bezirk requires a Fairteiler visit, the user reached the EinAb limit but has no Fairteiler visit.
     AdminBookingUserPageResponse:
       type: object
       required: [users, page, size, totalElements, totalPages]
@@ -5762,10 +5884,31 @@ components:
           type: string
           minLength: 1
           maxLength: 4000
+    AdminCommentRequest:
+      type: object
+      required: [comment]
+      properties:
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        checkAgainOn:
+          type: string
+          format: date
+          description: Admin comments only. The user shows as "waiting for user" until this day.
     BookingCommentResponse:
       type: object
-      required: [id, bookingUserId, teacherId, teacherName, comment, createdAt]
+      required: [id, bookingUserId, teacherId, teacherName, comment, createdAt, adminComment]
       properties:
+        adminComment:
+          type: boolean
+          description: Written by an admin on the person, not tied to an EinAb.
+        checkAgainOn:
+          type: string
+          format: date
+        updatedAt:
+          type: string
+          format: date-time
         id:
           type: string
           format: uuid
@@ -5780,6 +5923,9 @@ components:
           format: uuid
         teacherName:
           type: string
+        teacherFoodsharingId:
+          type: string
+          description: Foodsharing ID of the author, so the app can offer edit and delete on one's own comments.
         comment:
           type: string
         createdAt:

@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "booking_comments")
@@ -31,4 +32,12 @@ public class BookingComment extends BaseEntity {
 
     @Column(nullable = false, length = 4000)
     private String comment;
+
+    /** Written by an admin on the person, not tied to an EinAb; {@code teacher} is the admin who wrote it. */
+    @Column(name = "admin_comment", nullable = false)
+    private boolean adminComment;
+
+    /** Admin comments only: the person is "waiting for user" until this day (inclusive). */
+    @Column(name = "check_again_on")
+    private LocalDate checkAgainOn;
 }

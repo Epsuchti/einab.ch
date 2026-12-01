@@ -254,6 +254,18 @@ public class TeacherController implements TeacherApi {
     }
 
     @Override
+    public ResponseEntity<BookingCommentResponse> updateOwnComment(UUID commentId, CreateBookingCommentRequest request) {
+        return ResponseEntity.ok(mapper.toBookingCommentResponse(
+                teacherService.updateOwnComment(currentActorService.requireTeacher(), commentId, request.getComment())));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteOwnComment(UUID commentId) {
+        teacherService.deleteOwnComment(currentActorService.requireTeacher(), commentId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
     public ResponseEntity<BookingCommentListResponse> getTeacherSlotComments(String bezirkSlug, UUID slotId) {
         return ResponseEntity.ok(mapper.toBookingCommentListResponse(
                 teacherService.findSlotComments(

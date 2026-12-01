@@ -68,7 +68,7 @@
         { label: i18n.t('common.name') },
         { label: i18n.t('common.foodsharingId') },
         { label: i18n.t('admin.progress'), kind: 'tag' },
-        { label: i18n.t('admin.lastLoginAt') },
+        { label: i18n.t('admin.statusColumn'), kind: 'tag' },
         { kind: 'action' }
       ]" />
     } @else if (usersPage()?.users?.length) {
@@ -83,12 +83,12 @@
             <th>{{ i18n.t('common.name') }}</th>
             <th>{{ i18n.t('common.foodsharingId') }}</th>
             <th>{{ i18n.t('admin.progress') }}</th>
-            <th>{{ i18n.t('admin.lastLoginAt') }}</th>
+            <th>{{ i18n.t('admin.statusColumn') }}</th>
             <th><span class="sr-only">{{ i18n.t('common.actions') }}</span></th>
           </tr>
         </ng-template>
         <ng-template pTemplate="body" let-user let-expanded="expanded">
-          <tr class="admin-users-table__expandable-row" [pRowToggler]="user" [attr.data-user-row]="user.user.id">
+          <tr class="admin-users-table__expandable-row" [class.admin-user--waiting]="isWaitingForUser(user)" [pRowToggler]="user" [attr.data-user-row]="user.user.id">
             <td class="admin-users-table__expand-cell">
               <button
                 type="button"
@@ -110,7 +110,7 @@
             <td>{{ user.user.name }}</td>
             <td class="nowrap">{{ user.user.foodsharingId }}<app-copy-id-button [value]="user.user.foodsharingId" /></td>
             <td><ng-container *ngTemplateOutlet="userProgress; context: { $implicit: user }"></ng-container></td>
-            <td class="nowrap">{{ relativeTime(user.user.lastLoginAt) }}</td>
+            <td><ng-container *ngTemplateOutlet="userStatusFlags; context: { $implicit: user }"></ng-container></td>
             <td class="actions-cell">
               @if (isReadyToVerify(user)) {
                 <button pButton type="button" size="small" severity="success" [outlined]="true" icon="pi pi-verified" [label]="i18n.t('admin.verifyShort')" (click)="$event.stopPropagation(); verifyBookingUser(user)"></button>
@@ -119,7 +119,7 @@
           </tr>
         </ng-template>
         <ng-template pTemplate="expandedrow" let-user>
-          <tr class="admin-user-details-row">
+          <tr class="admin-user-details-row" [class.admin-user--waiting]="isWaitingForUser(user)">
             <td [attr.colspan]="6">
               <div class="admin-user-sticky-bar" [attr.data-sticky-user]="user.user.id">
                 <div class="admin-user-sticky-bar__identity">
@@ -127,6 +127,7 @@
                   <strong>{{ user.user.name }}</strong>
                   <span class="admin-user-sticky-bar__meta"><i class="pi pi-id-card" aria-hidden="true"></i>{{ user.user.foodsharingId }}<app-copy-id-button [value]="user.user.foodsharingId" /></span>
                   <ng-container *ngTemplateOutlet="userProgress; context: { $implicit: user }"></ng-container>
+                  <ng-container *ngTemplateOutlet="userStatusFlags; context: { $implicit: user }"></ng-container>
                 </div>
                 <button
                   type="button"
@@ -262,26 +263,43 @@
                 </section>
 
                 <section class="admin-user-section">
-                  <header class="admin-user-section__header">
+                  <header class="admin-user-section__header admin-user-section__header--with-action">
                     <h4>
                       <i class="pi pi-comments" aria-hidden="true"></i
                       >{{ i18n.t('admin.userComments') }}
                     </h4>
+                    <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="i18n.t('admin.addAdminComment')" (click)="openAdminCommentDialog(user)"></button>
                   </header>
                   @if (user.comments.length) {
-                    <p-table [value]="user.comments" [paginator]="true" [alwaysShowPaginator]="false" [rows]="5">
+                    <p-table [value]="sortedComments(user)" [paginator]="true" [alwaysShowPaginator]="false" [rows]="5">
                       <ng-template pTemplate="header">
                         <tr>
-                          <th>{{ i18n.t('slots.teacher') }}</th>
+                          <th>{{ i18n.t('admin.commentAuthor') }}</th>
                           <th>{{ i18n.t('common.comment') }}</th>
                           <th>{{ i18n.t('common.createdAt') }}</th>
+                          <th><span class="sr-only">{{ i18n.t('common.actions') }}</span></th>
                         </tr>
                       </ng-template>
                       <ng-template pTemplate="body" let-comment>
-                        <tr>
-                          <td>{{ comment.teacherName }}</td>
-                          <td>{{ comment.comment }}</td>
-                          <td>{{ comment.createdAt | zurichDateTime }}</td>
+                        <tr [class.admin-comment]="comment.adminComment">
+                          <td>
+                            {{ comment.teacherName }}
+                            @if (comment.adminComment) {
+                              <div><span class="admin-comment__badge"><i class="pi pi-shield" aria-hidden="true"></i> {{ i18n.t('admin.adminComment') }}</span></div>
+                            }
+                          </td>
+                          <td>
+                            <span class="admin-comment__text">{{ comment.comment }}</span>
+                            @if (comment.checkAgainOn) {
+                              <small class="admin-comment__check-again"><i class="pi pi-calendar" aria-hidden="true"></i> {{ i18n.t('admin.checkAgainOn') }}: {{ comment.checkAgainOn | zurichDateTime: 'date' }}</small>
+                            }
+                          </td>
+                          <td class="nowrap">{{ comment.createdAt | zurichDateTime }}</td>
+                          <td class="admin-comment__actions-cell">
+                            <div class="admin-comment__actions">
+                              <ng-container *ngTemplateOutlet="commentActions; context: { $implicit: user, comment: comment }"></ng-container>
+                            </div>
+                          </td>
                         </tr>
                       </ng-template>
                     </p-table>
@@ -297,7 +315,7 @@
 
       <div class="admin-user-cards admin-user-cards--mobile">
         @for (user of userPanels(); track user.user.id) {
-          <article class="admin-user-card">
+          <article class="admin-user-card" [class.admin-user--waiting]="isWaitingForUser(user)">
             <div
               class="admin-user-card__header"
               [class.admin-user-card__header--sticky]="isUserPickupsExpanded(user)"
@@ -322,6 +340,7 @@
                   <app-copy-id-button [value]="user.user.foodsharingId" />
                   <ng-container *ngTemplateOutlet="userProgress; context: { $implicit: user }"></ng-container>
                   </div>
+                  <ng-container *ngTemplateOutlet="userStatusFlags; context: { $implicit: user }"></ng-container>
                 </div>
               </div>
               @if (isReadyToVerify(user)) {
@@ -470,15 +489,25 @@
 
                 <details class="app-collapsible admin-user-card__additional-details">
                   <summary>{{ i18n.t('admin.userComments') }}</summary>
+                  <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-plus" class="admin-user-comment-add" [label]="i18n.t('admin.addAdminComment')" (click)="openAdminCommentDialog(user)"></button>
                   @if (user.comments.length) {
                     <div class="admin-user-comment-list">
-                      @for (comment of user.comments; track comment.id) {
-                        <article class="admin-user-comment">
+                      @for (comment of sortedComments(user); track comment.id) {
+                        <article class="admin-user-comment" [class.admin-comment]="comment.adminComment">
                           <div>
                             <strong>{{ comment.teacherName }}</strong>
+                            @if (comment.adminComment) {
+                              <span class="admin-comment__badge"><i class="pi pi-shield" aria-hidden="true"></i> {{ i18n.t('admin.adminComment') }}</span>
+                            }
                             <small>{{ comment.createdAt | zurichDateTime }}</small>
                           </div>
                           <p>{{ comment.comment }}</p>
+                          @if (comment.checkAgainOn) {
+                            <small class="admin-comment__check-again"><i class="pi pi-calendar" aria-hidden="true"></i> {{ i18n.t('admin.checkAgainOn') }}: {{ comment.checkAgainOn | zurichDateTime: 'date' }}</small>
+                          }
+                          <div class="admin-user-comment__actions">
+                            <ng-container *ngTemplateOutlet="commentActions; context: { $implicit: user, comment: comment }"></ng-container>
+                          </div>
                         </article>
                       }
                     </div>
@@ -1401,17 +1430,24 @@
   [(visible)]="commentDialogVisible"
   [modal]="true"
   [style]="{ width: 'min(36rem, 96vw)' }"
-  [header]="i18n.t('teacherBookings.addComment')"
+  [header]="commentDialogHeader()"
 >
   <form class="stack-form" [formGroup]="commentForm">
     <div>
-      <strong>{{ commentTarget()?.bookingUser?.name }}</strong>
-      <div>{{ commentTarget()?.bookingUser?.foodsharingId }}<app-copy-id-button [value]="commentTarget()?.bookingUser?.foodsharingId" /></div>
+      <strong>{{ commentPerson()?.name }}</strong>
+      <div>{{ commentPerson()?.foodsharingId }}<app-copy-id-button [value]="commentPerson()?.foodsharingId" /></div>
     </div>
     <label>
       <span>{{ i18n.t('common.comment') }}</span>
       <textarea pTextarea rows="5" formControlName="comment"></textarea>
     </label>
+    @if (commentShowsCheckAgain()) {
+      <label>
+        <span>{{ i18n.t('admin.checkAgainOn') }}</span>
+        <p-datepicker formControlName="checkAgainOn" dateFormat="dd.mm.yy" [showIcon]="true" [showClear]="true" [minDate]="commentMinDate" appendTo="body"></p-datepicker>
+        <small>{{ i18n.t('admin.checkAgainOnHelp') }}</small>
+      </label>
+    }
     <div class="dialog-actions">
       <button
         pButton
@@ -1431,6 +1467,29 @@
       ></button>
     </div>
   </form>
+</p-dialog>
+
+<p-dialog
+  [(visible)]="notCountedDialogVisible"
+  [modal]="true"
+  [style]="{ width: 'min(36rem, 96vw)' }"
+  [header]="i18n.t('admin.notCountedTitle')"
+>
+  <div class="stack-form">
+    <div>
+      <strong>{{ notCountedTarget()?.bookingUser?.name }}</strong>
+      <div>{{ i18n.categoryLabel(notCountedTarget()?.category) }} · {{ notCountedTarget()?.startDateTime | zurichDateTime }}</div>
+    </div>
+    <p>{{ i18n.t('admin.notCountedMessage') }}</p>
+    <label>
+      <span>{{ i18n.t('admin.notCountedReason') }}</span>
+      <textarea pTextarea rows="4" maxlength="4000" [placeholder]="i18n.t('admin.notCountedReasonPlaceholder')" [ngModel]="notCountedReason()" (ngModelChange)="notCountedReason.set($event)"></textarea>
+    </label>
+    <div class="dialog-actions">
+      <button pButton type="button" severity="secondary" [label]="i18n.t('common.cancel')" (click)="notCountedDialogVisible.set(false)"></button>
+      <button pButton type="button" severity="danger" icon="pi pi-times" [label]="i18n.t('admin.notCountedAccept')" [loading]="notCountedLoading()" (click)="saveNotCounted()"></button>
+    </div>
+  </div>
 </p-dialog>
 
 <ng-template #verificationMessageToggle let-user>
@@ -1479,10 +1538,31 @@
     <span class="user-progress__count">{{ i18n.t('admin.einAbCount').replace('{0}', '' + user.pickupCount) }}</span>
     @if (user.user.verified) {
       <span class="user-progress__badge user-progress__badge--done"><i class="pi pi-verified" aria-hidden="true"></i> {{ i18n.t('admin.verified') }}</span>
-    } @else if (user.user.verificationMessageSentAt) {
-      <span class="user-progress__badge user-progress__badge--message-sent">{{ i18n.t('admin.verificationMessageSent') }} ✅</span>
     }
   </span>
+</ng-template>
+
+<ng-template #userStatusFlags let-user>
+  @if (isWaitingForUser(user) || user.fairteilerMissing || (!user.user.verified && user.user.verificationMessageSentAt)) {
+    <span class="user-status-flags">
+      @if (isWaitingForUser(user)) {
+        <span class="user-progress__badge user-progress__badge--waiting" [attr.title]="i18n.t('admin.waitingForUserUntil').replace('{0}', (user.waitingForUserUntil | zurichDateTime: 'date'))"
+          ><i class="pi pi-clock" aria-hidden="true"></i> {{ i18n.t('admin.waitingForUser') }} · {{ user.waitingForUserUntil | zurichDateTime: 'date' }}</span
+        >
+      }
+      @if (!user.user.verified && user.user.verificationMessageSentAt) {
+        <span class="user-progress__badge user-progress__badge--message-sent">{{ i18n.t('admin.verificationMessageSent') }} ✅</span>
+      }
+      @if (user.fairteilerMissing) {
+        <span class="user-progress__badge user-progress__badge--fairteiler-missing"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ i18n.t('admin.fairteilerMissing') }}</span>
+      }
+    </span>
+  }
+</ng-template>
+
+<ng-template #commentActions let-user let-comment="comment">
+  <button pButton type="button" size="small" severity="secondary" [text]="true" icon="pi pi-pencil" [attr.aria-label]="i18n.t('admin.editComment')" [attr.title]="i18n.t('admin.editComment')" (click)="openEditCommentDialog(user, comment)"></button>
+  <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-trash" [attr.aria-label]="i18n.t('admin.deleteComment')" [attr.title]="i18n.t('admin.deleteComment')" (click)="confirmDeleteComment(comment)"></button>
 </ng-template>
 
 <ng-template #userAccount let-user>

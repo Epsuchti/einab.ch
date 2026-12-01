@@ -15,6 +15,7 @@ import ch.it4user.foodsharing.openapi.model.AdminEinAbListResponse;
 import ch.it4user.foodsharing.openapi.model.DeleteAdminEinAbRequest;
 import ch.it4user.foodsharing.openapi.model.AutomationRunSummary;
 import ch.it4user.foodsharing.openapi.model.BookingCommentResponse;
+import ch.it4user.foodsharing.openapi.model.AdminCommentRequest;
 import ch.it4user.foodsharing.openapi.model.BookingUserResponse;
 import ch.it4user.foodsharing.openapi.model.BulkAddTeacherResult;
 import ch.it4user.foodsharing.openapi.model.BulkAddTeachersRequest;
@@ -234,9 +235,10 @@ public class AdminController implements AdminApi {
             String bezirkSlug,
             UUID slotId,
             AdminBookingCountRequest request) {
-        currentActorService.requirePermission(UserPermission.CAN_MANAGE_USERS);
+        User admin = currentActorService.requireAdmin();
         return ResponseEntity.ok(mapper.toSlotResponse(
-                adminService.setBookingCounted(bezirkSlug, slotId, Boolean.TRUE.equals(request.getCounted()))));
+                adminService.setBookingCounted(bezirkSlug, slotId, Boolean.TRUE.equals(request.getCounted()),
+                        admin, request.getComment())));
     }
 
     @Override
@@ -279,6 +281,27 @@ public class AdminController implements AdminApi {
         User admin = currentActorService.requireAdmin();
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toBookingCommentResponse(
                 adminService.addBookingComment(bezirkSlug, slotId, admin, request.getComment())));
+    }
+
+    @Override
+    public ResponseEntity<BookingCommentResponse> addAdminUserComment(UUID bookingUserId, AdminCommentRequest request) {
+        User admin = currentActorService.requireAdmin();
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toBookingCommentResponse(
+                adminService.addAdminComment(bookingUserId, admin, request.getComment(), request.getCheckAgainOn())));
+    }
+
+    @Override
+    public ResponseEntity<BookingCommentResponse> updateAdminComment(UUID commentId, AdminCommentRequest request) {
+        currentActorService.requireAdmin();
+        return ResponseEntity.ok(mapper.toBookingCommentResponse(
+                adminService.updateComment(commentId, request.getComment(), request.getCheckAgainOn())));
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteAdminComment(UUID commentId) {
+        currentActorService.requireAdmin();
+        adminService.deleteComment(commentId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override
