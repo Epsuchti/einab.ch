@@ -345,6 +345,11 @@ p-card {
   flex-wrap: wrap;
 }
 
+/* Table cell around .actions-cell: stays a real table cell so it fills the row (no gap at the row end). */
+.actions-td {
+  vertical-align: middle;
+}
+
 .dialog-actions {
   justify-content: flex-end;
   padding-top: 0.25rem;

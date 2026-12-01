@@ -111,11 +111,11 @@
             <td class="nowrap">{{ user.user.foodsharingId }}<app-copy-id-button [value]="user.user.foodsharingId" /></td>
             <td><ng-container *ngTemplateOutlet="userProgress; context: { $implicit: user }"></ng-container></td>
             <td><ng-container *ngTemplateOutlet="userStatusFlags; context: { $implicit: user }"></ng-container></td>
-            <td class="actions-cell">
+            <td class="actions-td"><div class="actions-cell">
               @if (isReadyToVerify(user)) {
                 <button pButton type="button" size="small" severity="success" [outlined]="true" icon="pi pi-verified" [label]="i18n.t('admin.verifyShort')" (click)="$event.stopPropagation(); verifyBookingUser(user)"></button>
               }
-            </td>
+            </div></td>
           </tr>
         </ng-template>
         <ng-template pTemplate="expandedrow" let-user>
@@ -203,7 +203,7 @@
                               <p>{{ comment.comment }}</p>
                             }
                           </td>
-                          <td class="actions-cell">
+                          <td class="actions-td"><div class="actions-cell">
                             <button
                               pButton
                               type="button"
@@ -253,7 +253,7 @@
                                 (click)="confirmRemoveUserBooking(booking)"
                               ></button>
                             }
-                          </td>
+                          </div></td>
                         </tr>
                       </ng-template>
                     </p-table>
@@ -607,9 +607,9 @@
             <td>{{ einAbLocation(einAb) }}</td>
             <td>{{ einAb.teacher.name }}</td>
             <td class="nowrap">{{ isOnlineEinAb(einAb) ? i18n.t('common.unlimited') : einAb.bookings.length + ' / ' + einAb.slotCount }}</td>
-            <td class="actions-cell">
+            <td class="actions-td"><div class="actions-cell">
               <button pButton type="button" size="small" severity="secondary" [text]="true" icon="pi pi-ellipsis-v" [attr.aria-label]="i18n.t('common.actions')" (click)="$event.stopPropagation(); openEinAbActions($event, einAb)"></button>
-            </td>
+            </div></td>
           </tr>
         </ng-template>
         <ng-template pTemplate="expandedrow" let-einAb>

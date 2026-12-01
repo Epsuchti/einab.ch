@@ -174,9 +174,9 @@
         <td>{{ i18n.categoryLabel(einab.category) }}@if (einab.visitFairteiler) { <span class="einab-badge"><i class="pi pi-box" aria-hidden="true"></i> {{ i18n.t('slots.withFairteiler') }}</span> }</td>
         <td>{{ isOnline(einab.category) ? i18n.t('category.online') : (einab.businessName ? einab.businessName + ' · ' : '') + (einab.publicLocation ?? einab.location ?? '-') }}</td>
         <td>{{ isOnline(einab.category) ? i18n.t('common.unlimited') : bookedSlotCount(einab) + ' / ' + einab.slotCount }}</td>
-        <td class="actions-cell">
+        <td class="actions-td"><div class="actions-cell">
           <button pButton size="small" severity="secondary" [text]="true" icon="pi pi-ellipsis-v" [attr.aria-label]="i18n.t('common.actions')" (click)="$event.stopPropagation(); openEinAbActions($event, einab)"></button>
-        </td>
+        </div></td>
       </tr>
     </ng-template>
     <ng-template pTemplate="expandedrow" let-einab>
