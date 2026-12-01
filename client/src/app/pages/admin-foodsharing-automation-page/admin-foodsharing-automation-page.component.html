@@ -2490,8 +2490,8 @@
                       </div>
                       @if (notificationDays().length; as count) {
                         <div class="metric-chart__axis">
-                          <span>{{ notificationDays()[0].day | date: 'dd.MM.' }}</span>
-                          <span>{{ notificationDays()[count - 1].day | date: 'dd.MM.' }}</span>
+                          <span>{{ notificationDays()[0].day | date: 'dd.MM.yyyy' }}</span>
+                          <span>{{ notificationDays()[count - 1].day | date: 'dd.MM.yyyy' }}</span>
                         </div>
                       }
                     </figure>

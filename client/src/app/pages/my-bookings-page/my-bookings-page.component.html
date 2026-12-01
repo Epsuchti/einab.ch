@@ -50,9 +50,8 @@
           <article class="booking-card" [class.booking-card--next]="first">
             <div class="booking-card__main">
               <div class="booking-date" aria-hidden="true">
-                <span class="booking-date__weekday">{{ when.weekday }}</span>
-                <strong class="booking-date__day">{{ when.day }}</strong>
-                <span class="booking-date__month">{{ when.month }}</span>
+                <strong class="booking-date__day">{{ when.time }}</strong>
+                <span class="booking-date__month">{{ when.date }}</span>
               </div>
 
               <div class="booking-card__body">

@@ -825,22 +825,9 @@ export class AdminDashboardPageComponent implements OnInit {
     return user.user.active && !user.user.verified && user.readyToVerify;
   }
 
-  /** "vor 4 Tagen" instead of a full timestamp that wraps on phones. */
+  /** Date and time like everywhere else in the app, e.g. "16.11.2026, 18:00". */
   protected relativeTime(value: string | undefined | null): string {
-    if (!value) {
-      return '-';
-    }
-    const diff = new Date(value).getTime() - Date.now();
-    const formatter = new Intl.RelativeTimeFormat(this.i18n.language() === 'en' ? 'en' : 'de', { numeric: 'auto' });
-    const minutes = Math.round(diff / 60_000);
-    if (Math.abs(minutes) < 60) return formatter.format(minutes, 'minute');
-    const hours = Math.round(minutes / 60);
-    if (Math.abs(hours) < 24) return formatter.format(hours, 'hour');
-    const days = Math.round(hours / 24);
-    if (Math.abs(days) < 30) return formatter.format(days, 'day');
-    const months = Math.round(days / 30);
-    if (Math.abs(months) < 12) return formatter.format(months, 'month');
-    return formatter.format(Math.round(months / 12), 'year');
+    return value ? this.zurichDateTime.transform(value) || '-' : '-';
   }
 
   verifyBookingUser(user: AdminBookingUserResponse): void {

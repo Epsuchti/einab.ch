@@ -31,7 +31,6 @@ export class ZurichDateTimePipe implements PipeTransform {
 
     const locale = this.i18n.language() === 'en' ? 'en-CH' : 'de-CH';
     const timeZone = 'Europe/Zurich';
-
     const numericDate: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric', timeZone };
 
     switch (variant) {
