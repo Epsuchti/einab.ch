@@ -171,7 +171,7 @@
               <li>
                 <span class="past-bookings__date">{{ booking.startDateTime | zurichDateTime: 'date' }}</span>
                 <span class="past-bookings__title">{{ i18n.categoryLabel(booking.category) }}@if (booking.businessName) { · {{ booking.businessName }}}</span>
-                <p-tag [value]="i18n.statusLabel(booking.status)" [severity]="booking.status === SlotStatus.Done ? 'success' : 'secondary'"></p-tag>
+                <p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)" [severity]="booking.status === SlotStatus.Done || booking.status === SlotStatus.Booked ? 'success' : 'secondary'"></p-tag>
               </li>
             }
           </ul>

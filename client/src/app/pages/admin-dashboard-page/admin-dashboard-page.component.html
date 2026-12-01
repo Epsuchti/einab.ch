@@ -213,7 +213,7 @@
                           <td>{{ booking.startDateTime | zurichDateTime }}</td>
                           <td>{{ booking.location ?? '-' }}</td>
                           <td>{{ booking.teacherName }}</td>
-                          <td><p-tag [value]="i18n.statusLabel(booking.status)"></p-tag></td>
+                          <td><p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)"></p-tag></td>
                           <td class="admin-user-slot-comments">
                             @for (comment of slotComments(user, booking.slotId); track comment.id) {
                               <p>{{ comment.comment }}</p>
@@ -405,7 +405,7 @@
                                 [value]="i18n.t('common.visitFairteiler')"
                               ></p-tag>
                             }
-                            <p-tag [value]="i18n.statusLabel(booking.status)"></p-tag>
+                            <p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)"></p-tag>
                           </div>
                           <div class="admin-user-slot-card__facts">
                             <div>

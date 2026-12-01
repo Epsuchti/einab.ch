@@ -122,8 +122,14 @@ export class I18nService {
     return labels[key] ?? key;
   }
 
-  statusLabel(status: SlotStatus | string | undefined): string {
-    const key = status ?? '';
+  /**
+   * Label of a booking status. With the EinAb's start time, a booking whose EinAb is over shows as done: the server
+   * keeps such bookings as BOOKED (only EinAbs entered afterwards are stored as DONE).
+   */
+  statusLabel(status: SlotStatus | string | undefined, startDateTime?: string | null): string {
+    const key = status === SlotStatus.Booked && startDateTime && new Date(startDateTime).getTime() < Date.now()
+      ? SlotStatus.Done
+      : status ?? '';
     const labels: Record<string, string> = {
       [SlotStatus.Available]: this.t('status.available'),
       [SlotStatus.Booked]: this.t('status.booked'),

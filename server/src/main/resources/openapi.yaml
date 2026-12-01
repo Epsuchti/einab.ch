@@ -1642,7 +1642,7 @@ paths:
         - name: problemsOnly
           in: query
           required: false
-          description: Only people who are stuck - Fairteiler visit missing or an EinAb-Geber:in comment missing.
+          description: Only people who are stuck - Fairteiler visit missing or an EinAb without a comment.
           schema:
             type: boolean
             default: false
@@ -5247,7 +5247,7 @@ components:
           description: The Bezirk requires a Fairteiler visit, the user reached the EinAb limit but has no Fairteiler visit.
         commentMissing:
           type: boolean
-          description: The user reached the EinAb limit with past EinAbs, but an EinAb-Geber:in of them has not commented yet.
+          description: The user reached the EinAb limit with past EinAbs, but at least one of them has no comment yet.
     AdminBookingUserPageResponse:
       type: object
       required: [users, page, size, totalElements, totalPages]

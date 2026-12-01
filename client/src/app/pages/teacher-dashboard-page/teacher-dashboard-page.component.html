@@ -11,7 +11,7 @@
                 <strong>{{ slot.bookingUser.name }}</strong>
                 <small><i class="pi pi-id-card" aria-hidden="true"></i>ID {{ slot.bookingUser.foodsharingId }}<app-copy-id-button [value]="slot.bookingUser.foodsharingId" /></small>
               </div>
-              <p-tag [severity]="slot.status === SlotStatus.Booked || slot.status === SlotStatus.Done ? 'success' : slot.status === SlotStatus.Cancelled ? 'danger' : 'secondary'" [value]="i18n.statusLabel(slot.status)"></p-tag>
+              <p-tag [severity]="slot.status === SlotStatus.Booked || slot.status === SlotStatus.Done ? 'success' : slot.status === SlotStatus.Cancelled ? 'danger' : 'secondary'" [value]="i18n.statusLabel(slot.status, einab.startDateTime)"></p-tag>
             </div>
             <div class="slot-entry__actions">
               @if (slot.bookingUser.phoneNumber) {
