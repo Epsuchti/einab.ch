@@ -113,8 +113,8 @@ public class PublicService {
         }
         Integer minimumPickupCount = slot.getEinAb().getMinimumPickupCount();
         if (!ignoredCategory && minimumPickupCount != null
-                && slotRepository.countPastEinAbsInBezirkExcludingIgnoredCategories(
-                bookingUser, bezirk, java.time.Instant.now()) < minimumPickupCount) {
+                && slotRepository.countEinAbsStartingBeforeInBezirkExcludingIgnoredCategories(
+                bookingUser, bezirk, slot.getEinAb().getStartDateTime()) < minimumPickupCount) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.MINIMUM_PICKUP_COUNT_NOT_REACHED);
         }
 
