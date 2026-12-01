@@ -17,6 +17,7 @@ import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { MessageService } from 'primeng/api';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
+import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 
 type ResultsTab = 'questions' | 'replies' | 'table';
 
@@ -45,7 +46,7 @@ interface QuestionSummary {
 @Component({
   selector: 'app-admin-survey-results-page',
   standalone: true,
-  imports: [SkeletonComponent, SkeletonRegionDirective, CommonModule, FormsModule, RouterLink, ZurichDateTimePipe, ButtonModule, CardModule, InputTextModule, TableModule, TabsModule, TagModule],
+  imports: [CopyIdButtonComponent, SkeletonComponent, SkeletonRegionDirective, CommonModule, FormsModule, RouterLink, ZurichDateTimePipe, ButtonModule, CardModule, InputTextModule, TableModule, TabsModule, TagModule],
   templateUrl: './admin-survey-results-page.component.html'
 })
 export class AdminSurveyResultsPageComponent implements OnInit {

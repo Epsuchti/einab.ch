@@ -51,11 +51,12 @@ import { TagModule } from 'primeng/tag';
 import { TabsModule } from 'primeng/tabs';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
+import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 
 @Component({
   selector: 'app-admin-foodsharing-automation-page',
   standalone: true,
-  imports: [SkeletonComponent, SkeletonRegionDirective,
+  imports: [CopyIdButtonComponent, SkeletonComponent, SkeletonRegionDirective,
 
     CommonModule,
     FormsModule,

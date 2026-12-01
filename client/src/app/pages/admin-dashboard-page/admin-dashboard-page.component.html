@@ -699,7 +699,7 @@
         <ul class="bulk-teachers__results" aria-live="polite">
           @for (result of bulkTeacherResults(); track result.foodsharingId) {
             <li>
-              <span class="bulk-teachers__id">{{ result.foodsharingId }}</span>
+              <span class="bulk-teachers__id">{{ result.foodsharingId }}<app-copy-id-button [value]="result.foodsharingId" /></span>
               <span class="bulk-teachers__name">
                 {{ result.name && result.name !== result.foodsharingId ? result.name : '' }}
                 @if (result.errorCode) {
@@ -1322,7 +1322,7 @@
           <p>{{ i18n.t('admin.bezirke.impactUsersHint') }}</p>
           <ul class="admin-bezirk-impact__list">
             @for (user of impact.assignedUsers; track user.id) {
-              <li><span>{{ user.name }}@if (user.foodsharingId && user.foodsharingId !== user.name) { <small>· {{ user.foodsharingId }}</small> }</span></li>
+              <li><span>{{ user.name }}@if (user.foodsharingId && user.foodsharingId !== user.name) { <small>· {{ user.foodsharingId }}<app-copy-id-button [value]="user.foodsharingId" /></small> }</span></li>
             }
           </ul>
           @if (impact.assignedUserCount > impact.assignedUsers.length) {
@@ -1406,7 +1406,7 @@
   <form class="stack-form" [formGroup]="commentForm">
     <div>
       <strong>{{ commentTarget()?.bookingUser?.name }}</strong>
-      <div>{{ commentTarget()?.bookingUser?.foodsharingId }}</div>
+      <div>{{ commentTarget()?.bookingUser?.foodsharingId }}<app-copy-id-button [value]="commentTarget()?.bookingUser?.foodsharingId" /></div>
     </div>
     <label>
       <span>{{ i18n.t('common.comment') }}</span>

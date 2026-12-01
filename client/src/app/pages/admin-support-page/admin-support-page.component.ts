@@ -11,6 +11,7 @@ import { I18nService } from '../../core/i18n.service';
 import { SupportBadgeService } from '../../core/support-badge.service';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
+import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 
 type StatusFilter = 'OPEN' | 'DONE' | 'ALL';
 
@@ -18,7 +19,7 @@ type StatusFilter = 'OPEN' | 'DONE' | 'ALL';
 @Component({
   selector: 'app-admin-support-page',
   standalone: true,
-  imports: [SkeletonComponent, SkeletonRegionDirective, ButtonModule, PaginatorModule, TagModule, ZurichDateTimePipe],
+  imports: [CopyIdButtonComponent, SkeletonComponent, SkeletonRegionDirective, ButtonModule, PaginatorModule, TagModule, ZurichDateTimePipe],
   templateUrl: './admin-support-page.component.html',
   styleUrl: './admin-support-page.component.scss'
 })

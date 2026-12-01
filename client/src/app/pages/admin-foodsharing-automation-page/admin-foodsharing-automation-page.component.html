@@ -1102,7 +1102,7 @@
                                             <ul class="linked-store__exemption-list">
                                               @for (exemption of link.exemptions ?? []; track exemption.foodsharingId) {
                                                 <li class="linked-store__exemption">
-                                                  <span class="linked-store__exemption-id">{{ exemption.foodsharingId }}</span>
+                                                  <span class="linked-store__exemption-id">{{ exemption.foodsharingId }}<app-copy-id-button [value]="exemption.foodsharingId" /></span>
                                                   <span class="linked-store__exemption-reason">{{ exemption.reason }}</span>
                                                   @if (store.editable) {
                                                     <button
@@ -1370,6 +1370,7 @@
                               <tr>
                                 <td [attr.data-label]="i18n.t('common.foodsharingId')">
                                   {{ exemption.foodsharingId }}
+                                  <app-copy-id-button [value]="exemption.foodsharingId" />
                                 </td>
                                 <td [attr.data-label]="i18n.t('adminAutomation.exemptionReason')">
                                   {{ exemption.reason }}
