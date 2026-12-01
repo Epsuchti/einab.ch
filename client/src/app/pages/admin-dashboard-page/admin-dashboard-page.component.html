@@ -1479,8 +1479,8 @@
     <span class="user-progress__count">{{ i18n.t('admin.einAbCount').replace('{0}', '' + user.pickupCount) }}</span>
     @if (user.user.verified) {
       <span class="user-progress__badge user-progress__badge--done"><i class="pi pi-verified" aria-hidden="true"></i> {{ i18n.t('admin.verified') }}</span>
-    } @else if (isReadyToVerify(user)) {
-      <span class="user-progress__badge user-progress__badge--ready">{{ i18n.t('admin.ready') }}</span>
+    } @else if (user.user.verificationMessageSentAt) {
+      <span class="user-progress__badge user-progress__badge--message-sent">{{ i18n.t('admin.verificationMessageSent') }} ✅</span>
     }
   </span>
 </ng-template>

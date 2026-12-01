@@ -1221,7 +1221,6 @@
   "admin.progress": "Fortschritt",
   "admin.einAbCount": "{0} EinAbs",
   "admin.einAbsDone": "Erledigte EinAbs",
-  "admin.ready": "Bereit",
   "admin.verifyShort": "Verifizieren",
   "permissionHelp.canGiveEinAbs": "Kann EinAbs anlegen und Teilnehmende betreuen.",
   "permissionHelp.canManageUsers": "Sieht diese Admin-Seite und verwaltet Nutzer:innen und Bezirk.",
