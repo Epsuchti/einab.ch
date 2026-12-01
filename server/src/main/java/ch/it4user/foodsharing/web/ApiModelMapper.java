@@ -229,6 +229,7 @@ public class ApiModelMapper {
                     userResponse.setReadyToVerify(view.readyToVerifyUserIds().contains(user.getId()));
                     userResponse.setWaitingForUserUntil(view.waitingUntilByUser().get(user.getId()));
                     userResponse.setFairteilerMissing(view.fairteilerMissingUserIds().contains(user.getId()));
+                    userResponse.setCommentMissing(view.commentMissingUserIds().contains(user.getId()));
                     return userResponse;
                 })
                 .toList());

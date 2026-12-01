@@ -150,7 +150,7 @@
         </div>
         <div class="booking-dialog__date">
           <i class="pi pi-clock" aria-hidden="true"></i>
-          <strong>{{ booked.startDateTime | zurichDateTime: 'day' }}, {{ booked.startDateTime | zurichDateTime: 'time' }}</strong>
+          <strong>{{ booked.startDateTime | zurichDateTime: 'day' }} {{ booked.startDateTime | zurichDateTime: 'time' }}</strong>
         </div>
       </section>
 
@@ -219,7 +219,7 @@
         </div>
         <div class="booking-dialog__date">
           <i class="pi pi-clock" aria-hidden="true"></i>
-          <strong>{{ slot.startDateTime | zurichDateTime: 'day' }}, {{ slot.startDateTime | zurichDateTime: 'time' }}</strong>
+          <strong>{{ slot.startDateTime | zurichDateTime: 'day' }} {{ slot.startDateTime | zurichDateTime: 'time' }}</strong>
           @if (isOnline(slot.category)) {
             <span class="booking-dialog__free">{{ freeLabel(selectedFreeCount, slot.category) }}</span>
           } @else if (selectedFreeCount > 1) {

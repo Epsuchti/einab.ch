@@ -189,6 +189,8 @@ public class AdminController implements AdminApi {
             Integer page,
             Integer size,
             Boolean threePickupsOnly,
+            Boolean openTodosOnly,
+            Boolean problemsOnly,
             Boolean activeOnly,
             Boolean unverifiedOnly,
             Boolean unassigned,
@@ -208,7 +210,9 @@ public class AdminController implements AdminApi {
                         resolvedSize,
                         resolvedThreePickupsOnly,
                         resolvedActiveOnly,
-                        unverifiedOnly == null || unverifiedOnly)));
+                        unverifiedOnly == null || unverifiedOnly,
+                        Boolean.TRUE.equals(openTodosOnly),
+                        Boolean.TRUE.equals(problemsOnly))));
     }
 
     @Override

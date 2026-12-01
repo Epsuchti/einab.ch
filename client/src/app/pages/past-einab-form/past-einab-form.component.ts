@@ -104,7 +104,7 @@ export class PastEinAbFormComponent {
   protected readonly summary = computed(() => {
     const start = this.start();
     const when = start
-      ? new Intl.DateTimeFormat('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(start)
+      ? `${new Intl.DateTimeFormat('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(start)} ${new Intl.DateTimeFormat('de-CH', { hour: '2-digit', minute: '2-digit' }).format(start)}`
       : this.i18n.t('pastEinAb.chooseDate');
     const category = this.category();
     const where = [category ? this.i18n.categoryLabel(category) : this.i18n.t('teacher.chooseCategory'), this.businessName().trim()].filter(Boolean).join(', ');
