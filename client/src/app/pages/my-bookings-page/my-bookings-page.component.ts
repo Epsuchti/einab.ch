@@ -90,14 +90,15 @@ export class MyBookingsPageComponent implements OnInit {
     });
   }
 
-  protected dateParts(startDateTime: string): { date: string; time: string } {
+  /** Date tile of a booking card: day and short month, e.g. "4" / "Dez". */
+  protected dateParts(startDateTime: string): { day: string; month: string } {
     const date = new Date(startDateTime);
     const locale = this.i18n.language() === 'en' ? 'en-CH' : 'de-CH';
     const part = (options: Intl.DateTimeFormatOptions) =>
       new Intl.DateTimeFormat(locale, { ...options, timeZone: 'Europe/Zurich' }).format(date);
     return {
-      date: part({ day: '2-digit', month: '2-digit', year: 'numeric' }),
-      time: part({ hour: '2-digit', minute: '2-digit' }),
+      day: part({ day: 'numeric' }),
+      month: part({ month: 'short' }).replace('.', ''),
     };
   }
 

@@ -1124,6 +1124,7 @@
   "common.call": "Call",
   "common.openMap": "Open in maps",
   "common.addToCalendar": "Add to calendar",
+  "myBookings.dateTime": "{date} {time}",
   "common.today": "today",
   "common.tomorrow": "tomorrow",
   "confirmDialog.cancelBooking.title": "Cancel booking?",

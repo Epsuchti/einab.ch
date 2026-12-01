@@ -1124,6 +1124,7 @@
   "common.call": "Aalüte",
   "common.openMap": "Uf de Charte zeige",
   "common.addToCalendar": "In Kaländer übernäh",
+  "myBookings.dateTime": "{date} {time} Uhr",
   "common.today": "hüt",
   "common.tomorrow": "morn",
   "confirmDialog.cancelBooking.title": "Buechig absäge?",
