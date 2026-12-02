@@ -217,8 +217,6 @@
       ></textarea>
       @if (cancelSubmitted() && !cancelReason().trim()) {
         <small class="field-error" role="alert">{{ i18n.t('bookings.cancelReasonRequired') }}</small>
-      } @else {
-        <small>{{ i18n.t('bookings.cancelReasonHint') }}</small>
       }
     </label>
     <div class="dialog-actions">
