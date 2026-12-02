@@ -303,6 +303,7 @@
   "admin.lastLoginAt": "Last login",
   "admin.lastVerifiedAt": "Last verified",
   "admin.verifyBookingUser": "Verify user",
+  "admin.messageOnFoodsharing": "Message on Foodsharing",
   "admin.userVerified": "User verified",
   "admin.unverifyBookingUser": "Remove verification",
   "admin.userUnverified": "Verification removed",

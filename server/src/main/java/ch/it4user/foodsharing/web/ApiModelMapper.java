@@ -315,6 +315,7 @@ public class ApiModelMapper {
         response.setBusinessName(slot.getEinAb().getBusinessName());
         User teacher = slotTeacher(slot);
         response.setTeacherName(teacher.getName());
+        response.setTeacherFoodsharingId(teacher.getFoodsharingId());
         response.setTeacherPhoneNumber(teacher.getPhoneNumber());
         response.setVisitFairteiler(slot.getEinAb().isVisitFairteiler());
         response.setStatus(ch.it4user.foodsharing.openapi.model.SlotStatus.fromValue(slot.getStatus().name()));

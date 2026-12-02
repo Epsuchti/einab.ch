@@ -1106,6 +1106,10 @@ export class AdminDashboardPageComponent implements OnInit {
   }
 
   /** "Kategorie doppelt" tag: the categories the person has more than once, e.g. "Supermarkt, Markt". */
+  protected foodsharingMessageUrl(foodsharingId: string): string {
+    return `https://foodsharing.network/?page=msg&u2c=${encodeURIComponent(foodsharingId)}`;
+  }
+
   protected duplicateCategoryLabels(user: AdminBookingUserResponse): string {
     return (user.duplicateCategories ?? []).map((category) => this.i18n.categoryLabel(category)).join(', ');
   }
