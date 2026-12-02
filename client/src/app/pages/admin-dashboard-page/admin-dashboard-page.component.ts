@@ -12,6 +12,7 @@ import {
   AdminBezirkSummary,
   BezirkDisableImpactResponse,
   BezirkDisableImpactUser,
+  AdminBookingCancellationResponse,
   AdminBookingUserPageResponse,
   AdminBookingUserResponse,
   BookingCommentResponse,
@@ -68,6 +69,14 @@ type PermissionKey =
   | 'canSeeUserPickupCountGrouping'
   | 'canUseAutomations'
   | 'canSeeAllAutomationDecisions';
+
+/** One row of a person's EinAbs in the admin: a booking, or a booking the person cancelled themself. */
+interface AdminUserEinAbRow {
+  key: string;
+  startDateTime: string;
+  booking?: BookingDetailResponse;
+  cancellation?: AdminBookingCancellationResponse;
+}
 
 type AdminTab = 'users' | 'einabs' | 'record' | 'add' | 'settings' | 'bezirke' | 'notes' | 'support';
 
@@ -1205,6 +1214,41 @@ export class AdminDashboardPageComponent implements OnInit {
 
   protected slotComments(user: AdminBookingUserResponse, slotId: string): BookingCommentResponse[] {
     return user.comments.filter((comment) => comment.slotId === slotId);
+  }
+
+  /** The person's EinAbs and the bookings they cancelled themself, newest first, as rows of one table. */
+  private readonly einAbRowsByUser = computed(() => {
+    const rows = new Map<string, AdminUserEinAbRow[]>();
+    for (const user of this.usersPage()?.users ?? []) {
+      rows.set(user.user.id, [
+        ...user.bookings.map((booking) => ({ key: `b-${booking.slotId}`, startDateTime: booking.startDateTime, booking })),
+        ...(user.cancellations ?? []).map((cancellation) => ({ key: `c-${cancellation.id}`, startDateTime: cancellation.startDateTime, cancellation }))
+      ].sort((a, b) => b.startDateTime.localeCompare(a.startDateTime)));
+    }
+    return rows;
+  });
+
+  protected einAbRows(user: AdminBookingUserResponse): AdminUserEinAbRow[] {
+    return this.einAbRowsByUser().get(user.user.id) ?? [];
+  }
+
+  /** Cancelled less than a day before the EinAb. */
+  protected isLateCancellation(cancellation: AdminBookingCancellationResponse): boolean {
+    return cancellation.minutesBeforeStart < 24 * 60;
+  }
+
+  /** How long before the EinAb the person cancelled, e.g. "5 Std. vor der EinAb". */
+  protected cancellationLeadTime(cancellation: AdminBookingCancellationResponse): string {
+    const minutes = cancellation.minutesBeforeStart;
+    if (minutes < 0) {
+      return this.i18n.t('admin.cancelledAfterStart');
+    }
+    const duration = minutes < 60
+      ? this.i18n.t('admin.duration.minutes').replace('{0}', String(minutes))
+      : minutes < 48 * 60
+        ? this.i18n.t('admin.duration.hours').replace('{0}', String(Math.floor(minutes / 60)))
+        : this.i18n.t('admin.duration.days').replace('{0}', String(Math.floor(minutes / (24 * 60))));
+    return this.i18n.t('admin.cancelledBeforeValue').replace('{0}', duration);
   }
 
   protected isPast(startDateTime: string): boolean {

@@ -606,7 +606,6 @@
   "adminAutomation.plannedNotifications": "Planned notifications",
   "adminAutomation.sentAdvertisements": "Sent notifications",
   "adminAutomation.onlyMyDecisions": "Show only my decisions",
-  "adminAutomation.onlyMyAutomations": "Only my automations",
   "adminAutomation.readOnlyOwner": "Read-only · {owner}",
   "adminAutomation.decision": "Decision",
   "adminAutomation.store": "Store",
@@ -1597,5 +1596,17 @@
   "admin.bezirkInfo.onlyUnverifiedHint": "The app fetches whether someone is verified from Foodsharing when they request the login link, so before the info appears for the first time.",
   "admin.bezirkInfo.language": "Language of the text",
   "admin.bezirkInfo.filled": "Has text",
-  "admin.bezirkInfo.fallbackHint": "No text in this language yet: people using the app in this language see the German text."
+  "admin.bezirkInfo.fallbackHint": "No text in this language yet: people using the app in this language see the German text.",
+  "bookings.cancelReason": "Reason for cancelling",
+  "bookings.cancelReasonPlaceholder": "Why can't you come?",
+  "bookings.cancelReasonRequired": "Please enter a reason.",
+  "admin.cancelledAt": "Cancelled on",
+  "admin.cancelledBeforeValue": "{0} before the EinAb",
+  "admin.cancelledAfterStart": "after the start",
+  "admin.cancelReason": "Reason",
+  "admin.lateCancellation": "Short notice",
+  "admin.duration.minutes": "{0} min",
+  "admin.duration.hours": "{0} h",
+  "admin.duration.days": "{0} days",
+  "admin.selfCancelled": "Cancelled"
 }

@@ -1,5 +1,6 @@
 package ch.it4user.foodsharing.web;
 
+import ch.it4user.foodsharing.domain.entity.BookingCancellation;
 import ch.it4user.foodsharing.domain.entity.BookingComment;
 import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.EinAb;
@@ -9,6 +10,7 @@ import ch.it4user.foodsharing.service.FoodsharingBezirkMessageConnectionService;
 import ch.it4user.foodsharing.domain.entity.NotificationSubscription;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
 import ch.it4user.foodsharing.openapi.model.AdminBookingUserPageResponse;
+import ch.it4user.foodsharing.openapi.model.AdminBookingCancellationResponse;
 import ch.it4user.foodsharing.openapi.model.AdminBookingUserResponse;
 import ch.it4user.foodsharing.openapi.model.AdminBezirkResponse;
 import ch.it4user.foodsharing.openapi.model.BezirkInfoResponse;
@@ -226,6 +228,9 @@ public class ApiModelMapper {
         response.setUsers(view.users().getContent().stream()
                 .map(user -> {
                     AdminBookingUserResponse userResponse = toAdminBookingUserResponse(user, view.bookingsByUser(), view.commentsByUser());
+                    userResponse.setCancellations(view.cancellationsByUser().getOrDefault(user.getId(), List.of()).stream()
+                            .map(this::toAdminBookingCancellationResponse)
+                            .toList());
                     userResponse.setReadyToVerify(view.readyToVerifyUserIds().contains(user.getId()));
                     userResponse.setWaitingForUserUntil(view.waitingUntilByUser().get(user.getId()));
                     userResponse.setFairteilerMissing(view.fairteilerMissingUserIds().contains(user.getId()));
@@ -252,7 +257,25 @@ public class ApiModelMapper {
         response.setPickupCount((int) bookings.stream()
                 .filter(booking -> booking.getStatus() == SlotStatus.BOOKED || booking.getStatus() == SlotStatus.DONE)
                 .count());
+        response.setCancellations(List.of());
         response.setReadyToVerify(false);
+        return response;
+    }
+
+    public AdminBookingCancellationResponse toAdminBookingCancellationResponse(BookingCancellation cancellation) {
+        AdminBookingCancellationResponse response = new AdminBookingCancellationResponse();
+        response.setId(cancellation.getId());
+        response.setCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(cancellation.getCategory().name()));
+        response.setStartDateTime(toOffsetDateTime(cancellation.getEinAbStartDateTime()));
+        response.setLocation(cancellation.getLocation());
+        response.setVisitFairteiler(cancellation.isVisitFairteiler());
+        response.setTeacherName(cancellation.getTeacherName());
+        response.setTeacherFoodsharingId(cancellation.getTeacherFoodsharingId());
+        response.setBookedAt(toOffsetDateTime(cancellation.getBookedAt()));
+        response.setCancelledAt(toOffsetDateTime(cancellation.getCancelledAt()));
+        response.setMinutesBeforeStart(java.time.Duration.between(
+                cancellation.getCancelledAt(), cancellation.getEinAbStartDateTime()).toMinutes());
+        response.setReason(cancellation.getReason());
         return response;
     }
 
