@@ -1105,6 +1105,11 @@ export class AdminDashboardPageComponent implements OnInit {
     });
   }
 
+  /** "Kategorie doppelt" tag: the categories the person has more than once, e.g. "Supermarkt, Markt". */
+  protected duplicateCategoryLabels(user: AdminBookingUserResponse): string {
+    return (user.duplicateCategories ?? []).map((category) => this.i18n.categoryLabel(category)).join(', ');
+  }
+
   /** The person has an admin comment whose check-again date is today or later: nothing to do until then. */
   protected isWaitingForUser(user: AdminBookingUserResponse): boolean {
     return !!user.waitingForUserUntil;

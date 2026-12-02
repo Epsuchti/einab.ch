@@ -230,6 +230,9 @@ public class ApiModelMapper {
                     userResponse.setWaitingForUserUntil(view.waitingUntilByUser().get(user.getId()));
                     userResponse.setFairteilerMissing(view.fairteilerMissingUserIds().contains(user.getId()));
                     userResponse.setCommentMissing(view.commentMissingUserIds().contains(user.getId()));
+                    userResponse.setDuplicateCategories(view.duplicateCategoriesByUser().getOrDefault(user.getId(), Set.of()).stream()
+                            .map(category -> ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(category.name()))
+                            .toList());
                     return userResponse;
                 })
                 .toList());
