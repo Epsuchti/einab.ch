@@ -122,8 +122,6 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly activeTab = signal<AdminTab>('users');
   protected readonly supportBadge = inject(SupportBadgeService);
   /** Rare or risky account actions (deactivate, remove verification) live in a menu, away from Verify. */
-  protected readonly userActionItems = signal<MenuItem[]>([]);
-  private readonly userActionsMenu = viewChild<Menu>('userActionsMenu');
   private static readonly ALL_BEZIRKE = '__all__';
   private static readonly UNASSIGNED_BEZIRK = '__unassigned__';
 
@@ -137,6 +135,8 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly einAbDeleteDialogVisible = signal(false);
   protected readonly einAbDeleteLoading = signal(false);
   protected readonly removingBookingSlotId = signal<string | null>(null);
+  protected readonly userActionItems = signal<MenuItem[]>([]);
+  private readonly userActionsMenu = viewChild<Menu>('userActionsMenu');
   protected readonly einAbActionItems = signal<MenuItem[]>([]);
   private readonly einAbActionsMenu = viewChild<Menu>('einAbActionsMenu');
   private readonly zurichDateTime = new ZurichDateTimePipe();
@@ -840,8 +840,16 @@ export class AdminDashboardPageComponent implements OnInit {
     });
   }
 
+  /** On phones all account actions live in this menu. */
   openUserActions(event: Event, user: AdminBookingUserResponse): void {
     const items: MenuItem[] = [];
+    if (!user.user.verified) {
+      items.push({ label: this.i18n.t('admin.verifyBookingUser'), icon: 'pi pi-verified', command: () => this.verifyBookingUser(user) });
+    }
+    items.push(
+      { label: this.i18n.t('admin.messageOnFoodsharing'), icon: 'pi pi-comments', url: this.foodsharingMessageUrl(user.user.foodsharingId), target: '_blank' },
+      { label: this.i18n.t('admin.refreshUserData'), icon: 'pi pi-refresh', command: () => this.refreshUserData(user) }
+    );
     if (user.user.verified) {
       items.push({ label: this.i18n.t('admin.unverifyBookingUser'), icon: 'pi pi-times-circle', command: () => this.unverifyBookingUser(user) });
     }

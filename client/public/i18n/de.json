@@ -374,7 +374,7 @@
   "admin.revokeAdmin": "Admin entfernen",
   "admin.adminFlag": "Admin",
   "admin.userPickups": "EinAbs",
-  "admin.markNotCounted": "Diese Abholung zählt nicht",
+  "admin.markNotCounted": "Als «zählt nicht» markieren",
   "admin.notCountedTitle": "Diese Abholung zählt nicht",
   "admin.notCountedMessage": "Die Abholung wird nicht mehr für die Verifizierung gezählt. Du kannst sie später wieder zählen.",
   "admin.notCountedReason": "Grund (optional)",

@@ -240,6 +240,8 @@
                                 type="button"
                                 size="small"
                                 severity="danger"
+                                icon="pi pi-ban"
+                                [outlined]="true"
                                 [label]="i18n.t('admin.markNotCounted')"
                                 (click)="confirmBookingCount(booking, false)"
                               ></button>
@@ -454,6 +456,8 @@
                                 type="button"
                                 size="small"
                                 severity="danger"
+                                icon="pi pi-ban"
+                                [outlined]="true"
                                 [label]="i18n.t('admin.markNotCounted')"
                                 (click)="confirmBookingCount(booking, false)"
                               ></button>
@@ -1590,11 +1594,19 @@
       <h4><i class="pi pi-user" aria-hidden="true"></i>{{ i18n.t('admin.userAccount') }}</h4>
       <div class="admin-user-account__primary">
         @if (!user.user.verified) {
-          <button pButton type="button" size="small" icon="pi pi-verified" [label]="i18n.t('admin.verifyBookingUser')" (click)="verifyBookingUser(user)"></button>
+          <button pButton class="admin-user-account__wide-action" type="button" size="small" icon="pi pi-verified" [label]="i18n.t('admin.verifyBookingUser')" (click)="verifyBookingUser(user)"></button>
         }
-        <a pButton size="small" icon="pi pi-comments" severity="secondary" [outlined]="true" [href]="foodsharingMessageUrl(user.user.foodsharingId)" target="_blank" rel="noopener" [label]="i18n.t('admin.messageOnFoodsharing')"></a>
-        <button pButton type="button" size="small" icon="pi pi-refresh" severity="secondary" [text]="true" [label]="i18n.t('admin.refreshUserData')" [loading]="isRefreshingUser(user)" (click)="refreshUserData(user)"></button>
-        <button pButton type="button" size="small" icon="pi pi-ellipsis-v" severity="secondary" [text]="true" [attr.aria-label]="i18n.t('common.more')" (click)="openUserActions($event, user)"></button>
+        <a pButton class="admin-user-account__message admin-user-account__wide-action" size="small" icon="pi pi-comments" severity="secondary" [outlined]="true" [href]="foodsharingMessageUrl(user.user.foodsharingId)" target="_blank" rel="noopener" [label]="i18n.t('admin.messageOnFoodsharing')"></a>
+        <button pButton class="admin-user-account__wide-action" type="button" size="small" icon="pi pi-refresh" severity="secondary" [outlined]="true" [label]="i18n.t('admin.refreshUserData')" [loading]="isRefreshingUser(user)" (click)="refreshUserData(user)"></button>
+        @if (user.user.verified) {
+          <button pButton class="admin-user-account__wide-action" type="button" size="small" icon="pi pi-times-circle" severity="secondary" [outlined]="true" [label]="i18n.t('admin.unverifyBookingUser')" (click)="unverifyBookingUser(user)"></button>
+        }
+        @if (user.user.active) {
+          <button pButton class="admin-user-account__wide-action" type="button" size="small" icon="pi pi-ban" severity="danger" [outlined]="true" [label]="i18n.t('admin.disableBookingUser')" (click)="disableBookingUser(user)"></button>
+        } @else {
+          <button pButton class="admin-user-account__wide-action" type="button" size="small" icon="pi pi-check" severity="secondary" [outlined]="true" [label]="i18n.t('admin.enableBookingUser')" (click)="enableBookingUser(user)"></button>
+        }
+        <button pButton class="admin-user-account__more" type="button" size="small" icon="pi pi-ellipsis-v" severity="secondary" [outlined]="true" [attr.aria-label]="i18n.t('common.more')" (click)="openUserActions($event, user)"></button>
       </div>
     </div>
     <dl class="kv-list kv-list--rows admin-user-account__facts-list">
