@@ -1560,7 +1560,7 @@
 </ng-template>
 
 <ng-template #userStatusFlags let-user>
-  @if (isWaitingForUser(user) || user.fairteilerMissing || user.commentMissing || user.duplicateCategories?.length || (!user.user.verified && user.user.verificationMessageSentAt)) {
+  @if (isWaitingForUser(user) || user.fairteilerMissing || user.commentMissing || user.duplicateCategories?.length || user.duplicateTeachers?.length || (!user.user.verified && user.user.verificationMessageSentAt)) {
     <span class="user-status-flags">
       @if (isWaitingForUser(user)) {
         <span class="user-progress__badge user-progress__badge--waiting" [attr.title]="i18n.t('admin.waitingForUserUntil').replace('{0}', (user.waitingForUserUntil | zurichDateTime: 'date'))"
@@ -1575,6 +1575,9 @@
       }
       @if (user.duplicateCategories?.length) {
         <span class="user-progress__badge user-progress__badge--fairteiler-missing" [attr.title]="i18n.t('admin.categoryDuplicateHelp')"><i class="pi pi-clone" aria-hidden="true"></i> {{ i18n.t('admin.categoryDuplicate') }}: {{ duplicateCategoryLabels(user) }}</span>
+      }
+      @if (user.duplicateTeachers?.length) {
+        <span class="user-progress__badge user-progress__badge--fairteiler-missing" [attr.title]="i18n.t('admin.teacherDuplicateHelp')"><i class="pi pi-users" aria-hidden="true"></i> {{ i18n.t('admin.teacherDuplicate') }}: {{ user.duplicateTeachers!.join(', ') }}</span>
       }
       @if (user.commentMissing) {
         <span class="user-progress__badge user-progress__badge--fairteiler-missing" [attr.title]="i18n.t('admin.commentMissingHelp')"><i class="pi pi-comment" aria-hidden="true"></i> {{ i18n.t('admin.commentMissing') }}</span>

@@ -359,6 +359,7 @@ public class AdminService {
         Set<UUID> fairteilerMissingUserIds = new HashSet<>();
         Set<UUID> commentMissingUserIds = new HashSet<>();
         Map<UUID, Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory>> duplicateCategoriesByUser = new java.util.HashMap<>();
+        Map<UUID, List<String>> duplicateTeachersByUser = new java.util.HashMap<>();
         for (User user : bookingUsers.getContent()) {
             waitingUntil(commentsByUser.getOrDefault(user.getId(), List.of()), today)
                     .ifPresent(until -> waitingUntilByUser.put(user.getId(), until));
@@ -374,9 +375,14 @@ public class AdminService {
             if (!duplicates.isEmpty()) {
                 duplicateCategoriesByUser.put(user.getId(), duplicates);
             }
+            List<String> duplicateTeachers = duplicateTeachers(user, bezirk, bookingsByUser.getOrDefault(user.getId(), List.of()));
+            if (!duplicateTeachers.isEmpty()) {
+                duplicateTeachersByUser.put(user.getId(), duplicateTeachers);
+            }
         }
         return new AdminUsersView(bookingUsers, bookingsByUser, commentsByUser, readyToVerifyUserIds,
-                waitingUntilByUser, fairteilerMissingUserIds, commentMissingUserIds, duplicateCategoriesByUser);
+                waitingUntilByUser, fairteilerMissingUserIds, commentMissingUserIds, duplicateCategoriesByUser,
+                duplicateTeachersByUser);
     }
 
     /** Person search of the admin past EinAb form: at most 10 people of the Bezirk or without a Bezirk. */
@@ -550,7 +556,33 @@ public class AdminService {
         List<Slot> bookings = bookingsByUser.getOrDefault(user.getId(), List.of());
         return isFairteilerMissing(user, selectedBezirk, bookings)
                 || isCommentMissing(user, selectedBezirk, bookings, commentsByUser.getOrDefault(user.getId(), List.of()))
-                || !duplicateCategories(user, selectedBezirk, bookings).isEmpty();
+                || !duplicateCategories(user, selectedBezirk, bookings).isEmpty()
+                || !duplicateTeachers(user, selectedBezirk, bookings).isEmpty();
+    }
+
+    /**
+     * Names of the EinAb givers the person has more than one counting EinAb with (booked or done, past or upcoming, in
+     * the Bezirk, without ignored categories) although the Bezirk allows only one EinAb per giver. Booking enforces the
+     * rule, but EinAbs entered afterwards, the import, "Wieder zählen" or switching the rule on later can still lead to this.
+     */
+    private List<String> duplicateTeachers(User user, Bezirk selectedBezirk, List<Slot> bookings) {
+        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
+        if (bezirk == null || !bezirk.isPreventDuplicateTeacherBookings() || user.isVerified()) {
+            return List.of();
+        }
+        Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> ignored = bezirk.getIgnoredCategories();
+        Map<User, Long> perTeacher = bookings.stream()
+                .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
+                .filter(slot -> slot.getEinAb().getBezirk().getId().equals(bezirk.getId()))
+                .filter(slot -> !ignored.contains(slot.getEinAb().getCategory()))
+                .map(slot -> slot.getTeacher() != null ? slot.getTeacher() : slot.getEinAb().getTeacher())
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.groupingBy(teacher -> teacher, java.util.LinkedHashMap::new, Collectors.counting()));
+        return perTeacher.entrySet().stream()
+                .filter(entry -> entry.getValue() > 1)
+                .map(entry -> entry.getKey().getName())
+                .sorted()
+                .toList();
     }
 
     /**
@@ -685,6 +717,7 @@ public class AdminService {
                                  Map<UUID, LocalDate> waitingUntilByUser,
                                  Set<UUID> fairteilerMissingUserIds,
                                  Set<UUID> commentMissingUserIds,
-                                 Map<UUID, Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory>> duplicateCategoriesByUser) {
+                                 Map<UUID, Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory>> duplicateCategoriesByUser,
+                                 Map<UUID, List<String>> duplicateTeachersByUser) {
     }
 }

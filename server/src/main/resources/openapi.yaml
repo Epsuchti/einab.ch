@@ -1642,7 +1642,7 @@ paths:
         - name: problemsOnly
           in: query
           required: false
-          description: Only people who need someone to act - Fairteiler visit missing, an EinAb without a comment, or a category booked twice although the Bezirk does not allow it.
+          description: Only people who need someone to act - Fairteiler visit missing, an EinAb without a comment, or a category or EinAb-Geber:in booked twice although the Bezirk does not allow it.
           schema:
             type: boolean
             default: false
@@ -5253,6 +5253,11 @@ components:
           description: Categories with more than one counting EinAb although the Bezirk allows each category only once.
           items:
             $ref: '#/components/schemas/EinAbCategory'
+        duplicateTeachers:
+          type: array
+          description: Names of EinAb-Geber:innen with more than one counting EinAb although the Bezirk allows only one EinAb per EinAb-Geber:in.
+          items:
+            type: string
     AdminBookingUserPageResponse:
       type: object
       required: [users, page, size, totalElements, totalPages]
