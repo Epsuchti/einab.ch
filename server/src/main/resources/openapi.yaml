@@ -5466,6 +5466,9 @@ components:
           type: string
         teacherName:
           type: string
+        teacherFoodsharingId:
+          type: string
+          description: Foodsharing ID of the EinAb-Geber:in.
         teacherPhoneNumber:
           type: string
         businessName:

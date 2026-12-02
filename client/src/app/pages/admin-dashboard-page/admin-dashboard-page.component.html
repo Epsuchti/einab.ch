@@ -212,7 +212,7 @@
                           </td>
                           <td>{{ booking.startDateTime | zurichDateTime }}</td>
                           <td>{{ booking.location ?? '-' }}</td>
-                          <td>{{ booking.teacherName }}</td>
+                          <td>{{ booking.teacherName }}@if (booking.teacherFoodsharingId) { <app-copy-id-button [value]="booking.teacherFoodsharingId" /> }</td>
                           <td><p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)"></p-tag></td>
                           <td class="admin-user-slot-comments">
                             @for (comment of slotComments(user, booking.slotId); track comment.id) {
@@ -422,7 +422,7 @@
                               <span class="admin-user-card__label">{{
                                 i18n.t('slots.teacher')
                               }}</span>
-                              <span>{{ booking.teacherName }}</span>
+                              <span>{{ booking.teacherName }}@if (booking.teacherFoodsharingId) { <app-copy-id-button [value]="booking.teacherFoodsharingId" /> }</span>
                             </div>
                             @for (comment of slotComments(user, booking.slotId); track comment.id) {
                               <div>
@@ -618,7 +618,7 @@
             <td class="nowrap">{{ einAb.startDateTime | zurichDateTime }}</td>
             <td>{{ i18n.categoryLabel(einAb.category) }}@if (einAb.visitFairteiler) { <span class="einab-badge"><i class="pi pi-box" aria-hidden="true"></i> {{ i18n.t('slots.withFairteiler') }}</span> }</td>
             <td>{{ einAbLocation(einAb) }}</td>
-            <td>{{ einAb.teacher.name }}</td>
+            <td>{{ einAb.teacher.name }}<app-copy-id-button [value]="einAb.teacher.foodsharingId" /></td>
             <td class="nowrap">{{ isOnlineEinAb(einAb) ? i18n.t('common.unlimited') : einAb.bookings.length + ' / ' + einAb.slotCount }}</td>
             <td class="actions-td"><div class="actions-cell">
               <button pButton type="button" size="small" severity="secondary" [text]="true" icon="pi pi-ellipsis-v" [attr.aria-label]="i18n.t('common.actions')" (click)="$event.stopPropagation(); openEinAbActions($event, einAb)"></button>
@@ -644,7 +644,7 @@
               <button pButton type="button" size="small" severity="secondary" [text]="true" icon="pi pi-ellipsis-v" [attr.aria-label]="i18n.t('common.actions')" (click)="openEinAbActions($event, einAb)"></button>
             </div>
             <div class="einab-card__meta">
-              <span><i class="pi pi-user" aria-hidden="true"></i> {{ einAb.teacher.name }}</span>
+              <span><i class="pi pi-user" aria-hidden="true"></i> {{ einAb.teacher.name }}<app-copy-id-button [value]="einAb.teacher.foodsharingId" /></span>
               <span><i class="pi pi-users" aria-hidden="true"></i> {{ isOnlineEinAb(einAb) ? i18n.t('common.unlimited') : i18n.t('teacher.bookedOf').replace('{0}', '' + einAb.bookings.length).replace('{1}', '' + einAb.slotCount) }}</span>
               @if (einAb.visitFairteiler) { <span class="einab-badge"><i class="pi pi-box" aria-hidden="true"></i> {{ i18n.t('slots.withFairteiler') }}</span> }
             </div>
@@ -1592,6 +1592,7 @@
         @if (!user.user.verified) {
           <button pButton type="button" size="small" icon="pi pi-verified" [label]="i18n.t('admin.verifyBookingUser')" (click)="verifyBookingUser(user)"></button>
         }
+        <a pButton size="small" icon="pi pi-comments" severity="secondary" [outlined]="true" [href]="foodsharingMessageUrl(user.user.foodsharingId)" target="_blank" rel="noopener" [label]="i18n.t('admin.messageOnFoodsharing')"></a>
         <button pButton type="button" size="small" icon="pi pi-refresh" severity="secondary" [text]="true" [label]="i18n.t('admin.refreshUserData')" [loading]="isRefreshingUser(user)" (click)="refreshUserData(user)"></button>
         <button pButton type="button" size="small" icon="pi pi-ellipsis-v" severity="secondary" [text]="true" [attr.aria-label]="i18n.t('common.more')" (click)="openUserActions($event, user)"></button>
       </div>
