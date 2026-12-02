@@ -374,7 +374,7 @@
   "admin.revokeAdmin": "Admin entferne",
   "admin.adminFlag": "Admin",
   "admin.userPickups": "EinAbs",
-  "admin.markNotCounted": "Die Abholig zellt nöd",
+  "admin.markNotCounted": "Als «zellt nöd» markiere",
   "admin.notCountedTitle": "Die Abholig zellt nöd",
   "admin.notCountedMessage": "D Abholig wird nüme für d Verifizierig zellt. Du chasch sie spöter wieder zelle.",
   "admin.notCountedReason": "Grund (optional)",

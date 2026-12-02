@@ -374,7 +374,7 @@
   "admin.revokeAdmin": "Remove admin",
   "admin.adminFlag": "Admin",
   "admin.userPickups": "EinAbs",
-  "admin.markNotCounted": "This pickup does not count",
+  "admin.markNotCounted": "Mark as not counted",
   "admin.notCountedTitle": "This pickup does not count",
   "admin.notCountedMessage": "The pickup no longer counts towards verification. You can count it again later.",
   "admin.notCountedReason": "Reason (optional)",

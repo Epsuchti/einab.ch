@@ -950,27 +950,15 @@
 }
 
 @media (max-width: 600px) {
-  .admin-user-account__primary > .p-button:not(.p-button-secondary) {
-    flex: 1 1 100%;
-    justify-content: center;
+  /* On phones all account actions move into the ⋮ menu next to the heading. */
+  .admin-user-account__primary > .admin-user-account__wide-action {
+    display: none;
   }
+}
 
-  /* "Nutzerdaten aktualisieren" shares its line with the ⋮ menu instead of pushing it onto a line of its own. */
-  .admin-user-account__primary {
-    flex-wrap: wrap;
-  }
-
-  .admin-user-account__primary > .p-button-secondary:not(:last-child) {
-    flex: 1 1 0;
-    min-width: 0;
-    justify-content: flex-start;
-    text-align: left;
-  }
-
-  /* "Auf Foodsharing schreiben" gets its own full line under "Verifizieren", so no label has to wrap. */
-  .admin-user-account__primary > .p-button.admin-user-account__message {
-    flex: 1 1 100%;
-    justify-content: center;
+@media (min-width: 601px) {
+  .admin-user-account__primary > .admin-user-account__more {
+    display: none;
   }
 }
 
