@@ -102,7 +102,7 @@ public class UserService {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.PAST_BOOKING_NOT_CANCELLABLE);
         }
         recordCancellation(slot, bookingUser, bezirk, cancelReason);
-        sendTeacherCancellationMessage(slot);
+        sendTeacherCancellationMessage(slot, cancelReason);
         slot.setStatus(SlotStatus.AVAILABLE);
         slot.setBookingUser(null);
         slot.setBookedAt(null);
@@ -127,13 +127,13 @@ public class UserService {
         bookingCancellationRepository.save(cancellation);
     }
 
-    private void sendTeacherCancellationMessage(Slot slot) {
+    private void sendTeacherCancellationMessage(Slot slot, String reason) {
         User teacher = slot.getTeacher();
         LanguageCode language = teacher.getPreferredLanguage() == null ? LanguageCode.DE : teacher.getPreferredLanguage();
         foodsharingMessageService.send(
                 teacher.getFoodsharingId(),
                 messageTemplateService.teacherBookingCancellationSubject(language),
-                messageTemplateService.teacherBookingCancellationBody(language, slot));
+                messageTemplateService.teacherBookingCancellationBody(language, slot, reason));
     }
 
     private void ensureUserCanUseBezirk(User bookingUser, Bezirk bezirk) {

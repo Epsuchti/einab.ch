@@ -1608,5 +1608,6 @@
   "admin.duration.minutes": "{0} Min.",
   "admin.duration.hours": "{0} Std.",
   "admin.duration.days": "{0} Tage",
-  "admin.selfCancelled": "Storniert"
+  "admin.selfCancelled": "Storniert",
+  "bookings.cancelReasonHint": "Die EinAb-Geber:in und die Admins sehen den Grund."
 }

@@ -1608,5 +1608,6 @@
   "admin.duration.minutes": "{0} min",
   "admin.duration.hours": "{0} h",
   "admin.duration.days": "{0} days",
-  "admin.selfCancelled": "Cancelled"
+  "admin.selfCancelled": "Cancelled",
+  "bookings.cancelReasonHint": "The EinAb giver and the admins see the reason."
 }
