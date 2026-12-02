@@ -1642,7 +1642,7 @@ paths:
         - name: problemsOnly
           in: query
           required: false
-          description: Only people who are stuck - Fairteiler visit missing or an EinAb without a comment.
+          description: Only people who need someone to act - Fairteiler visit missing, an EinAb without a comment, or a category booked twice although the Bezirk does not allow it.
           schema:
             type: boolean
             default: false
@@ -5248,6 +5248,11 @@ components:
         commentMissing:
           type: boolean
           description: The user reached the EinAb limit with past EinAbs, but at least one of them has no comment yet.
+        duplicateCategories:
+          type: array
+          description: Categories with more than one counting EinAb although the Bezirk allows each category only once.
+          items:
+            $ref: '#/components/schemas/EinAbCategory'
     AdminBookingUserPageResponse:
       type: object
       required: [users, page, size, totalElements, totalPages]

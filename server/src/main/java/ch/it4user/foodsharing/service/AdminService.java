@@ -358,6 +358,7 @@ public class AdminService {
         Map<UUID, LocalDate> waitingUntilByUser = new java.util.HashMap<>();
         Set<UUID> fairteilerMissingUserIds = new HashSet<>();
         Set<UUID> commentMissingUserIds = new HashSet<>();
+        Map<UUID, Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory>> duplicateCategoriesByUser = new java.util.HashMap<>();
         for (User user : bookingUsers.getContent()) {
             waitingUntil(commentsByUser.getOrDefault(user.getId(), List.of()), today)
                     .ifPresent(until -> waitingUntilByUser.put(user.getId(), until));
@@ -368,9 +369,14 @@ public class AdminService {
                     commentsByUser.getOrDefault(user.getId(), List.of()))) {
                 commentMissingUserIds.add(user.getId());
             }
+            Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> duplicates =
+                    duplicateCategories(user, bezirk, bookingsByUser.getOrDefault(user.getId(), List.of()));
+            if (!duplicates.isEmpty()) {
+                duplicateCategoriesByUser.put(user.getId(), duplicates);
+            }
         }
         return new AdminUsersView(bookingUsers, bookingsByUser, commentsByUser, readyToVerifyUserIds,
-                waitingUntilByUser, fairteilerMissingUserIds, commentMissingUserIds);
+                waitingUntilByUser, fairteilerMissingUserIds, commentMissingUserIds, duplicateCategoriesByUser);
     }
 
     /** Person search of the admin past EinAb form: at most 10 people of the Bezirk or without a Bezirk. */
@@ -533,14 +539,40 @@ public class AdminService {
                 && !isFairteilerMissing(user, selectedBezirk, bookingsByUser.getOrDefault(user.getId(), List.of()));
     }
 
-    /** "Probleme": the person is stuck and needs someone to act (Fairteiler visit or a comment missing). */
+    /**
+     * "Probleme": the person needs someone to act (Fairteiler visit or a comment missing, or the same category twice
+     * although the Bezirk allows each category only once).
+     */
     private boolean hasProblem(User user,
                                Bezirk selectedBezirk,
                                Map<UUID, List<Slot>> bookingsByUser,
                                Map<UUID, List<BookingComment>> commentsByUser) {
         List<Slot> bookings = bookingsByUser.getOrDefault(user.getId(), List.of());
         return isFairteilerMissing(user, selectedBezirk, bookings)
-                || isCommentMissing(user, selectedBezirk, bookings, commentsByUser.getOrDefault(user.getId(), List.of()));
+                || isCommentMissing(user, selectedBezirk, bookings, commentsByUser.getOrDefault(user.getId(), List.of()))
+                || !duplicateCategories(user, selectedBezirk, bookings).isEmpty();
+    }
+
+    /**
+     * Categories the person has more than one counting EinAb in (booked or done, past or upcoming, in the Bezirk,
+     * without ignored categories) although the Bezirk allows each category only once. Booking enforces the rule, but
+     * EinAbs entered afterwards, the import, "Wieder zählen" or switching the rule on later can still lead to this.
+     */
+    private Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> duplicateCategories(User user, Bezirk selectedBezirk, List<Slot> bookings) {
+        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
+        if (bezirk == null || !bezirk.isPreventDuplicateCategoryBookings() || user.isVerified()) {
+            return Set.of();
+        }
+        Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> ignored = bezirk.getIgnoredCategories();
+        Map<ch.it4user.foodsharing.domain.enumtype.EinAbCategory, Long> perCategory = bookings.stream()
+                .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
+                .filter(slot -> slot.getEinAb().getBezirk().getId().equals(bezirk.getId()))
+                .filter(slot -> !ignored.contains(slot.getEinAb().getCategory()))
+                .collect(Collectors.groupingBy(slot -> slot.getEinAb().getCategory(), Collectors.counting()));
+        return perCategory.entrySet().stream()
+                .filter(entry -> entry.getValue() > 1)
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toCollection(() -> java.util.EnumSet.noneOf(ch.it4user.foodsharing.domain.enumtype.EinAbCategory.class)));
     }
 
     /**
@@ -652,6 +684,7 @@ public class AdminService {
                                  Set<UUID> readyToVerifyUserIds,
                                  Map<UUID, LocalDate> waitingUntilByUser,
                                  Set<UUID> fairteilerMissingUserIds,
-                                 Set<UUID> commentMissingUserIds) {
+                                 Set<UUID> commentMissingUserIds,
+                                 Map<UUID, Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory>> duplicateCategoriesByUser) {
     }
 }
