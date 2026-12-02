@@ -233,6 +233,7 @@ public class ApiModelMapper {
                     userResponse.setDuplicateCategories(view.duplicateCategoriesByUser().getOrDefault(user.getId(), Set.of()).stream()
                             .map(category -> ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(category.name()))
                             .toList());
+                    userResponse.setDuplicateTeachers(view.duplicateTeachersByUser().getOrDefault(user.getId(), List.of()));
                     return userResponse;
                 })
                 .toList());
