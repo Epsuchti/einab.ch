@@ -1592,7 +1592,7 @@
         @if (!user.user.verified) {
           <button pButton type="button" size="small" icon="pi pi-verified" [label]="i18n.t('admin.verifyBookingUser')" (click)="verifyBookingUser(user)"></button>
         }
-        <a pButton size="small" icon="pi pi-comments" severity="secondary" [outlined]="true" [href]="foodsharingMessageUrl(user.user.foodsharingId)" target="_blank" rel="noopener" [label]="i18n.t('admin.messageOnFoodsharing')"></a>
+        <a pButton class="admin-user-account__message" size="small" icon="pi pi-comments" severity="secondary" [outlined]="true" [href]="foodsharingMessageUrl(user.user.foodsharingId)" target="_blank" rel="noopener" [label]="i18n.t('admin.messageOnFoodsharing')"></a>
         <button pButton type="button" size="small" icon="pi pi-refresh" severity="secondary" [text]="true" [label]="i18n.t('admin.refreshUserData')" [loading]="isRefreshingUser(user)" (click)="refreshUserData(user)"></button>
         <button pButton type="button" size="small" icon="pi pi-ellipsis-v" severity="secondary" [text]="true" [attr.aria-label]="i18n.t('common.more')" (click)="openUserActions($event, user)"></button>
       </div>

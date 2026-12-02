@@ -900,6 +900,10 @@
   width: auto;
 }
 
+.admin-user-account__primary .p-button {
+  white-space: nowrap;
+}
+
 .admin-user-account .kv-list dd .p-select {
   width: min(100%, 16rem);
 }
@@ -961,6 +965,12 @@
     min-width: 0;
     justify-content: flex-start;
     text-align: left;
+  }
+
+  /* "Auf Foodsharing schreiben" gets its own full line under "Verifizieren", so no label has to wrap. */
+  .admin-user-account__primary > .p-button.admin-user-account__message {
+    flex: 1 1 100%;
+    justify-content: center;
   }
 }
 
