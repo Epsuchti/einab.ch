@@ -1464,7 +1464,9 @@ a.p-button:not(.p-button-secondary):not(.p-button-text):hover {
   overflow-wrap: anywhere;
 }
 
-.field-error {
+.field-error,
+.stack-form label small.field-error,
+.form-grid label small.field-error {
   color: var(--app-danger);
   font-weight: 600;
 }

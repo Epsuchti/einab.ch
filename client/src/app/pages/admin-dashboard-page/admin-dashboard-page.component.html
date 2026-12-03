@@ -182,8 +182,8 @@
                       >{{ i18n.t('admin.userPickups') }}
                     </h4>
                   </header>
-                  @if (user.bookings.length) {
-                    <p-table [value]="user.bookings" [paginator]="true" [alwaysShowPaginator]="false" [rows]="5">
+                  @if (einAbRows(user).length) {
+                    <p-table [value]="einAbRows(user)" [paginator]="true" [alwaysShowPaginator]="false" [rows]="5">
                       <ng-template pTemplate="header">
                         <tr>
                           <th>{{ i18n.t('slots.category') }}</th>
@@ -196,7 +196,8 @@
                           <th>{{ i18n.t('common.actions') }}</th>
                         </tr>
                       </ng-template>
-                      <ng-template pTemplate="body" let-booking>
+                      <ng-template pTemplate="body" let-row>
+                        @if (row.booking; as booking) {
                         <tr>
                           <td>{{ i18n.categoryLabel(booking.category) }}</td>
                           <td class="admin-user-slot-visit">
@@ -273,6 +274,32 @@
                             }
                           </div></td>
                         </tr>
+                        } @else if (row.cancellation; as cancellation) {
+                        <tr class="admin-user-slot--self-cancelled">
+                          <td>{{ i18n.categoryLabel(cancellation.category) }}</td>
+                          <td class="admin-user-slot-visit">
+                            @if (cancellation.visitFairteiler) {
+                              <p-tag severity="info" icon="pi pi-check" [value]="i18n.t('common.visitFairteiler')"></p-tag>
+                            } @else {
+                              <span class="admin-user-slot-visit__none">-</span>
+                            }
+                          </td>
+                          <td>{{ cancellation.startDateTime | zurichDateTime }}</td>
+                          <td>{{ cancellation.location ?? '-' }}</td>
+                          <td>{{ cancellation.teacherName ?? '-' }}@if (cancellation.teacherFoodsharingId) { <app-copy-id-button [value]="cancellation.teacherFoodsharingId" /> }</td>
+                          <td><div class="admin-user-slot-status">
+                            <p-tag severity="danger" [value]="i18n.t('admin.selfCancelled')"></p-tag>
+                            @if (isLateCancellation(cancellation)) {
+                              <p-tag severity="warn" icon="pi pi-clock" [value]="i18n.t('admin.lateCancellation')"></p-tag>
+                            }
+                          </div></td>
+                          <td class="admin-user-slot-comments">
+                            <p class="admin-user-cancellation__reason">{{ cancellation.reason }}</p>
+                            <small class="admin-user-cancellation__meta">{{ i18n.t('admin.cancelledAt') }} {{ cancellation.cancelledAt | zurichDateTime }} · {{ cancellationLeadTime(cancellation) }}</small>
+                          </td>
+                          <td></td>
+                        </tr>
+                        }
                       </ng-template>
                     </p-table>
                   } @else {
@@ -394,9 +421,10 @@
                       >{{ i18n.t('admin.userPickups') }}
                     </h4>
                   </header>
-                  @if (user.bookings.length) {
+                  @if (einAbRows(user).length) {
                     <div class="admin-user-slot-list">
-                      @for (booking of user.bookings; track booking.slotId) {
+                      @for (row of einAbRows(user); track row.key) {
+                        @if (row.booking; as booking) {
                         <article class="admin-user-slot-card">
                           <div class="admin-user-slot-card__header">
                             <strong>{{ i18n.categoryLabel(booking.category) }}</strong>
@@ -489,6 +517,44 @@
                             }
                           </div>
                         </article>
+                        } @else if (row.cancellation; as cancellation) {
+                        <article class="admin-user-slot-card admin-user-slot--self-cancelled">
+                          <div class="admin-user-slot-card__header">
+                            <strong>{{ i18n.categoryLabel(cancellation.category) }}</strong>
+                            @if (cancellation.visitFairteiler) {
+                              <p-tag severity="info" icon="pi pi-check" [value]="i18n.t('common.visitFairteiler')"></p-tag>
+                            }
+                            <div class="admin-user-slot-status">
+                              <p-tag severity="danger" [value]="i18n.t('admin.selfCancelled')"></p-tag>
+                              @if (isLateCancellation(cancellation)) {
+                                <p-tag severity="warn" icon="pi pi-clock" [value]="i18n.t('admin.lateCancellation')"></p-tag>
+                              }
+                            </div>
+                          </div>
+                          <div class="admin-user-slot-card__facts">
+                            <div>
+                              <span class="admin-user-card__label">{{ i18n.t('slots.date') }}</span>
+                              <span>{{ cancellation.startDateTime | zurichDateTime }}</span>
+                            </div>
+                            <div>
+                              <span class="admin-user-card__label">{{ i18n.t('common.location') }}</span>
+                              <span>{{ cancellation.location ?? '-' }}</span>
+                            </div>
+                            <div>
+                              <span class="admin-user-card__label">{{ i18n.t('slots.teacher') }}</span>
+                              <span>{{ cancellation.teacherName ?? '-' }}@if (cancellation.teacherFoodsharingId) { <app-copy-id-button [value]="cancellation.teacherFoodsharingId" /> }</span>
+                            </div>
+                            <div>
+                              <span class="admin-user-card__label">{{ i18n.t('admin.cancelledAt') }}</span>
+                              <span>{{ cancellation.cancelledAt | zurichDateTime }} · {{ cancellationLeadTime(cancellation) }}</span>
+                            </div>
+                            <div>
+                              <span class="admin-user-card__label">{{ i18n.t('admin.cancelReason') }}</span>
+                              <span class="admin-user-cancellation__reason">{{ cancellation.reason }}</span>
+                            </div>
+                          </div>
+                        </article>
+                        }
                       }
                     </div>
                   } @else {

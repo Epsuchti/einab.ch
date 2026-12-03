@@ -189,3 +189,39 @@
     </p-paginator>
   </p-card>
 </section>
+
+<p-dialog
+  [visible]="!!cancelTarget()"
+  (visibleChange)="!$event && closeCancelDialog()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [dismissableMask]="true"
+  styleClass="sheet-dialog"
+  [style]="{ width: 'min(32rem, 96vw)' }"
+  [header]="i18n.t('confirmDialog.cancelBooking.title')">
+  <form class="stack-form" (ngSubmit)="submitCancel()">
+    <p>{{ i18n.t('confirm.cancelBookingOn').replace('{0}', cancelWhen()) }}</p>
+    <label>
+      <span>{{ i18n.t('bookings.cancelReason') }} *</span>
+      <textarea
+        pTextarea
+        name="reason"
+        rows="4"
+        required
+        [maxlength]="maxCancelReasonLength"
+        [ngModel]="cancelReason()"
+        (ngModelChange)="cancelReason.set($event)"
+        [placeholder]="i18n.t('bookings.cancelReasonPlaceholder')"
+        [attr.aria-invalid]="cancelSubmitted() && !cancelReason().trim() ? 'true' : null"
+      ></textarea>
+      @if (cancelSubmitted() && !cancelReason().trim()) {
+        <small class="field-error" role="alert">{{ i18n.t('bookings.cancelReasonRequired') }}</small>
+      }
+    </label>
+    <div class="dialog-actions">
+      <button pButton type="button" severity="secondary" [outlined]="true" [label]="i18n.t('common.keep')" [disabled]="cancelling()" (click)="closeCancelDialog()"></button>
+      <button pButton type="submit" severity="danger" icon="pi pi-times" [label]="i18n.t('confirmDialog.cancelBooking.accept')" [loading]="cancelling()"></button>
+    </div>
+  </form>
+</p-dialog>

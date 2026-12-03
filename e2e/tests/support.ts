@@ -82,6 +82,10 @@ export async function step(shots: Screenshots, name: string, body: () => Promise
 export async function openNav(page: Page, label: string): Promise<void> {
   const tabbar = page.locator('nav.tabbar');
   if (await tabbar.isVisible()) {
+    // A toast sits over the tab bar and pauses while the pointer rests on it (e.g. after a tap on a bottom-sheet button).
+    for (const close of await page.locator('.p-toast .p-toast-close-button').all()) {
+      await close.click().catch(() => undefined);
+    }
     await tabbar.getByRole('link', { name: label }).click();
   } else {
     await page.locator('header').getByRole('link', { name: label, exact: true }).first().click();

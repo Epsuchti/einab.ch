@@ -1740,3 +1740,23 @@
     padding-bottom: 0;
   }
 }
+
+/* A booking the person cancelled themself, shown among their EinAbs. */
+.admin-user-slot--self-cancelled > td {
+  color: var(--app-text-muted);
+}
+
+.admin-user-slot-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.admin-user-cancellation__meta {
+  color: var(--app-text-muted);
+  font-size: 0.8rem;
+}
+
+.admin-user-cancellation__reason {
+  white-space: pre-line;
+}

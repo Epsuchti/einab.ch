@@ -65,11 +65,15 @@ test('Neuling: EinAb finden, buchen und stornieren', async ({ page }, testInfo) 
 
   await step(shots, 'buchung-stornieren-bestaetigen', async () => {
     await page.getByRole('button', { name: 'Buchung stornieren' }).first().click();
-    await expect(page.getByRole('alertdialog', { name: 'Buchung stornieren?' })).toBeVisible();
+    const confirm = page.getByRole('dialog', { name: 'Buchung stornieren?' });
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole('button', { name: 'Stornieren', exact: true }).click();
+    await expect(confirm.getByText('Bitte gib einen Grund an.')).toBeVisible();
+    await confirm.getByLabel('Grund für die Stornierung').fill('Ich bin an dem Tag krank.');
   });
 
   await step(shots, 'buchung-storniert', async () => {
-    const confirm = page.getByRole('alertdialog', { name: 'Buchung stornieren?' });
+    const confirm = page.getByRole('dialog', { name: 'Buchung stornieren?' });
     await confirm.getByRole('button', { name: 'Stornieren', exact: true }).click();
     await expect(page.getByText('Du hast keine kommenden EinAbs gebucht.')).toBeVisible();
   });

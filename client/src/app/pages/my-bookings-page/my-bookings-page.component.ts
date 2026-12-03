@@ -7,14 +7,16 @@ import { BookingDetailResponse, BookingListResponse, SlotStatus, UserService } f
 import { resolveApiError } from '../../core/api-error';
 import { BezirkContextService } from '../../core/bezirk-context.service';
 import { downloadBookingIcs } from '../../core/booking-ics';
-import { confirmAction } from '../../core/confirm-action';
 import { I18nService } from '../../core/i18n.service';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
 import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { PaginatorModule } from 'primeng/paginator';
 import { TagModule } from 'primeng/tag';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { MessageService } from 'primeng/api';
+import { DialogModule } from 'primeng/dialog';
+import { TextareaModule } from 'primeng/textarea';
+import { FormsModule } from '@angular/forms';
 import { NewcomerProgressCardComponent } from './newcomer-progress-card.component';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
 
@@ -30,6 +32,9 @@ import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton'
     ButtonModule,
     PaginatorModule,
     TagModule,
+    DialogModule,
+    TextareaModule,
+    FormsModule,
     NewcomerProgressCardComponent,
   ],
   templateUrl: './my-bookings-page.component.html',
@@ -51,43 +56,67 @@ export class MyBookingsPageComponent implements OnInit {
   protected readonly past = computed(() => this.bookings()
     .filter((booking) => !this.upcoming().includes(booking))
     .sort((a, b) => b.startDateTime.localeCompare(a.startDateTime)));
+  protected readonly maxCancelReasonLength = 1000;
+  protected readonly cancelTarget = signal<BookingDetailResponse | null>(null);
+  protected readonly cancelReason = signal('');
+  protected readonly cancelSubmitted = signal(false);
+  protected readonly cancelling = signal(false);
   private readonly progressCard = viewChild(NewcomerProgressCardComponent);
 
   private readonly userApi = inject(UserService);
   protected readonly bezirkContext = inject(BezirkContextService);
   private readonly messageService = inject(MessageService);
-  private readonly confirmationService = inject(ConfirmationService);
   private readonly dateTime = new ZurichDateTimePipe();
 
   ngOnInit(): void {
     this.reload();
   }
 
+  /** Opens the cancel dialog; the person has to say why they cancel, the admins see the reason. */
   confirmCancel(booking: BookingDetailResponse): void {
-    const slotId = booking.slotId;
-    const when = this.dateTime.transform(booking.startDateTime, 'medium');
-    confirmAction(this.confirmationService, this.i18n, {
-      header: this.i18n.t('confirmDialog.cancelBooking.title'),
-      acceptLabel: this.i18n.t('confirmDialog.cancelBooking.accept'),
-      rejectLabel: this.i18n.t('common.keep'),
-      destructive: true,
-      message: this.i18n.t('confirm.cancelBookingOn').replace('{0}', when),
-      accept: () => {
-        this.userApi
-          .cancelMyBooking({ bezirkSlug: this.bezirkContext.currentSlug(), slotId })
-          .subscribe({
-            next: () => {
-              this.reload();
-              this.progressCard()?.reload();
-            },
-            error: (error) =>
-              this.messageService.add({
-                severity: 'error',
-                summary: resolveApiError(error, this.i18n),
-              }),
-          });
-      },
-    });
+    this.cancelReason.set('');
+    this.cancelSubmitted.set(false);
+    this.cancelTarget.set(booking);
+  }
+
+  protected closeCancelDialog(): void {
+    if (!this.cancelling()) {
+      this.cancelTarget.set(null);
+    }
+  }
+
+  protected submitCancel(): void {
+    const booking = this.cancelTarget();
+    const reason = this.cancelReason().trim();
+    this.cancelSubmitted.set(true);
+    if (!booking || !reason || this.cancelling()) {
+      return;
+    }
+    this.cancelling.set(true);
+    this.userApi
+      .cancelMyBooking({
+        bezirkSlug: this.bezirkContext.currentSlug(),
+        slotId: booking.slotId,
+        cancelMyBookingRequest: { reason },
+      })
+      .pipe(finalize(() => this.cancelling.set(false)))
+      .subscribe({
+        next: () => {
+          this.cancelTarget.set(null);
+          this.reload();
+          this.progressCard()?.reload();
+        },
+        error: (error) =>
+          this.messageService.add({
+            severity: 'error',
+            summary: resolveApiError(error, this.i18n),
+          }),
+      });
+  }
+
+  protected cancelWhen(): string {
+    const booking = this.cancelTarget();
+    return booking ? this.dateTime.transform(booking.startDateTime, 'medium') : '';
   }
 
   /** Date tile of a booking card: day and short month, e.g. "4" / "Dez". */

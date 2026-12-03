@@ -1,10 +1,12 @@
 package ch.it4user.foodsharing.service;
 
 import ch.it4user.foodsharing.domain.entity.Bezirk;
+import ch.it4user.foodsharing.domain.entity.BookingCancellation;
 import ch.it4user.foodsharing.domain.entity.User;
 import ch.it4user.foodsharing.domain.entity.Slot;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
+import ch.it4user.foodsharing.repository.BookingCancellationRepository;
 import ch.it4user.foodsharing.repository.SlotRepository;
 import java.time.Instant;
 import java.util.List;
@@ -27,17 +29,20 @@ public class UserService {
     private final SlotRepository slotRepository;
     private final FoodsharingMessageService foodsharingMessageService;
     private final MessageTemplateService messageTemplateService;
+    private final BookingCancellationRepository bookingCancellationRepository;
 
     public UserService(BookingUserService bookingUserService,
                        BezirkService bezirkService,
                        SlotRepository slotRepository,
                        FoodsharingMessageService foodsharingMessageService,
-                       MessageTemplateService messageTemplateService) {
+                       MessageTemplateService messageTemplateService,
+                       BookingCancellationRepository bookingCancellationRepository) {
         this.bookingUserService = bookingUserService;
         this.bezirkService = bezirkService;
         this.slotRepository = slotRepository;
         this.foodsharingMessageService = foodsharingMessageService;
         this.messageTemplateService = messageTemplateService;
+        this.bookingCancellationRepository = bookingCancellationRepository;
     }
 
     public Page<Slot> getBookingsByFoodsharingId(String bezirkSlug, String foodsharingId, int page, int size) {
@@ -77,7 +82,11 @@ public class UserService {
     }
 
     @Transactional
-    public Slot cancelBooking(String bezirkSlug, String foodsharingId, UUID slotId) {
+    public Slot cancelBooking(String bezirkSlug, String foodsharingId, UUID slotId, String reason) {
+        String cancelReason = reason == null ? "" : reason.trim();
+        if (cancelReason.isEmpty() || cancelReason.length() > BookingCancellation.MAX_REASON_LENGTH) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("reason"));
+        }
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         User bookingUser = bookingUserService.getByFoodsharingId(foodsharingId);
         ensureUserCanUseBezirk(bookingUser, bezirk);
@@ -92,7 +101,8 @@ public class UserService {
         if (!slot.getEinAb().getStartDateTime().isAfter(Instant.now())) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.PAST_BOOKING_NOT_CANCELLABLE);
         }
-        sendTeacherCancellationMessage(slot);
+        recordCancellation(slot, bookingUser, bezirk, cancelReason);
+        sendTeacherCancellationMessage(slot, cancelReason);
         slot.setStatus(SlotStatus.AVAILABLE);
         slot.setBookingUser(null);
         slot.setBookedAt(null);
@@ -100,13 +110,30 @@ public class UserService {
         return slot;
     }
 
-    private void sendTeacherCancellationMessage(Slot slot) {
+    /** Keeps the cancellation for the admins, since freeing the slot removes the booking itself. */
+    private void recordCancellation(Slot slot, User bookingUser, Bezirk bezirk, String reason) {
+        BookingCancellation cancellation = new BookingCancellation();
+        cancellation.setBookingUser(bookingUser);
+        cancellation.setBezirk(bezirk);
+        cancellation.setCategory(slot.getEinAb().getCategory());
+        cancellation.setEinAbStartDateTime(slot.getEinAb().getStartDateTime());
+        cancellation.setLocation(slot.getEinAb().getLocation());
+        cancellation.setVisitFairteiler(slot.getEinAb().isVisitFairteiler());
+        cancellation.setTeacherName(slot.getTeacher().getName());
+        cancellation.setTeacherFoodsharingId(slot.getTeacher().getFoodsharingId());
+        cancellation.setBookedAt(slot.getBookedAt());
+        cancellation.setCancelledAt(Instant.now());
+        cancellation.setReason(reason);
+        bookingCancellationRepository.save(cancellation);
+    }
+
+    private void sendTeacherCancellationMessage(Slot slot, String reason) {
         User teacher = slot.getTeacher();
         LanguageCode language = teacher.getPreferredLanguage() == null ? LanguageCode.DE : teacher.getPreferredLanguage();
         foodsharingMessageService.send(
                 teacher.getFoodsharingId(),
                 messageTemplateService.teacherBookingCancellationSubject(language),
-                messageTemplateService.teacherBookingCancellationBody(language, slot));
+                messageTemplateService.teacherBookingCancellationBody(language, slot, reason));
     }
 
     private void ensureUserCanUseBezirk(User bookingUser, Bezirk bezirk) {

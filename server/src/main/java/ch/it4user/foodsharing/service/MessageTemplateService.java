@@ -146,12 +146,20 @@ public class MessageTemplateService {
     }
 
     public String teacherBookingCancellationBody(LanguageCode language, Slot slot) {
+        return teacherBookingCancellationBody(language, slot, null);
+    }
+
+    /** With the reason the person gave when they cancelled themself; {@code null} when there is none (e.g. account deleted). */
+    public String teacherBookingCancellationBody(LanguageCode language, Slot slot, String reason) {
         Map<String, String> details = new LinkedHashMap<>();
         details.put(message(language, "message.details.booking-user-name"), valueOrDash(slot.getBookingUser().getName()));
         details.put(message(language, "message.details.foodsharing-id"), slot.getBookingUser().getFoodsharingId());
         putBusinessName(language, details, slot.getEinAb());
         details.put(message(language, "message.details.category"), categoryLabel(language, slot.getEinAb().getCategory()));
         details.put(message(language, "message.details.start"), swissDateTime(slot.getEinAb().getStartDateTime()));
+        if (reason != null && !reason.isBlank()) {
+            details.put(message(language, "message.details.cancel-reason"), reason.trim());
+        }
         return String.join("\n\n",
                 message(language, "message.greeting.named", slotTeacher(slot).getName()),
                 message(language, "message.teacher-booking-cancellation.intro", slot.getBookingUser().getName()),

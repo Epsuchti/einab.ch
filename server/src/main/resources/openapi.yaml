@@ -705,16 +705,24 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /api/user/bezirke/{bezirkSlug}/bookings/{slotId}:
-    delete:
+  /api/user/bezirke/{bezirkSlug}/bookings/{slotId}/cancel:
+    post:
       tags: [user]
       operationId: cancelMyBooking
       parameters:
         - $ref: '#/components/parameters/BezirkSlug'
         - $ref: '#/components/parameters/SlotId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelMyBookingRequest'
       responses:
         '204':
           description: Booking cancelled
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5219,9 +5227,51 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BookingUserResponse'
+    CancelMyBookingRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Why the person cancels; shown to the admins.
+    AdminBookingCancellationResponse:
+      type: object
+      required: [id, category, startDateTime, visitFairteiler, cancelledAt, minutesBeforeStart, reason]
+      properties:
+        id:
+          type: string
+          format: uuid
+        category:
+          $ref: '#/components/schemas/EinAbCategory'
+        startDateTime:
+          type: string
+          format: date-time
+          description: Start of the cancelled EinAb.
+        location:
+          type: string
+        visitFairteiler:
+          type: boolean
+        teacherName:
+          type: string
+        teacherFoodsharingId:
+          type: string
+        bookedAt:
+          type: string
+          format: date-time
+        cancelledAt:
+          type: string
+          format: date-time
+        minutesBeforeStart:
+          type: integer
+          format: int64
+          description: How long before the EinAb start the person cancelled.
+        reason:
+          type: string
     AdminBookingUserResponse:
       type: object
-      required: [user, bookings, comments, pickupCount, readyToVerify]
+      required: [user, bookings, cancellations, comments, pickupCount, readyToVerify]
       properties:
         user:
           $ref: '#/components/schemas/BookingUserResponse'
@@ -5229,6 +5279,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BookingDetailResponse'
+        cancellations:
+          type: array
+          description: Bookings the person cancelled themself, newest first.
+          items:
+            $ref: '#/components/schemas/AdminBookingCancellationResponse'
         comments:
           type: array
           items:

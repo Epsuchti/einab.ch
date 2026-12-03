@@ -2,6 +2,7 @@ package ch.it4user.foodsharing.web;
 
 import ch.it4user.foodsharing.domain.entity.User;
 import ch.it4user.foodsharing.openapi.api.UserApi;
+import ch.it4user.foodsharing.openapi.model.CancelMyBookingRequest;
 import ch.it4user.foodsharing.openapi.model.AddPickupExtraSlotRequest;
 import ch.it4user.foodsharing.openapi.model.BookSlotRequest;
 import ch.it4user.foodsharing.openapi.model.BookingDetailResponse;
@@ -153,8 +154,8 @@ public class UserController implements UserApi {
     }
 
     @Override
-    public ResponseEntity<Void> cancelMyBooking(String bezirkSlug, UUID slotId) {
-        userService.cancelBooking(bezirkSlug, currentActorService.requireFoodsharingId(), slotId);
+    public ResponseEntity<Void> cancelMyBooking(String bezirkSlug, UUID slotId, CancelMyBookingRequest request) {
+        userService.cancelBooking(bezirkSlug, currentActorService.requireFoodsharingId(), slotId, request.getReason());
         return ResponseEntity.noContent().build();
     }
 

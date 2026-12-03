@@ -1,12 +1,14 @@
 package ch.it4user.foodsharing.service;
 
 import ch.it4user.foodsharing.domain.entity.Bezirk;
+import ch.it4user.foodsharing.domain.entity.BookingCancellation;
 import ch.it4user.foodsharing.domain.entity.BookingComment;
 import ch.it4user.foodsharing.domain.entity.User;
 import ch.it4user.foodsharing.domain.entity.EinAb;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.domain.entity.Slot;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
+import ch.it4user.foodsharing.repository.BookingCancellationRepository;
 import ch.it4user.foodsharing.repository.BookingCommentRepository;
 import ch.it4user.foodsharing.repository.EinAbRepository;
 import ch.it4user.foodsharing.repository.UserRepository;
@@ -43,6 +45,7 @@ public class AdminService {
     private final SlotRepository slotRepository;
     private final UserRepository userRepository;
     private final BookingCommentRepository bookingCommentRepository;
+    private final BookingCancellationRepository bookingCancellationRepository;
     private final EinAbRepository einAbRepository;
     private final FoodsharingMessageService foodsharingMessageService;
     private final MessageTemplateService messageTemplateService;
@@ -54,6 +57,7 @@ public class AdminService {
                         SlotRepository slotRepository,
                         UserRepository userRepository,
                         BookingCommentRepository bookingCommentRepository,
+                        BookingCancellationRepository bookingCancellationRepository,
                         EinAbRepository einAbRepository,
                         FoodsharingMessageService foodsharingMessageService,
                         MessageTemplateService messageTemplateService,
@@ -64,6 +68,7 @@ public class AdminService {
         this.slotRepository = slotRepository;
         this.userRepository = userRepository;
         this.bookingCommentRepository = bookingCommentRepository;
+        this.bookingCancellationRepository = bookingCancellationRepository;
         this.einAbRepository = einAbRepository;
         this.foodsharingMessageService = foodsharingMessageService;
         this.messageTemplateService = messageTemplateService;
@@ -380,7 +385,8 @@ public class AdminService {
                 duplicateTeachersByUser.put(user.getId(), duplicateTeachers);
             }
         }
-        return new AdminUsersView(bookingUsers, bookingsByUser, commentsByUser, readyToVerifyUserIds,
+        Map<UUID, List<BookingCancellation>> cancellationsByUser = groupCancellations(bookingUsers.getContent(), bezirk, allBezirke);
+        return new AdminUsersView(bookingUsers, bookingsByUser, cancellationsByUser, commentsByUser, readyToVerifyUserIds,
                 waitingUntilByUser, fairteilerMissingUserIds, commentMissingUserIds, duplicateCategoriesByUser,
                 duplicateTeachersByUser);
     }
@@ -500,6 +506,16 @@ public class AdminService {
                 ? slotRepository.findAllByActiveBookingUsersAndStatuses(users, USER_BOOKING_DISPLAY_STATUSES)
                 : slotRepository.findAllByActiveBookingUsersAndStatusesAndBezirk(users, USER_BOOKING_DISPLAY_STATUSES, bezirk);
         return bookings.stream().collect(Collectors.groupingBy(slot -> slot.getBookingUser().getId()));
+    }
+
+    private Map<UUID, List<BookingCancellation>> groupCancellations(Collection<User> users, Bezirk bezirk, boolean allBezirke) {
+        if (users.isEmpty() || (!allBezirke && bezirk == null)) {
+            return Map.of();
+        }
+        List<BookingCancellation> cancellations = allBezirke
+                ? bookingCancellationRepository.findAllByBookingUserInOrderByCancelledAtDesc(users)
+                : bookingCancellationRepository.findAllByBookingUserInAndBezirkOrderByCancelledAtDesc(users, bezirk);
+        return cancellations.stream().collect(Collectors.groupingBy(cancellation -> cancellation.getBookingUser().getId()));
     }
 
     private Map<UUID, List<BookingComment>> groupComments(Collection<User> users) {
@@ -712,6 +728,7 @@ public class AdminService {
 
     public record AdminUsersView(Page<User> users,
                                  Map<UUID, List<Slot>> bookingsByUser,
+                                 Map<UUID, List<BookingCancellation>> cancellationsByUser,
                                  Map<UUID, List<BookingComment>> commentsByUser,
                                  Set<UUID> readyToVerifyUserIds,
                                  Map<UUID, LocalDate> waitingUntilByUser,

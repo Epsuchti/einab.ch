@@ -606,7 +606,6 @@
   "adminAutomation.plannedNotifications": "Geplante Benachrichtigungen",
   "adminAutomation.sentAdvertisements": "Gesendete Benachrichtigungen",
   "adminAutomation.onlyMyDecisions": "Nur meine Entscheide anzeigen",
-  "adminAutomation.onlyMyAutomations": "Nur meine Automationen",
   "adminAutomation.readOnlyOwner": "Nur lesen · {owner}",
   "adminAutomation.decision": "Entscheid",
   "adminAutomation.store": "Betrieb",
@@ -1597,5 +1596,17 @@
   "admin.bezirkInfo.onlyUnverifiedHint": "Ob jemand verifiziert ist, holt die App beim Anfordern des Login-Links von Foodsharing, also bevor die Infos zum ersten Mal erscheinen.",
   "admin.bezirkInfo.language": "Sprache des Texts",
   "admin.bezirkInfo.filled": "Text vorhanden",
-  "admin.bezirkInfo.fallbackHint": "Noch kein Text in dieser Sprache: Wer die App so eingestellt hat, sieht den deutschen Text."
+  "admin.bezirkInfo.fallbackHint": "Noch kein Text in dieser Sprache: Wer die App so eingestellt hat, sieht den deutschen Text.",
+  "bookings.cancelReason": "Grund für die Stornierung",
+  "bookings.cancelReasonPlaceholder": "Warum kannst du nicht kommen?",
+  "bookings.cancelReasonRequired": "Bitte gib einen Grund an.",
+  "admin.cancelledAt": "Storniert am",
+  "admin.cancelledBeforeValue": "{0} vor der EinAb",
+  "admin.cancelledAfterStart": "nach Beginn",
+  "admin.cancelReason": "Grund",
+  "admin.lateCancellation": "Kurzfristig",
+  "admin.duration.minutes": "{0} Min.",
+  "admin.duration.hours": "{0} Std.",
+  "admin.duration.days": "{0} Tage",
+  "admin.selfCancelled": "Storniert"
 }
