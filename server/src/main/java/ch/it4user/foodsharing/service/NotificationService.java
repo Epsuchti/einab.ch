@@ -224,7 +224,7 @@ public class NotificationService {
         }
         if (bezirk.isRequireFairteilerVisitByThirdEinAb() && !einAb.isVisitFairteiler()
                 && activeBookings >= bezirk.getMaxActiveBookingsPerUser() - 1
-                && !slotRepository.existsByBookingUserAndStatusInAndEinAbVisitFairteilerTrue(
+                && !slotRepository.existsFairteilerVisit(
                 user, ACTIVE_BOOKING_STATUSES)) {
             return false;
         }

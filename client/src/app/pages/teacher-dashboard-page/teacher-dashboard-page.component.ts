@@ -50,11 +50,12 @@ import { NewcomerFunnelWidgetComponent } from '../newcomer-funnel-page/newcomer-
 import { PastEinAbFormComponent } from '../past-einab-form/past-einab-form.component';
 import { SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent } from '../../core/skeleton';
 import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
+import { FairteilerVisitToggleComponent } from '../../core/fairteiler-visit-toggle.component';
 
 @Component({
   selector: 'app-teacher-dashboard-page',
   standalone: true,
-  imports: [CopyIdButtonComponent, SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent,
+  imports: [FairteilerVisitToggleComponent, CopyIdButtonComponent, SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent,
     RouterLink,
     CommonModule,
     NgTemplateOutlet,
@@ -666,6 +667,40 @@ export class TeacherDashboardPageComponent implements OnInit {
           error: (error) => this.toastError(resolveApiError(error, this.i18n))
         });
       }
+    });
+  }
+
+  /** Slot IDs whose Fairteiler visit is being saved. */
+  protected readonly fairteilerVisitSaving = signal<Record<string, boolean>>({});
+
+  /** After a counted, in-person EinAb, the EinAb-Geber:in records whether the person visited the Fairteiler. */
+  protected canEditFairteilerVisit(slot: SlotResponse, einab: TeacherEinAbResponse): boolean {
+    return this.isPast(einab.startDateTime)
+      && (slot.status === SlotStatus.Booked || slot.status === SlotStatus.Done)
+      && einab.category !== EinAbCategory.Online;
+  }
+
+  protected setFairteilerVisit(slot: SlotResponse, bezirkSlug: string, visited: boolean): void {
+    this.fairteilerVisitSaving.update((current) => ({ ...current, [slot.id]: true }));
+    this.teacherApi.setTeacherSlotFairteilerVisit({
+      bezirkSlug,
+      slotId: slot.id,
+      fairteilerVisitRequest: { visited }
+    }).pipe(finalize(() => this.fairteilerVisitSaving.update((current) => {
+      const next = { ...current };
+      delete next[slot.id];
+      return next;
+    }))).subscribe({
+      next: (updated) => {
+        // Update in place, so the list does not reload and the EinAb stays open.
+        const apply = (einAbs: TeacherEinAbResponse[]) => einAbs.map((einab) => einab.slots.some((candidate) => candidate.id === slot.id)
+          ? { ...einab, slots: einab.slots.map((candidate) => candidate.id === slot.id ? { ...candidate, fairteilerVisited: updated.fairteilerVisited } : candidate) }
+          : einab);
+        this.einAbs.update(apply);
+        this.todoEinAbs.update(apply);
+        this.messageService.add({ severity: 'success', summary: this.i18n.t('fairteilerVisit.saved') });
+      },
+      error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
   }
 

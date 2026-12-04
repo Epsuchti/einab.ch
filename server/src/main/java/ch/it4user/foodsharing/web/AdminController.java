@@ -252,6 +252,16 @@ public class AdminController implements AdminApi {
     }
 
     @Override
+    public ResponseEntity<SlotResponse> setAdminSlotFairteilerVisit(
+            String bezirkSlug,
+            UUID slotId,
+            ch.it4user.foodsharing.openapi.model.FairteilerVisitRequest request) {
+        User admin = currentActorService.requireAdmin();
+        return ResponseEntity.ok(mapper.toSlotResponse(
+                adminService.setFairteilerVisited(bezirkSlug, admin, slotId, Boolean.TRUE.equals(request.getVisited()))));
+    }
+
+    @Override
     public ResponseEntity<AdminEinAbListResponse> getAdminEinAbs(String bezirkSlug, Integer page, Integer size) {
         currentActorService.requireAdmin();
         org.springframework.data.domain.Page<ch.it4user.foodsharing.domain.entity.EinAb> einAbs = adminService.getEinAbs(

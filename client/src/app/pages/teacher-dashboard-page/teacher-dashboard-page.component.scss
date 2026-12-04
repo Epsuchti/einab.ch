@@ -853,6 +853,17 @@
     justify-content: center;
   }
 
+  .slot-entry__phone {
+    order: -2;
+  }
+
+  // Own row under the phone number, so the buttons below keep their room.
+  .slot-entry__actions app-fairteiler-visit-toggle {
+    order: -1;
+    flex: 1 1 100%;
+    min-height: 2.25rem;
+  }
+
   .slot-entry__spacer {
     display: none;
   }

@@ -105,6 +105,7 @@ public class UserService {
         sendTeacherCancellationMessage(slot, cancelReason);
         slot.setStatus(SlotStatus.AVAILABLE);
         slot.setBookingUser(null);
+        slot.setFairteilerVisited(null);
         slot.setBookedAt(null);
         slot.setDoneAt(null);
         return slot;

@@ -348,7 +348,7 @@ public class NewcomerProgressService {
         // Like the booking rule, a Fairteiler visit also counts when it was part of an EinAb in an ignored category.
         List<Slot> fairteilerVisits = bookings.stream()
                 .filter(slot -> COUNTING_STATUSES.contains(slot.getStatus()))
-                .filter(slot -> slot.getEinAb().isVisitFairteiler())
+                .filter(Slot::visitsFairteiler)
                 .toList();
         boolean fairteilerDone = fairteilerVisits.stream().anyMatch(slot -> slot.getEinAb().getStartDateTime().isBefore(now));
         boolean fairteilerBooked = !fairteilerDone && !fairteilerVisits.isEmpty();

@@ -237,9 +237,16 @@ public interface SlotRepository extends JpaRepository<Slot, UUID> {
             @Param("bookingUser") User bookingUser,
             @Param("statuses") Collection<SlotStatus> statuses);
 
-    boolean existsByBookingUserAndStatusInAndEinAbVisitFairteilerTrue(
-            User bookingUser,
-            Collection<SlotStatus> statuses);
+    /** Whether the user has a booking with a Fairteiler visit: as recorded after the EinAb, else as planned. */
+    @Query("""
+        select (count(s) > 0) from Slot s
+        where s.bookingUser = :bookingUser
+          and s.status in :statuses
+          and (s.fairteilerVisited = true or (s.fairteilerVisited is null and s.einAb.visitFairteiler = true))
+        """)
+    boolean existsFairteilerVisit(
+            @Param("bookingUser") User bookingUser,
+            @Param("statuses") Collection<SlotStatus> statuses);
 
     @Query("""
         select (count(s) > 0) from Slot s

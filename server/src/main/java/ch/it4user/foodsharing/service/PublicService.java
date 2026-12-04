@@ -107,7 +107,7 @@ public class PublicService {
         if (!ignoredCategory && bezirk.isRequireFairteilerVisitByThirdEinAb()
                 && !slot.getEinAb().isVisitFairteiler()
                 && countedEinAbs >= bezirk.getMaxActiveBookingsPerUser() - 1
-                && !slotRepository.existsByBookingUserAndStatusInAndEinAbVisitFairteilerTrue(
+                && !slotRepository.existsFairteilerVisit(
                 bookingUser, ACTIVE_BOOKING_STATUSES)) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.FAIRTEILER_VISIT_REQUIRED_FOR_THIRD_EINAB);
         }
