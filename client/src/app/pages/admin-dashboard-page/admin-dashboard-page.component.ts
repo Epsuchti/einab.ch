@@ -40,6 +40,7 @@ import { confirmAction } from '../../core/confirm-action';
 import { I18nService } from '../../core/i18n.service';
 import { MarkdownViewComponent } from '../../core/markdown-view.component';
 import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
+import { FairteilerVisitToggleComponent } from '../../core/fairteiler-visit-toggle.component';
 import { SessionService } from '../../core/session.service';
 import { appStickyTop, trackStickyHeaders } from '../../core/sticky-headers';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
@@ -88,7 +89,7 @@ type VerificationFilter = 'unverified' | 'verified' | 'all';
 @Component({
   selector: 'app-admin-dashboard-page',
   standalone: true,
-  imports: [SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent,
+  imports: [FairteilerVisitToggleComponent, SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent,
     AdminSupportPageComponent,
     AdminInfoNotesComponent,
     MarkdownViewComponent,
@@ -1023,6 +1024,35 @@ export class AdminDashboardPageComponent implements OnInit {
 
   isRefreshingUser(user: AdminBookingUserResponse): boolean {
     return this.refreshingUserIds()[user.user.id] === true;
+  }
+
+  /** Slot IDs whose Fairteiler visit is being saved. */
+  protected readonly fairteilerVisitSaving = signal<Record<string, boolean>>({});
+
+  /** After a counted, in-person EinAb, an admin can record whether the person visited the Fairteiler. */
+  protected canEditFairteilerVisit(booking: BookingDetailResponse): boolean {
+    return this.isPast(booking.startDateTime)
+      && (booking.status === SlotStatus.Booked || booking.status === SlotStatus.Done)
+      && booking.category !== EinAbCategory.Online;
+  }
+
+  protected setFairteilerVisit(booking: BookingDetailResponse, visited: boolean): void {
+    this.fairteilerVisitSaving.update((current) => ({ ...current, [booking.slotId]: true }));
+    this.adminApi.setAdminSlotFairteilerVisit({
+      bezirkSlug: booking.bezirk.slug,
+      slotId: booking.slotId,
+      fairteilerVisitRequest: { visited }
+    }).pipe(finalize(() => this.fairteilerVisitSaving.update((current) => {
+      const next = { ...current };
+      delete next[booking.slotId];
+      return next;
+    }))).subscribe({
+      next: () => {
+        this.messageService.add({ severity: 'success', summary: this.i18n.t('fairteilerVisit.saved') });
+        this.refreshUsersPage();
+      },
+      error: (error) => this.toastError(resolveApiError(error, this.i18n))
+    });
   }
 
   confirmBookingCount(booking: BookingDetailResponse, counted: boolean): void {

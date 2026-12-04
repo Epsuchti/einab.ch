@@ -342,6 +342,7 @@ public class ApiModelMapper {
         response.setTeacherFoodsharingId(teacher.getFoodsharingId());
         response.setTeacherPhoneNumber(teacher.getPhoneNumber());
         response.setVisitFairteiler(slot.getEinAb().isVisitFairteiler());
+        response.setFairteilerVisited(slot.visitsFairteiler());
         response.setStatus(ch.it4user.foodsharing.openapi.model.SlotStatus.fromValue(slot.getStatus().name()));
         if (slot.getBookingUser() != null) {
             response.setBookingUser(toBookingUserResponse(slot.getBookingUser()));
@@ -367,6 +368,7 @@ public class ApiModelMapper {
         response.setStatus(ch.it4user.foodsharing.openapi.model.SlotStatus.fromValue(slot.getStatus().name()));
         response.setBookedAt(toOffsetDateTime(slot.getBookedAt()));
         response.setDoneAt(toOffsetDateTime(slot.getDoneAt()));
+        response.setFairteilerVisited(slot.visitsFairteiler());
         response.setCreatedAt(toOffsetDateTime(slot.getCreatedAt()));
         response.setUpdatedAt(toOffsetDateTime(slot.getUpdatedAt()));
         if (slot.getBookingUser() != null) {

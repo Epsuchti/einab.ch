@@ -222,6 +222,10 @@ public class AdminService {
                 org.springframework.data.domain.PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
     }
 
+    public Slot setFairteilerVisited(String bezirkSlug, User admin, UUID slotId, boolean visited) {
+        return teacherService.setFairteilerVisited(bezirkSlug, admin, slotId, visited, true);
+    }
+
     /** When the pickup no longer counts, an optional reason is saved as the admin's comment on the EinAb. */
     @Transactional
     public Slot setBookingCounted(String bezirkSlug, UUID slotId, boolean counted, User admin, String reason) {
@@ -698,7 +702,7 @@ public class AdminService {
         return bookings.stream()
                 .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
                 .filter(slot -> slot.getEinAb().getStartDateTime().isBefore(now))
-                .anyMatch(slot -> slot.getEinAb().isVisitFairteiler());
+                .anyMatch(Slot::visitsFairteiler);
     }
 
     private java.time.Instant latestPickupAt(List<Slot> bookings) {

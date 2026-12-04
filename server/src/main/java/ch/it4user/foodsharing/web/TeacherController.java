@@ -333,6 +333,20 @@ public class TeacherController implements TeacherApi {
     }
 
     @Override
+    public ResponseEntity<SlotResponse> setTeacherSlotFairteilerVisit(
+            String bezirkSlug,
+            UUID slotId,
+            ch.it4user.foodsharing.openapi.model.FairteilerVisitRequest request) {
+        return ResponseEntity.ok(mapper.toSlotResponse(
+                teacherService.setFairteilerVisited(
+                        bezirkSlug,
+                        currentActorService.requireTeacher(),
+                        slotId,
+                        Boolean.TRUE.equals(request.getVisited()),
+                        currentActorService.canManageUsers())));
+    }
+
+    @Override
     public ResponseEntity<TeacherEinAbResponse> assignTeacherToEinAb(
             String bezirkSlug,
             UUID einAbId,

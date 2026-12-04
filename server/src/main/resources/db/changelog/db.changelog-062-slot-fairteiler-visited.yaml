@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 062-slot-fairteiler-visited
+      author: claude
+      changes:
+        # Whether the booked person visited the Fairteiler, recorded after the EinAb. NULL means as planned for the EinAb.
+        - addColumn:
+            tableName: slots
+            columns:
+              - column:
+                  name: fairteiler_visited
+                  type: BOOLEAN

@@ -258,7 +258,14 @@
                         <tr>
                           <td>{{ i18n.categoryLabel(booking.category) }}</td>
                           <td class="admin-user-slot-visit">
-                            @if (booking.visitFairteiler) {
+                            @if (canEditFairteilerVisit(booking)) {
+                              <app-fairteiler-visit-toggle
+                                [visited]="booking.fairteilerVisited"
+                                [planned]="booking.visitFairteiler ?? false"
+                                [busy]="!!fairteilerVisitSaving()[booking.slotId]"
+                                (toggled)="setFairteilerVisit(booking, $event)"
+                              />
+                            } @else if (booking.visitFairteiler) {
                               <p-tag
                                 severity="info"
                                 icon="pi pi-check"
@@ -491,7 +498,7 @@
                         <article class="admin-user-slot-card">
                           <div class="admin-user-slot-card__header">
                             <strong>{{ i18n.categoryLabel(booking.category) }}</strong>
-                            @if (booking.visitFairteiler) {
+                            @if (booking.visitFairteiler && !canEditFairteilerVisit(booking)) {
                               <p-tag
                                 severity="info"
                                 icon="pi pi-check"
@@ -500,6 +507,15 @@
                             }
                             <p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)" [severity]="statusSeverity(booking.status)"></p-tag>
                           </div>
+                          @if (canEditFairteilerVisit(booking)) {
+                            <app-fairteiler-visit-toggle
+                              class="admin-user-slot-card__visit"
+                              [visited]="booking.fairteilerVisited"
+                              [planned]="booking.visitFairteiler ?? false"
+                              [busy]="!!fairteilerVisitSaving()[booking.slotId]"
+                              (toggled)="setFairteilerVisit(booking, $event)"
+                            />
+                          }
                           <div class="admin-user-slot-card__facts">
                             <div>
                               <span class="admin-user-card__label">{{ i18n.t('slots.date') }}</span>

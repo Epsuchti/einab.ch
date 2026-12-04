@@ -18,6 +18,14 @@
                 <a class="slot-entry__phone" [href]="'tel:' + slot.bookingUser.phoneNumber"><i class="pi pi-phone" aria-hidden="true"></i><span>{{ slot.bookingUser.phoneNumber }}</span></a>
               }
               <button pButton size="small" severity="secondary" [text]="true" icon="pi pi-comment" [label]="i18n.t('teacher.commentShort')" [attr.aria-label]="i18n.t('teacherBookings.addComment')" (click)="openCommentDialog(slot, einab.bezirk.slug, einab)"></button>
+              @if (canEditFairteilerVisit(slot, einab)) {
+                <app-fairteiler-visit-toggle
+                  [visited]="slot.fairteilerVisited"
+                  [planned]="einab.visitFairteiler"
+                  [busy]="!!fairteilerVisitSaving()[slot.id]"
+                  (toggled)="setFairteilerVisit(slot, einab.bezirk.slug, $event)"
+                />
+              }
               <span class="slot-entry__spacer"></span>
               @if (slot.status === SlotStatus.Booked) {
                 <button pButton size="small" severity="danger" [text]="true" icon="pi pi-times" [label]="i18n.t(isPast(einab.startDateTime) ? 'teacher.noShowShort' : 'teacher.cancelShort')" [attr.aria-label]="i18n.t(isPast(einab.startDateTime) ? 'teacher.markDidNotShowUp' : 'teacher.cancelBookedSlot')" (click)="cancelSlotBooking(slot, einab.startDateTime, einab.bezirk.slug)"></button>

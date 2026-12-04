@@ -470,6 +470,7 @@ public class TeacherService {
         sendAdminBookingRemovalMessage(slot, admin, false);
         slot.setStatus(SlotStatus.AVAILABLE);
         slot.setBookingUser(null);
+        slot.setFairteilerVisited(null);
         slot.setBookedAt(null);
         slot.setDoneAt(null);
         return slot;
@@ -529,6 +530,7 @@ public class TeacherService {
             sendTeacherCancellationMessage(slot);
             slot.setStatus(SlotStatus.AVAILABLE);
             slot.setBookingUser(null);
+            slot.setFairteilerVisited(null);
             slot.setBookedAt(null);
             slot.setDoneAt(null);
         } else {
@@ -550,6 +552,29 @@ public class TeacherService {
         }
         slot.setStatus(SlotStatus.BOOKED);
         slot.setDoneAt(null);
+        return slot;
+    }
+
+    /**
+     * Records after the EinAb whether the booked person visited the Fairteiler, which can differ from the plan.
+     * Only for counted bookings of a past, non-online EinAb. A value equal to the plan is stored as "as planned".
+     */
+    @Transactional
+    public Slot setFairteilerVisited(String bezirkSlug, User teacher, UUID slotId, boolean visited, boolean admin) {
+        Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
+        Slot slot = slotRepository.findForUpdateByIdAndBezirk(slotId, bezirk)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.SLOT_NOT_FOUND));
+        if (!admin && !isSlotTeacher(teacher, slot)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ApiErrorCode.ONLY_OWN_EINABS_MANAGEABLE);
+        }
+        EinAb einAb = slot.getEinAb();
+        if (slot.getBookingUser() == null
+                || (slot.getStatus() != SlotStatus.BOOKED && slot.getStatus() != SlotStatus.DONE)
+                || !einAb.getStartDateTime().isBefore(Instant.now())
+                || isOnline(einAb.getCategory())) {
+            throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.FAIRTEILER_VISIT_NOT_EDITABLE);
+        }
+        slot.setFairteilerVisited(visited == einAb.isVisitFairteiler() ? null : visited);
         return slot;
     }
 

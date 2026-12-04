@@ -211,6 +211,7 @@ public class AccountDeletionService {
                     messageTemplateService.teacherBookingCancellationBody(language, slot));
             slot.setStatus(SlotStatus.AVAILABLE);
             slot.setBookingUser(null);
+            slot.setFairteilerVisited(null);
             slot.setBookedAt(null);
             slot.setDoneAt(null);
         }

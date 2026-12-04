@@ -47,4 +47,16 @@ public class Slot extends BaseEntity {
     @Column(name = "comment_reminder_sent_at")
     private Instant commentReminderSentAt;
 
+    /**
+     * Whether the booked person visited the Fairteiler, as recorded by the EinAb-Geber:in or an admin after the EinAb.
+     * {@code null} means as planned for the EinAb ({@link EinAb#isVisitFairteiler()}).
+     */
+    @Column(name = "fairteiler_visited")
+    private Boolean fairteilerVisited;
+
+    /** Whether the booked person visits (or visited) the Fairteiler: the recorded value, else the EinAb's plan. */
+    public boolean visitsFairteiler() {
+        return fairteilerVisited != null ? fairteilerVisited : einAb.isVisitFairteiler();
+    }
+
 }
