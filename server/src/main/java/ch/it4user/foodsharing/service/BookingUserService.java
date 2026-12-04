@@ -8,12 +8,16 @@ import ch.it4user.foodsharing.repository.NotificationSubscriptionRepository;
 import ch.it4user.foodsharing.repository.UserRepository;
 import java.time.Instant;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BookingUserService {
+
+    private static final Logger log = LoggerFactory.getLogger(BookingUserService.class);
 
     private final UserRepository bookingUserRepository;
     private final BezirkRepository bezirkRepository;
@@ -119,17 +123,48 @@ public class BookingUserService {
         return bookingUser;
     }
 
-    /** Marks (or unmarks) that an admin sent the user a message about the verification. */
+    /** Outcome of adding a person to the team of the Bezirk's cleaning store. */
+    public enum CleaningStoreTeam { ADDED, ALREADY_MEMBER, FAILED, NOT_CONFIGURED, SKIPPED }
+
+    public record VerificationMessageSentResult(User user, CleaningStoreTeam cleaningStoreTeam) {}
+
+    /**
+     * Marks (or unmarks) that an admin sent the user a message about the verification. When newly marked, the person
+     * is also added to the team of the Bezirk's cleaning store, so they can book cleanings right away. A failure there
+     * does not undo the mark; the admin sees the outcome and can add the person by hand.
+     */
     @Transactional
-    public User setVerificationMessageSent(UUID bookingUserId, boolean sent) {
+    public VerificationMessageSentResult setVerificationMessageSent(UUID bookingUserId, boolean sent) {
         User bookingUser = bookingUserRepository.findWithBezirkById(bookingUserId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.BOOKING_USER_NOT_FOUND));
         if (!sent) {
             bookingUser.setVerificationMessageSentAt(null);
-        } else if (bookingUser.getVerificationMessageSentAt() == null) {
-            bookingUser.setVerificationMessageSentAt(Instant.now());
+            return new VerificationMessageSentResult(bookingUser, CleaningStoreTeam.SKIPPED);
         }
-        return bookingUser;
+        if (bookingUser.getVerificationMessageSentAt() != null) {
+            return new VerificationMessageSentResult(bookingUser, CleaningStoreTeam.SKIPPED);
+        }
+        bookingUser.setVerificationMessageSentAt(Instant.now());
+        return new VerificationMessageSentResult(bookingUser, addToCleaningStoreTeam(bookingUser));
+    }
+
+    private CleaningStoreTeam addToCleaningStoreTeam(User user) {
+        Bezirk bezirk = user.getBezirk();
+        Long storeId = bezirk == null ? null : bezirk.getCleaningStoreId();
+        if (storeId == null) {
+            return CleaningStoreTeam.NOT_CONFIGURED;
+        }
+        try {
+            if (foodsharingClient.isStoreMember(bezirk, storeId, user.getFoodsharingId())) {
+                return CleaningStoreTeam.ALREADY_MEMBER;
+            }
+            return foodsharingClient.addStoreMember(bezirk, storeId, user.getFoodsharingId())
+                    ? CleaningStoreTeam.ADDED
+                    : CleaningStoreTeam.FAILED;
+        } catch (RuntimeException ex) {
+            log.warn("Could not add Foodsharing user {} to cleaning store {}: {}", user.getFoodsharingId(), storeId, ex.getMessage());
+            return CleaningStoreTeam.FAILED;
+        }
     }
 
     /**

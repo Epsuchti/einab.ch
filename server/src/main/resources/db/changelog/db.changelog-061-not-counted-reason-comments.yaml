@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: 061-not-counted-reason-comments
+      author: claude
+      changes:
+        # Marks the comment an admin wrote as the reason for "zählt nicht", so it is shown apart from EinAb comments.
+        # Reasons written before this change cannot be told apart and stay normal comments.
+        - addColumn:
+            tableName: booking_comments
+            columns:
+              - column:
+                  name: not_counted_reason
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false

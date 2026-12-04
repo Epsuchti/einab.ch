@@ -30,7 +30,8 @@ import {
   BulkAddTeacherResultStatusEnum,
   CreateBookingCommentRequest,
   PublicService,
-  SlotStatus
+  SlotStatus,
+  AdminVerificationMessageSentResponseCleaningStoreTeamEnum
 } from '../../api';
 import { resolveApiError } from '../../core/api-error';
 import { BezirkContextService } from '../../core/bezirk-context.service';
@@ -81,6 +82,8 @@ interface AdminUserEinAbRow {
 type AdminTab = 'users' | 'einabs' | 'record' | 'add' | 'settings' | 'bezirke' | 'notes' | 'support';
 
 type InfoLanguage = 'de' | 'gws' | 'en';
+
+type VerificationFilter = 'unverified' | 'verified' | 'all';
 
 @Component({
   selector: 'app-admin-dashboard-page',
@@ -217,7 +220,16 @@ export class AdminDashboardPageComponent implements OnInit {
   /** "Probleme": people who are stuck (Fairteiler visit or an EinAb-Geber:in comment missing). */
   protected readonly problemsOnly = signal(false);
   protected readonly activeOnly = signal(true);
-  protected readonly unverifiedOnly = signal(true);
+  /** "Nicht verifiziert" / "Verifiziert" / "Alle". */
+  protected readonly verificationFilter = signal<VerificationFilter>('unverified');
+  protected readonly verificationFilterOptions: readonly { value: VerificationFilter; labelKey: string }[] = [
+    { value: 'unverified', labelKey: 'admin.verificationFilter.unverified' },
+    { value: 'verified', labelKey: 'admin.verificationFilter.verified' },
+    { value: 'all', labelKey: 'admin.verificationFilter.all' }
+  ];
+  /** "Verifiziert von/bis": days of the last Foodsharing verification. */
+  protected readonly verifiedFrom = signal<Date | null>(null);
+  protected readonly verifiedTo = signal<Date | null>(null);
   protected readonly selectedBezirkFilter = signal('');
   protected readonly userSearch = signal('');
   protected readonly newUserFoodsharingId = signal('');
@@ -309,9 +321,12 @@ export class AdminDashboardPageComponent implements OnInit {
       openTodosOnly: this.onlyThreePickups() && this.openTodosOnly(),
       problemsOnly: this.problemsOnly(),
       activeOnly: this.activeOnly(),
-      unverifiedOnly: this.unverifiedOnly(),
+      unverifiedOnly: this.verificationFilter() === 'unverified',
+      verifiedOnly: this.verificationFilter() === 'verified',
       unassigned: selectedBezirkFilter === AdminDashboardPageComponent.UNASSIGNED_BEZIRK,
-      allBezirke: selectedBezirkFilter === AdminDashboardPageComponent.ALL_BEZIRKE
+      allBezirke: selectedBezirkFilter === AdminDashboardPageComponent.ALL_BEZIRKE,
+      verifiedFrom: this.verifiedFrom() ? formatLocalDate(this.verifiedFrom()!) : undefined,
+      verifiedTo: this.verifiedTo() ? formatLocalDate(this.verifiedTo()!) : undefined
     }).subscribe({
       next: (response) => {
         this.usersPage.set(response);
@@ -514,8 +529,28 @@ export class AdminDashboardPageComponent implements OnInit {
     this.loadUsersPage(0);
   }
 
-  setUnverifiedOnly(checked: boolean): void {
-    this.unverifiedOnly.set(checked);
+  /**
+   * The verification date range belongs to "Verifiziert" and "Bereit zum Verifizieren" to the other two choices, so
+   * switching clears the one that no longer shows.
+   */
+  setVerificationFilter(filter: VerificationFilter): void {
+    if (filter === this.verificationFilter()) {
+      return;
+    }
+    this.verificationFilter.set(filter);
+    if (filter === 'verified') {
+      this.onlyThreePickups.set(false);
+      this.openTodosOnly.set(false);
+    } else {
+      this.verifiedFrom.set(null);
+      this.verifiedTo.set(null);
+    }
+    this.loadUsersPage(0);
+  }
+
+  setVerifiedRange(from: Date | null, to: Date | null): void {
+    this.verifiedFrom.set(from);
+    this.verifiedTo.set(to);
     this.loadUsersPage(0);
   }
 
@@ -856,7 +891,7 @@ export class AdminDashboardPageComponent implements OnInit {
       items.push({ label: this.i18n.t('admin.verifyBookingUser'), icon: 'pi pi-verified', command: () => this.verifyBookingUser(user) });
     }
     items.push(
-      { label: this.i18n.t('admin.messageOnFoodsharing'), icon: 'pi pi-comments', url: this.foodsharingMessageUrl(user.user.foodsharingId), target: '_blank' },
+      { label: this.i18n.t('admin.openFoodsharingProfile'), icon: 'pi pi-external-link', url: this.foodsharingProfileUrl(user.user.foodsharingId), target: '_blank' },
       { label: this.i18n.t('admin.refreshUserData'), icon: 'pi pi-refresh', command: () => this.refreshUserData(user) }
     );
     if (user.user.verified) {
@@ -918,12 +953,29 @@ export class AdminDashboardPageComponent implements OnInit {
         adminVerificationMessageSentRequest: { sent }
       })
       .subscribe({
-        next: (updatedUser) => this.patchUser(updatedUser),
+        next: (response) => {
+          this.patchUser(response.user);
+          this.showCleaningStoreTeamResult(response.cleaningStoreTeam);
+        },
         error: (error) => {
           this.toastError(resolveApiError(error, this.i18n));
           this.loadUsersPage(this.usersPage()?.page ?? 0);
         }
       });
+  }
+
+  private showCleaningStoreTeamResult(result: AdminVerificationMessageSentResponseCleaningStoreTeamEnum): void {
+    switch (result) {
+      case AdminVerificationMessageSentResponseCleaningStoreTeamEnum.Added:
+        this.messageService.add({ severity: 'success', summary: this.i18n.t('admin.cleaningStoreTeam.ADDED') });
+        break;
+      case AdminVerificationMessageSentResponseCleaningStoreTeamEnum.AlreadyMember:
+        this.messageService.add({ severity: 'info', summary: this.i18n.t('admin.cleaningStoreTeam.ALREADY_MEMBER') });
+        break;
+      case AdminVerificationMessageSentResponseCleaningStoreTeamEnum.Failed:
+        this.messageService.add({ severity: 'warn', summary: this.i18n.t('admin.cleaningStoreTeam.FAILED'), life: 10000 });
+        break;
+    }
   }
 
   enableBookingUser(user: AdminBookingUserResponse): void {
@@ -1122,10 +1174,12 @@ export class AdminDashboardPageComponent implements OnInit {
     });
   }
 
-  /** "Kategorie doppelt" tag: the categories the person has more than once, e.g. "Supermarkt, Markt". */
-  protected foodsharingMessageUrl(foodsharingId: string): string {
-    return `https://foodsharing.network/?page=msg&u2c=${encodeURIComponent(foodsharingId)}`;
+  /** The person's Foodsharing profile; admins can message them from there. */
+  protected foodsharingProfileUrl(foodsharingId: string): string {
+    return `https://foodsharing.network/user/${encodeURIComponent(foodsharingId)}/profile`;
   }
+
+  /** "Kategorie doppelt" tag: the categories the person has more than once, e.g. "Supermarkt, Markt". */
 
   protected duplicateCategoryLabels(user: AdminBookingUserResponse): string {
     return (user.duplicateCategories ?? []).map((category) => this.i18n.categoryLabel(category)).join(', ');
@@ -1212,8 +1266,20 @@ export class AdminDashboardPageComponent implements OnInit {
     return this.expandedPickupUserIds()[user.user.id];
   }
 
+  /** Comments on how the EinAb went; the "zählt nicht" reason is shown apart (see notCountedReasons). */
   protected slotComments(user: AdminBookingUserResponse, slotId: string): BookingCommentResponse[] {
-    return user.comments.filter((comment) => comment.slotId === slotId);
+    return user.comments.filter((comment) => comment.slotId === slotId && !comment.notCountedReason);
+  }
+
+  protected notCountedReasons(user: AdminBookingUserResponse, slotId: string): BookingCommentResponse[] {
+    return user.comments.filter((comment) => comment.slotId === slotId && comment.notCountedReason);
+  }
+
+  /** Same colours as the EinAb-Geber:in view: counted green, "nicht gezählt" red. */
+  protected statusSeverity(status: SlotStatus | string | undefined): 'success' | 'danger' | 'secondary' {
+    return status === SlotStatus.Booked || status === SlotStatus.Done
+      ? 'success'
+      : status === SlotStatus.Cancelled ? 'danger' : 'secondary';
   }
 
   /** The person's EinAbs and the bookings they cancelled themself, newest first, as rows of one table. */

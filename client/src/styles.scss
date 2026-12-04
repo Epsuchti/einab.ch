@@ -672,7 +672,16 @@ details > summary:hover {
   white-space: pre-line;
 }
 
+/*
+ * The toast area is an invisible fixed box. Switching between phone and desktop size (bottom-center vs top-right)
+ * leaves both top and bottom set, stretching it over the right side of the page, so only the messages take clicks.
+ */
+.p-toast {
+  pointer-events: none;
+}
+
 .p-toast .p-toast-message {
+  pointer-events: auto;
   overflow: hidden;
   border-radius: var(--app-radius-sm);
   box-shadow: 0 14px 30px rgb(23 49 38 / 0.16);

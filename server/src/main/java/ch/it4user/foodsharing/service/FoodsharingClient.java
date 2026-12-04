@@ -503,6 +503,30 @@ public class FoodsharingClient {
                 exchange(bezirk, "GET", "/api/stores/{storeId}/pickups", null, Object.class, false, storeId));
     }
 
+    /** Whether the user is in the team of the store, read with the Bezirk admin (or fallback) account. */
+    public boolean isStoreMember(Bezirk bezirk, long storeId, String foodsharingId) {
+        Object body = exchange(bezirk, "GET", "/api/stores/{storeId}/members", null, Object.class, false, storeId);
+        if (!(body instanceof List<?> members)) {
+            return false;
+        }
+        return members.stream()
+                .filter(Map.class::isInstance)
+                .map(member -> ((Map<?, ?>) member).get("id"))
+                .anyMatch(id -> id != null && String.valueOf(id).equals(foodsharingId));
+    }
+
+    /**
+     * Adds the user to the team of the store. The account must be responsible for the store. Returns false when the
+     * outbound guard blocks it (test/local environments).
+     */
+    public boolean addStoreMember(Bezirk bezirk, long storeId, String foodsharingId) {
+        if (!outboundGuard.allowFoodsharingUser(foodsharingId, "add to team of store " + storeId)) {
+            return false;
+        }
+        exchange(bezirk, "POST", "/api/stores/{storeId}/members/{userId}", null, Void.class, false, storeId, foodsharingId);
+        return true;
+    }
+
     /** Changes the number of slots and the description of a pickup. The account must be responsible for the store. */
     public void updatePickupSlots(Bezirk bezirk, long storeId, Instant pickupDate, int totalSlots, String description) {
         Map<String, Object> body = new java.util.LinkedHashMap<>();

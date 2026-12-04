@@ -1666,6 +1666,13 @@ paths:
           schema:
             type: boolean
             default: true
+        - name: verifiedOnly
+          in: query
+          required: false
+          description: Only verified people. Send unverifiedOnly=false with it.
+          schema:
+            type: boolean
+            default: false
         - name: unassigned
           in: query
           required: false
@@ -1678,6 +1685,20 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: verifiedFrom
+          in: query
+          required: false
+          description: Only people whose last Foodsharing verification is on or after this day (Europe/Zurich).
+          schema:
+            type: string
+            format: date
+        - name: verifiedTo
+          in: query
+          required: false
+          description: Only people whose last Foodsharing verification is on or before this day (Europe/Zurich).
+          schema:
+            type: string
+            format: date
       responses:
         '200':
           description: All booking users
@@ -2037,6 +2058,7 @@ paths:
       tags: [admin]
       operationId: setAdminBookingUserVerificationMessageSent
       summary: Mark whether an admin already sent the user a message about the verification
+      description: When marked as sent, the person is also added to the team of the Bezirk's cleaning store, if one is set.
       parameters:
         - $ref: '#/components/parameters/BookingUserId'
       requestBody:
@@ -2047,11 +2069,11 @@ paths:
               $ref: '#/components/schemas/AdminVerificationMessageSentRequest'
       responses:
         '200':
-          description: Updated booking user
+          description: Updated booking user and the outcome of adding them to the cleaning store team
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BookingUserResponse'
+                $ref: '#/components/schemas/AdminVerificationMessageSentResponse'
         '404':
           $ref: '#/components/responses/NotFound'
   /api/admin/users/{bookingUserId}/refresh:
@@ -5219,6 +5241,18 @@ components:
       properties:
         sent:
           type: boolean
+    AdminVerificationMessageSentResponse:
+      type: object
+      required: [user, cleaningStoreTeam]
+      properties:
+        user:
+          $ref: '#/components/schemas/BookingUserResponse'
+        cleaningStoreTeam:
+          type: string
+          enum: [ADDED, ALREADY_MEMBER, FAILED, NOT_CONFIGURED, SKIPPED]
+          description: >-
+            Outcome of adding the person to the team of the Bezirk's cleaning store. SKIPPED when the message was
+            unmarked or had already been marked before.
     BookingUserListResponse:
       type: object
       required: [users]
@@ -5988,6 +6022,9 @@ components:
         adminComment:
           type: boolean
           description: Written by an admin on the person, not tied to an EinAb.
+        notCountedReason:
+          type: boolean
+          description: The reason an admin gave when marking the EinAb as "zählt nicht"; shown apart from the EinAb comments.
         checkAgainOn:
           type: string
           format: date
