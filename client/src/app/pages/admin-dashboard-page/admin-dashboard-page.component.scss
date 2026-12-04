@@ -856,11 +856,19 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  max-width: 100%;
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* Badges with names in them ("EinAb-Geber:in doppelt: …") can get long: wrap instead of widening the page. */
+.user-progress__badge--fairteiler-missing {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 0.6rem;
 }
 
 .user-progress__badge--message-sent {
@@ -1759,4 +1767,193 @@
 
 .admin-user-cancellation__reason {
   white-space: pre-line;
+}
+
+/* "Verifiziert [von] – [bis]": one chip with two borderless date fields. */
+.admin-users-toolbar .admin-filter-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-top: 0.15rem;
+  padding-bottom: 0.15rem;
+  color: var(--app-text);
+}
+
+.admin-users-toolbar .admin-filter-date .pi-calendar {
+  color: var(--app-text-muted);
+  font-size: 0.9rem;
+}
+
+.admin-users-toolbar .admin-filter-date--active {
+  border-color: var(--app-primary);
+  background: var(--app-primary-soft);
+  color: var(--app-primary-strong);
+  font-weight: 650;
+}
+
+.admin-users-toolbar .admin-filter-date--active .pi-calendar {
+  color: var(--app-primary-strong);
+}
+
+.admin-filter-date__dash {
+  color: var(--app-text-muted);
+}
+
+:host ::ng-deep .admin-filter-date .p-datepicker {
+  width: auto;
+}
+
+:host ::ng-deep .admin-filter-date .p-datepicker,
+:host ::ng-deep .admin-filter-date .p-datepicker-input {
+  min-height: 0;
+}
+
+:host ::ng-deep .admin-filter-date .p-datepicker-input {
+  width: 6.6rem;
+  height: 1.9rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+:host ::ng-deep .admin-filter-date .p-datepicker-input:hover,
+:host ::ng-deep .admin-filter-date .p-datepicker-input:focus {
+  border-color: var(--app-border);
+  background: var(--app-surface, #fff);
+}
+
+.admin-filter-date__clear {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: 0.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.admin-filter-date__clear:hover,
+.admin-filter-date__clear:focus-visible {
+  background: var(--app-surface, #fff);
+}
+
+.admin-filter-date__clear .pi {
+  font-size: 0.75rem;
+}
+
+/* "Nicht verifiziert | Verifiziert | Alle" as a pill among the filter chips. */
+.admin-users-toolbar .admin-filter-verification {
+  margin-bottom: 0;
+  padding: 0.15rem;
+  border-radius: 999px;
+}
+
+.admin-users-toolbar .admin-filter-verification .segmented__item {
+  min-height: 1.85rem;
+  padding: 0.2rem 0.8rem;
+  border-radius: 999px;
+}
+
+/* Rarely needed, so a quiet text toggle at the end of the filter row instead of a chip. */
+.admin-users-toolbar .admin-filter-inactive {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--app-text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.admin-users-toolbar .admin-filter-inactive:hover,
+.admin-users-toolbar .admin-filter-inactive:focus-visible {
+  color: var(--app-text);
+  background: var(--app-surface-muted);
+}
+
+.admin-users-toolbar .admin-filter-inactive.is-active {
+  background: var(--app-primary-soft);
+  color: var(--app-primary-strong);
+  font-weight: 650;
+}
+
+/*
+ * Nothing on the admin page may make the document wider than the screen: phones then zoom into a wider page and the
+ * app bar and bottom tab bar slide partly out of view. clip (unlike hidden) keeps the sticky headers working.
+ */
+:host {
+  display: block;
+  overflow-x: clip;
+}
+
+@media (max-width: 640px) {
+  .admin-users-toolbar .admin-filter-date {
+    max-width: 100%;
+  }
+
+  /* 16px: iOS zooms into any focused input below that, which shifts the app bar out of view. */
+  :host ::ng-deep .admin-filter-date .p-datepicker-input {
+    width: 6.6rem;
+    font-size: 1rem;
+  }
+}
+
+/* "Inaktive anzeigen": a checkbox chip on phones, the quiet text toggle on wider screens. */
+.admin-users-toolbar .admin-filter-inactive-chip {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .admin-users-toolbar .admin-filter-inactive-chip {
+    display: flex;
+  }
+
+  .admin-users-toolbar .admin-filter-inactive {
+    display: none;
+  }
+}
+
+/* The reason an admin gave for "zählt nicht", shown apart from the comments on how the EinAb went. */
+.admin-not-counted-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 9rem;
+  margin: 0 0 0.35rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.5rem;
+  background: #fff2f0;
+  color: #922f2b;
+  overflow-wrap: break-word;
+}
+
+.admin-not-counted-reason strong {
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.admin-not-counted-reason .pi {
+  font-size: 0.75rem;
+}
+
+.admin-comment__badge--not-counted {
+  background: #fde3df;
+  color: #922f2b;
 }

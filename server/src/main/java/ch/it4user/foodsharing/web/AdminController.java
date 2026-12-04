@@ -193,8 +193,11 @@ public class AdminController implements AdminApi {
             Boolean problemsOnly,
             Boolean activeOnly,
             Boolean unverifiedOnly,
+            Boolean verifiedOnly,
             Boolean unassigned,
-            Boolean allBezirke) {
+            Boolean allBezirke,
+            java.time.LocalDate verifiedFrom,
+            java.time.LocalDate verifiedTo) {
         currentActorService.requirePermission(UserPermission.CAN_MANAGE_USERS);
         int resolvedPage = page == null ? 0 : page;
         int resolvedSize = size == null ? 50 : size;
@@ -211,8 +214,11 @@ public class AdminController implements AdminApi {
                         resolvedThreePickupsOnly,
                         resolvedActiveOnly,
                         unverifiedOnly == null || unverifiedOnly,
+                        Boolean.TRUE.equals(verifiedOnly),
                         Boolean.TRUE.equals(openTodosOnly),
-                        Boolean.TRUE.equals(problemsOnly))));
+                        Boolean.TRUE.equals(problemsOnly),
+                        verifiedFrom,
+                        verifiedTo)));
     }
 
     @Override
@@ -486,12 +492,16 @@ public class AdminController implements AdminApi {
     }
 
     @Override
-    public ResponseEntity<BookingUserResponse> setAdminBookingUserVerificationMessageSent(
+    public ResponseEntity<ch.it4user.foodsharing.openapi.model.AdminVerificationMessageSentResponse> setAdminBookingUserVerificationMessageSent(
             UUID bookingUserId,
             AdminVerificationMessageSentRequest request) {
         currentActorService.requirePermission(UserPermission.CAN_MANAGE_USERS);
-        return ResponseEntity.ok(mapper.toBookingUserResponse(
-                adminService.setVerificationMessageSent(bookingUserId, Boolean.TRUE.equals(request.getSent()))));
+        var result = adminService.setVerificationMessageSent(bookingUserId, Boolean.TRUE.equals(request.getSent()));
+        var response = new ch.it4user.foodsharing.openapi.model.AdminVerificationMessageSentResponse();
+        response.setUser(mapper.toBookingUserResponse(result.user()));
+        response.setCleaningStoreTeam(ch.it4user.foodsharing.openapi.model.AdminVerificationMessageSentResponse.CleaningStoreTeamEnum
+                .fromValue(result.cleaningStoreTeam().name()));
+        return ResponseEntity.ok(response);
     }
 
     @Override

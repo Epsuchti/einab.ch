@@ -173,3 +173,6 @@ databaseChangeLog:
   - include:
       file: db.changelog-060-booking-cancellations.yaml
       relativeToChangelogFile: true
+  - include:
+      file: db.changelog-061-not-counted-reason-comments.yaml
+      relativeToChangelogFile: true

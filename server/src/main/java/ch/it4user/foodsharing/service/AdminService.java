@@ -251,6 +251,7 @@ public class AdminService {
                 bookingComment.setSlot(slot);
                 bookingComment.setTeacher(admin);
                 bookingComment.setComment(requireCommentText(text));
+                bookingComment.setNotCountedReason(true);
                 bookingCommentRepository.save(bookingComment);
             }
         }
@@ -323,8 +324,11 @@ public class AdminService {
                                    boolean threePickupsOnly,
                                    boolean activeOnly,
                                    boolean unverifiedOnly,
+                                   boolean verifiedOnly,
                                    boolean openTodosOnly,
-                                   boolean problemsOnly) {
+                                   boolean problemsOnly,
+                                   LocalDate verifiedFrom,
+                                   LocalDate verifiedTo) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
         String normalizedSearch = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
@@ -341,9 +345,11 @@ public class AdminService {
                 .filter(user -> matchesSearch(user, normalizedSearch))
                 .filter(user -> !activeOnly || user.isActive())
                 .filter(user -> !unverifiedOnly || !user.isVerified())
+                .filter(user -> !verifiedOnly || user.isVerified())
                 .filter(user -> !threePickupsOnly || isReadyToVerify(user, bezirk, bookingsByUser, commentsByUser))
                 .filter(user -> !openTodosOnly || isOpenTodo(user, bezirk, bookingsByUser, commentsByUser, today))
                 .filter(user -> !problemsOnly || hasProblem(user, bezirk, bookingsByUser, commentsByUser))
+                .filter(user -> verifiedWithin(user, verifiedFrom, verifiedTo))
                 .sorted(Comparator
                         .comparing((User user) -> latestPickupAt(bookingsByUser.getOrDefault(user.getId(), List.of())),
                                 Comparator.nullsLast(Comparator.reverseOrder()))
@@ -430,7 +436,7 @@ public class AdminService {
     }
 
     @Transactional
-    public User setVerificationMessageSent(UUID bookingUserId, boolean sent) {
+    public BookingUserService.VerificationMessageSentResult setVerificationMessageSent(UUID bookingUserId, boolean sent) {
         return bookingUserService.setVerificationMessageSent(bookingUserId, sent);
     }
 
@@ -550,13 +556,27 @@ public class AdminService {
                 && !hasPastFairteilerVisit(bookings, now);
     }
 
-    /** An admin still has to act: not waiting for the user, no verification message sent yet, no missing Fairteiler visit. */
+    /** Last Foodsharing verification on a day between from and to (both inclusive, Zurich time); no bounds match all. */
+    private static boolean verifiedWithin(User user, LocalDate from, LocalDate to) {
+        if (from == null && to == null) {
+            return true;
+        }
+        Instant verifiedAt = user.getLastVerifiedAt();
+        if (verifiedAt == null) {
+            return false;
+        }
+        LocalDate day = verifiedAt.atZone(ZURICH).toLocalDate();
+        return (from == null || !day.isBefore(from)) && (to == null || !day.isAfter(to));
+    }
+
+    /** An admin still has to act: not verified yet, not waiting for the user, no verification message sent yet, no missing Fairteiler visit. */
     private boolean isOpenTodo(User user,
                                Bezirk selectedBezirk,
                                Map<UUID, List<Slot>> bookingsByUser,
                                Map<UUID, List<BookingComment>> commentsByUser,
                                LocalDate today) {
-        return user.getVerificationMessageSentAt() == null
+        return !user.isVerified()
+                && user.getVerificationMessageSentAt() == null
                 && waitingUntil(commentsByUser.getOrDefault(user.getId(), List.of()), today).isEmpty()
                 && !isFairteilerMissing(user, selectedBezirk, bookingsByUser.getOrDefault(user.getId(), List.of()));
     }
@@ -645,7 +665,8 @@ public class AdminService {
         Set<UUID> commentedSlotIds = new HashSet<>();
         Set<UUID> teachersWithUnlinkedComment = new HashSet<>();
         for (BookingComment comment : comments) {
-            if (comment.isAdminComment()) {
+            // A "zählt nicht" reason is no comment on how the EinAb went, also after "Wieder zählen".
+            if (comment.isAdminComment() || comment.isNotCountedReason()) {
                 continue;
             }
             if (comment.getSlot() != null) {

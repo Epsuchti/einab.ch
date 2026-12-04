@@ -449,6 +449,7 @@ public class ApiModelMapper {
         response.setTeacherFoodsharingId(comment.getTeacher().getFoodsharingId());
         response.setComment(comment.getComment());
         response.setAdminComment(comment.isAdminComment());
+        response.setNotCountedReason(comment.isNotCountedReason());
         response.setCheckAgainOn(comment.getCheckAgainOn());
         response.setCreatedAt(toOffsetDateTime(comment.getCreatedAt()));
         response.setUpdatedAt(toOffsetDateTime(comment.getUpdatedAt()));

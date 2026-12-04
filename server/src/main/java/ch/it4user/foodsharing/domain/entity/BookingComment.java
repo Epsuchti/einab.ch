@@ -40,4 +40,8 @@ public class BookingComment extends BaseEntity {
     /** Admin comments only: the person is "waiting for user" until this day (inclusive). */
     @Column(name = "check_again_on")
     private LocalDate checkAgainOn;
+
+    /** The reason an admin gave when marking the EinAb as "zählt nicht"; shown apart from the EinAb comments. */
+    @Column(name = "not_counted_reason", nullable = false)
+    private boolean notCountedReason;
 }

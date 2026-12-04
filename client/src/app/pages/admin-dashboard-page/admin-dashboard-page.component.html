@@ -40,39 +40,76 @@
       </div>
       <div class="admin-users-filters" role="group" [attr.aria-label]="i18n.t('admin.filters')">
         <span class="admin-users-filters__label"><i class="pi pi-filter" aria-hidden="true"></i>{{ i18n.t('admin.filters') }}</span>
-        <label class="filter-toggle admin-filter-chip">
-          <p-checkbox
-            [binary]="true"
-            [ngModel]="activeOnly()"
-            (onChange)="setActiveOnly($event.checked)"
-          ></p-checkbox>
-          <span>{{ i18n.t('admin.onlyActiveUsers') }}</span>
-        </label>
-        <label class="filter-toggle admin-filter-chip">
-          <p-checkbox
-            [binary]="true"
-            [ngModel]="unverifiedOnly()"
-            (onChange)="setUnverifiedOnly($event.checked)"
-          ></p-checkbox>
-          <span>{{ i18n.t('admin.onlyUnverifiedUsers') }}</span>
-        </label>
-        <label class="filter-toggle admin-filter-chip">
-          <p-checkbox
-            [binary]="true"
-            [ngModel]="onlyThreePickups()"
-            (onChange)="setOnlyThreePickups($event.checked)"
-          ></p-checkbox>
-          <span>{{ i18n.t('admin.onlyThreePickups') }}</span>
-        </label>
-        @if (onlyThreePickups()) {
-          <label class="filter-toggle admin-filter-chip" [attr.title]="i18n.t('admin.openTodosOnlyHelp')">
+        <div class="segmented admin-filter-verification" role="group" [attr.aria-label]="i18n.t('admin.verificationFilter.label')">
+          @for (option of verificationFilterOptions; track option.value) {
+            <button
+              type="button"
+              class="segmented__item"
+              [class.is-active]="verificationFilter() === option.value"
+              [attr.aria-pressed]="verificationFilter() === option.value"
+              (click)="setVerificationFilter(option.value)"
+            >{{ i18n.t(option.labelKey) }}</button>
+          }
+        </div>
+        @if (verificationFilter() === 'verified') {
+          <div
+            class="admin-filter-chip admin-filter-date"
+            [class.admin-filter-date--active]="verifiedFrom() || verifiedTo()"
+            role="group"
+            [attr.aria-label]="i18n.t('admin.verifiedRange')"
+          >
+            <i class="pi pi-calendar" aria-hidden="true"></i>
+            <p-datepicker
+              [ngModel]="verifiedFrom()"
+              (ngModelChange)="setVerifiedRange($event, verifiedTo())"
+              dateFormat="dd.mm.yy"
+              [placeholder]="i18n.t('admin.verifiedFrom')"
+              [ariaLabel]="i18n.t('admin.verifiedRange') + ' ' + i18n.t('admin.verifiedFrom')"
+              [maxDate]="verifiedTo()"
+              appendTo="body"
+            ></p-datepicker>
+            <span class="admin-filter-date__dash" aria-hidden="true">–</span>
+            <p-datepicker
+              [ngModel]="verifiedTo()"
+              (ngModelChange)="setVerifiedRange(verifiedFrom(), $event)"
+              dateFormat="dd.mm.yy"
+              [placeholder]="i18n.t('admin.verifiedTo')"
+              [ariaLabel]="i18n.t('admin.verifiedRange') + ' ' + i18n.t('admin.verifiedTo')"
+              [minDate]="verifiedFrom()"
+              appendTo="body"
+            ></p-datepicker>
+            @if (verifiedFrom() || verifiedTo()) {
+              <button
+                type="button"
+                class="admin-filter-date__clear"
+                [attr.aria-label]="i18n.t('admin.verifiedRangeClear')"
+                [attr.title]="i18n.t('admin.verifiedRangeClear')"
+                (click)="setVerifiedRange(null, null)"
+              >
+                <i class="pi pi-times" aria-hidden="true"></i>
+              </button>
+            }
+          </div>
+        }
+        @if (verificationFilter() !== 'verified') {
+          <label class="filter-toggle admin-filter-chip">
             <p-checkbox
               [binary]="true"
-              [ngModel]="openTodosOnly()"
-              (onChange)="setOpenTodosOnly($event.checked)"
+              [ngModel]="onlyThreePickups()"
+              (onChange)="setOnlyThreePickups($event.checked)"
             ></p-checkbox>
-            <span>{{ i18n.t('admin.openTodosOnly') }}</span>
+            <span>{{ i18n.t('admin.onlyThreePickups') }}</span>
           </label>
+          @if (onlyThreePickups()) {
+            <label class="filter-toggle admin-filter-chip" [attr.title]="i18n.t('admin.openTodosOnlyHelp')">
+              <p-checkbox
+                [binary]="true"
+                [ngModel]="openTodosOnly()"
+                (onChange)="setOpenTodosOnly($event.checked)"
+              ></p-checkbox>
+              <span>{{ i18n.t('admin.openTodosOnly') }}</span>
+            </label>
+          }
         }
         <label class="filter-toggle admin-filter-chip" [attr.title]="i18n.t('admin.problemsOnlyHelp')">
           <p-checkbox
@@ -82,6 +119,26 @@
           ></p-checkbox>
           <span>{{ i18n.t('admin.problemsOnly') }}</span>
         </label>
+        <!-- Phones: a checkbox chip like the other filters; desktop: the quiet text toggle at the row end. -->
+        <label class="filter-toggle admin-filter-chip admin-filter-inactive-chip" [attr.title]="i18n.t('admin.showInactiveUsersHelp')">
+          <p-checkbox
+            [binary]="true"
+            [ngModel]="!activeOnly()"
+            (onChange)="setActiveOnly(!$event.checked)"
+          ></p-checkbox>
+          <span>{{ i18n.t('admin.showInactiveUsers') }}</span>
+        </label>
+        <button
+          type="button"
+          class="admin-filter-inactive"
+          [class.is-active]="!activeOnly()"
+          [attr.aria-pressed]="!activeOnly()"
+          [attr.title]="i18n.t('admin.showInactiveUsersHelp')"
+          (click)="setActiveOnly(!activeOnly())"
+        >
+          <i class="pi" [class.pi-eye]="!activeOnly()" [class.pi-eye-slash]="activeOnly()" aria-hidden="true"></i>
+          {{ i18n.t('admin.showInactiveUsers') }}
+        </button>
       </div>
     </div>
 
@@ -214,8 +271,11 @@
                           <td>{{ booking.startDateTime | zurichDateTime }}</td>
                           <td>{{ booking.location ?? '-' }}</td>
                           <td>{{ booking.teacherName }}@if (booking.teacherFoodsharingId) { <app-copy-id-button [value]="booking.teacherFoodsharingId" /> }</td>
-                          <td><p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)"></p-tag></td>
+                          <td><p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)" [severity]="statusSeverity(booking.status)"></p-tag></td>
                           <td class="admin-user-slot-comments">
+                            @for (reason of booking.status === SlotStatus.Cancelled ? notCountedReasons(user, booking.slotId) : []; track reason.id) {
+                              <p class="admin-not-counted-reason"><strong><i class="pi pi-ban" aria-hidden="true"></i> {{ i18n.t('admin.notCountedReasonLabel') }}</strong><span>{{ reason.comment }}</span></p>
+                            }
                             @for (comment of slotComments(user, booking.slotId); track comment.id) {
                               <p>{{ comment.comment }}</p>
                             }
@@ -332,6 +392,9 @@
                             @if (comment.adminComment) {
                               <div><span class="admin-comment__badge"><i class="pi pi-shield" aria-hidden="true"></i> {{ i18n.t('admin.adminComment') }}</span></div>
                             }
+                            @if (comment.notCountedReason) {
+                              <div><span class="admin-comment__badge admin-comment__badge--not-counted"><i class="pi pi-ban" aria-hidden="true"></i> {{ i18n.t('admin.notCountedReasonLabel') }}</span></div>
+                            }
                           </td>
                           <td>
                             <span class="admin-comment__text">{{ comment.comment }}</span>
@@ -435,7 +498,7 @@
                                 [value]="i18n.t('common.visitFairteiler')"
                               ></p-tag>
                             }
-                            <p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)"></p-tag>
+                            <p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)" [severity]="statusSeverity(booking.status)"></p-tag>
                           </div>
                           <div class="admin-user-slot-card__facts">
                             <div>
@@ -454,6 +517,9 @@
                               }}</span>
                               <span>{{ booking.teacherName }}@if (booking.teacherFoodsharingId) { <app-copy-id-button [value]="booking.teacherFoodsharingId" /> }</span>
                             </div>
+                            @for (reason of booking.status === SlotStatus.Cancelled ? notCountedReasons(user, booking.slotId) : []; track reason.id) {
+                              <p class="admin-not-counted-reason"><strong><i class="pi pi-ban" aria-hidden="true"></i> {{ i18n.t('admin.notCountedReasonLabel') }}</strong><span>{{ reason.comment }}</span></p>
+                            }
                             @for (comment of slotComments(user, booking.slotId); track comment.id) {
                               <div>
                                 <span class="admin-user-card__label">{{
@@ -581,6 +647,9 @@
                             <strong>{{ comment.teacherName }}</strong>
                             @if (comment.adminComment) {
                               <span class="admin-comment__badge"><i class="pi pi-shield" aria-hidden="true"></i> {{ i18n.t('admin.adminComment') }}</span>
+                            }
+                            @if (comment.notCountedReason) {
+                              <span class="admin-comment__badge admin-comment__badge--not-counted"><i class="pi pi-ban" aria-hidden="true"></i> {{ i18n.t('admin.notCountedReasonLabel') }}</span>
                             }
                             <small>{{ comment.createdAt | zurichDateTime }}</small>
                           </div>
@@ -1665,7 +1734,7 @@
         @if (!user.user.verified) {
           <button pButton class="admin-user-account__wide-action" type="button" size="small" icon="pi pi-verified" [label]="i18n.t('admin.verifyBookingUser')" (click)="verifyBookingUser(user)"></button>
         }
-        <a pButton class="admin-user-account__message admin-user-account__wide-action" size="small" icon="pi pi-comments" severity="secondary" [outlined]="true" [href]="foodsharingMessageUrl(user.user.foodsharingId)" target="_blank" rel="noopener" [label]="i18n.t('admin.messageOnFoodsharing')"></a>
+        <a pButton class="admin-user-account__message admin-user-account__wide-action" size="small" icon="pi pi-external-link" severity="secondary" [outlined]="true" [href]="foodsharingProfileUrl(user.user.foodsharingId)" target="_blank" rel="noopener" [label]="i18n.t('admin.openFoodsharingProfile')"></a>
         <button pButton class="admin-user-account__wide-action" type="button" size="small" icon="pi pi-refresh" severity="secondary" [outlined]="true" [label]="i18n.t('admin.refreshUserData')" [loading]="isRefreshingUser(user)" (click)="refreshUserData(user)"></button>
         @if (user.user.verified) {
           <button pButton class="admin-user-account__wide-action" type="button" size="small" icon="pi pi-times-circle" severity="secondary" [outlined]="true" [label]="i18n.t('admin.unverifyBookingUser')" (click)="unverifyBookingUser(user)"></button>
