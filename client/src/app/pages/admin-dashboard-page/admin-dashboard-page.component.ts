@@ -306,8 +306,18 @@ export class AdminDashboardPageComponent implements OnInit {
     this.loadUsersPage(presetSearch ? 0 : this.usersPage()?.page ?? 0);
   }
 
-  loadUsersPage(page: number): void {
-    this.usersLoading.set(true);
+  /**
+   * Reloads the current page after an action without the loading skeleton, so the
+   * table stays in place and open users stay open.
+   */
+  private refreshUsersPage(): void {
+    this.loadUsersPage(this.usersPage()?.page ?? 0, true);
+  }
+
+  loadUsersPage(page: number, quiet = false): void {
+    if (!quiet) {
+      this.usersLoading.set(true);
+    }
     const selectedBezirkFilter = this.selectedBezirkFilter();
     const bezirkSlug = selectedBezirkFilter && selectedBezirkFilter !== AdminDashboardPageComponent.ALL_BEZIRKE && selectedBezirkFilter !== AdminDashboardPageComponent.UNASSIGNED_BEZIRK
       ? selectedBezirkFilter
@@ -474,7 +484,7 @@ export class AdminDashboardPageComponent implements OnInit {
       return;
     }
     this.confirmAndRemoveBooking(booking.bezirk.slug, booking.slotId, booking.bookingUser?.name ?? '', booking.startDateTime,
-      () => this.loadUsersPage(this.usersPage()?.page ?? 0));
+      () => this.refreshUsersPage());
   }
 
   protected canRemoveUserBooking(booking: BookingDetailResponse): boolean {
@@ -877,7 +887,7 @@ export class AdminDashboardPageComponent implements OnInit {
       accept: () => {
         this.confirmationService.close();
         this.adminApi.disableAdminBookingUser({ bookingUserId: user.user.id }).subscribe({
-          next: () => this.loadUsersPage(this.usersPage()?.page ?? 0),
+          next: () => this.refreshUsersPage(),
           error: (error) => this.toastError(resolveApiError(error, this.i18n))
         });
       }
@@ -919,7 +929,7 @@ export class AdminDashboardPageComponent implements OnInit {
         this.adminApi.verifyAdminBookingUser({ bookingUserId: user.user.id }).subscribe({
           next: () => {
             this.messageService.add({ severity: 'success', summary: this.i18n.t('admin.userVerified') });
-            this.loadUsersPage(this.usersPage()?.page ?? 0);
+            this.refreshUsersPage();
           },
           error: (error) => this.toastError(resolveApiError(error, this.i18n))
         });
@@ -938,7 +948,7 @@ export class AdminDashboardPageComponent implements OnInit {
         this.adminApi.unverifyAdminBookingUser({ bookingUserId: user.user.id }).subscribe({
           next: () => {
             this.messageService.add({ severity: 'success', summary: this.i18n.t('admin.userUnverified') });
-            this.loadUsersPage(this.usersPage()?.page ?? 0);
+            this.refreshUsersPage();
           },
           error: (error) => this.toastError(resolveApiError(error, this.i18n))
         });
@@ -959,7 +969,7 @@ export class AdminDashboardPageComponent implements OnInit {
         },
         error: (error) => {
           this.toastError(resolveApiError(error, this.i18n));
-          this.loadUsersPage(this.usersPage()?.page ?? 0);
+          this.refreshUsersPage();
         }
       });
   }
@@ -986,7 +996,7 @@ export class AdminDashboardPageComponent implements OnInit {
       accept: () => {
         this.confirmationService.close();
         this.adminApi.enableAdminBookingUser({ bookingUserId: user.user.id }).subscribe({
-          next: () => this.loadUsersPage(this.usersPage()?.page ?? 0),
+          next: () => this.refreshUsersPage(),
           error: (error) => this.toastError(resolveApiError(error, this.i18n))
         });
       }
@@ -1037,7 +1047,7 @@ export class AdminDashboardPageComponent implements OnInit {
           slotId: booking.slotId,
           adminBookingCountRequest: { counted }
         }).subscribe({
-          next: () => this.loadUsersPage(this.usersPage()?.page ?? 0),
+          next: () => this.refreshUsersPage(),
           error: (error) => this.toastError(resolveApiError(error, this.i18n))
         });
       }
@@ -1062,7 +1072,7 @@ export class AdminDashboardPageComponent implements OnInit {
         this.notCountedDialogVisible.set(false);
         this.notCountedTarget.set(null);
         this.messageService.add({ severity: 'success', summary: this.i18n.t('admin.notCountedSaved') });
-        this.loadUsersPage(this.usersPage()?.page ?? 0);
+        this.refreshUsersPage();
       },
       error: (error) => {
         this.notCountedLoading.set(false);
@@ -1146,7 +1156,7 @@ export class AdminDashboardPageComponent implements OnInit {
         this.commentTarget.set(null);
         this.editingComment.set(null);
         this.commentAdminUserId.set(null);
-        this.loadUsersPage(this.usersPage()?.page ?? 0);
+        this.refreshUsersPage();
       },
       error: (error) => {
         this.commentLoading.set(false);
@@ -1166,7 +1176,7 @@ export class AdminDashboardPageComponent implements OnInit {
         this.adminApi.deleteAdminComment({ commentId: comment.id }).subscribe({
           next: () => {
             this.messageService.add({ severity: 'success', summary: this.i18n.t('admin.commentDeleted') });
-            this.loadUsersPage(this.usersPage()?.page ?? 0);
+            this.refreshUsersPage();
           },
           error: (error) => this.toastError(resolveApiError(error, this.i18n))
         });
