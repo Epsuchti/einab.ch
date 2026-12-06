@@ -1077,21 +1077,22 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Phones: label on top, value left-aligned underneath, like every other fact list. */
   .kv-list--rows .kv-list__row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.25rem 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 0.25rem;
+    padding: 0.5rem 0;
   }
 
   .kv-list--rows dd {
-    justify-content: flex-end;
-    margin: 0 0 0 auto;
+    justify-content: flex-start;
+    margin: 0;
   }
 
   .admin-user-account .kv-list--rows dd .p-select {
-    width: 11rem;
+    width: 100%;
   }
 }
 

@@ -170,6 +170,9 @@
         <div class="booking-dialog__fact">
           <span class="booking-dialog__label"><i class="pi pi-user" aria-hidden="true"></i>{{ i18n.t('slots.teacher') }}</span>
           <span class="booking-dialog__value">{{ booked.teacherName }}</span>
+          @if (booked.teacherFoodsharingId) {
+            <a class="contact-link" [href]="'https://foodsharing.network/profile/' + booked.teacherFoodsharingId" target="_blank" rel="noopener"><i class="pi pi-envelope" aria-hidden="true"></i>{{ i18n.t('slots.contactTeacher') }}</a>
+          }
         </div>
         <div class="booking-dialog__fact">
           <span class="booking-dialog__label"><i class="pi pi-phone" aria-hidden="true"></i>{{ i18n.t('slots.teacherEmergencyPhone') }}</span>
