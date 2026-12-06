@@ -2323,6 +2323,18 @@
                       ></p-checkbox
                       >{{ i18n.t('adminAutomation.onlyUsersWithSlotVerificationErrors') }}</label
                     >
+                    <input
+                      pInputText
+                      type="search"
+                      class="stats-search"
+                      [placeholder]="i18n.t('adminAutomation.statsSearchPlaceholder')"
+                      [attr.aria-label]="i18n.t('adminAutomation.statsSearchPlaceholder')"
+                      [ngModel]="statsSearch()"
+                      (ngModelChange)="statsSearch.set($event); statsLimit.set(20)"
+                    />
+                    @if (statsSearch().trim() && visibleFoodsharingFuturePickupUsers().length === 0) {
+                      <p class="general-settings__hint">{{ i18n.t('adminAutomation.statsSearchNoResults') }}</p>
+                    }
                     <ul class="stats-list">
                       @for (user of visibleFoodsharingFuturePickupUsers() | slice: 0 : statsLimit(); track user.foodsharingUserId) {
                         <li>

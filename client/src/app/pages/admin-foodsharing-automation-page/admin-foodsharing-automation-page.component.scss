@@ -2012,6 +2012,11 @@ p-card:has(.automation-store-accordion),
 }
 
 /* Checkbox and its (wrapping) label side by side, the box aligned with the first line. */
+.stats-search {
+  width: 100%;
+  max-width: 28rem;
+}
+
 .automation-checkbox-row {
   display: flex;
   align-items: flex-start;
