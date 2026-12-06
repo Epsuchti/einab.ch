@@ -57,6 +57,7 @@
   "slots.teacher": "EinAb giver",
   "slots.teacherEmergencyPhone": "Phone number",
   "slots.emergencyOnly": "Only for emergencies",
+  "slots.contactTeacher": "Contact via foodsharing",
   "slots.teacherOnlyDetails": "Internal details (EinAb givers only)",
   "slots.date": "Date",
   "slots.book": "Book",
