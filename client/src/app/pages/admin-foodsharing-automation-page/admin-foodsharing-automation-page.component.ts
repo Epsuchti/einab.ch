@@ -274,10 +274,15 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     .filter((store) => this.advertisementNumbers(store).length > 0)
     .filter((store) => !this.onlyMyAutomations() || this.advertisementEditable(store)));
   protected readonly sentAdvertisementAudit = computed(() => this.advertisementAutomationAudit());
-  protected readonly visibleFoodsharingFuturePickupUsers = computed(() => (this.onlyUsersWithSlotVerificationErrors()
-    ? this.foodsharingFuturePickupUsers().filter((user) => this.hasSlotVerificationErrors(user))
-    : [...this.foodsharingFuturePickupUsers()])
-    .sort((a, b) => b.futurePickupCount - a.futurePickupCount));
+  /** Search text for the statistics list: matches the name or the Foodsharing ID. */
+  protected readonly statsSearch = signal('');
+  protected readonly visibleFoodsharingFuturePickupUsers = computed(() => {
+    const query = this.statsSearch().trim().toLowerCase();
+    return this.foodsharingFuturePickupUsers()
+      .filter((user) => !this.onlyUsersWithSlotVerificationErrors() || this.hasSlotVerificationErrors(user))
+      .filter((user) => !query || (user.name ?? '').toLowerCase().includes(query) || String(user.foodsharingUserId).includes(query))
+      .sort((a, b) => b.futurePickupCount - a.futurePickupCount);
+  });
   protected readonly availableStoreOptions = computed(() => this.availableStores().map((store) => ({
     label: `${store.storeName} (${store.storeId})`,
     value: store.storeId
