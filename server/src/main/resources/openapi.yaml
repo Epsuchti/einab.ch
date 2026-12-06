@@ -543,6 +543,12 @@ paths:
           description: Only requests with this status; all when left out.
           schema:
             $ref: '#/components/schemas/SupportRequestStatus'
+        - name: assignedToMe
+          in: query
+          description: Only requests assigned to the signed-in admin.
+          schema:
+            type: boolean
+            default: false
         - name: page
           in: query
           schema:
@@ -568,7 +574,7 @@ paths:
     put:
       tags: [support]
       operationId: updateSupportRequestStatus
-      summary: Mark a support request as done, or open it again
+      summary: Set a support request open, in progress or done. In progress without an assignee assigns it to the caller; open unassigns it.
       parameters:
         - name: supportRequestId
           in: path
@@ -595,6 +601,90 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/admin/support-requests/{supportRequestId}/assignee:
+    put:
+      tags: [support]
+      operationId: assignSupportRequest
+      summary: Assign a support request to an admin, or unassign it. Assigning an open request puts it in progress; unassigning one in progress opens it again.
+      parameters:
+        - name: supportRequestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportRequestAssignRequest'
+      responses:
+        '200':
+          description: Updated request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportRequestResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/support-requests/{supportRequestId}/comments:
+    post:
+      tags: [support]
+      operationId: addSupportRequestComment
+      summary: Add an admin comment, optionally also sent to the reporter as a Foodsharing message
+      parameters:
+        - name: supportRequestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportRequestCommentCreateRequest'
+      responses:
+        '201':
+          description: The comment, with whether the reporter got it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportRequestComment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/support-requests/assignees:
+    get:
+      tags: [support]
+      operationId: listSupportRequestAssignees
+      summary: Admins a support request can be assigned to
+      responses:
+        '200':
+          description: Active admins, by name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupportRequestAssignee'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/public/info-notes:
     get:
       tags: [infoNote]
@@ -3768,7 +3858,7 @@ components:
       enum: [QUESTION, PROBLEM, IDEA]
     SupportRequestStatus:
       type: string
-      enum: [OPEN, DONE]
+      enum: [OPEN, IN_PROGRESS, DONE]
     SupportClientPlatform:
       type: string
       description: Where the request was sent from. WEB is a browser tab, PWA the website installed to the home screen, ANDROID_APP / IOS_APP the store app.
@@ -3835,6 +3925,13 @@ components:
         doneByName:
           type: string
           nullable: true
+        assigneeUserId:
+          type: string
+          format: uuid
+          nullable: true
+        assigneeName:
+          type: string
+          nullable: true
         foodsharingId:
           type: string
         signedIn:
@@ -3864,9 +3961,14 @@ components:
         userAgent:
           type: string
           nullable: true
+        comments:
+          type: array
+          description: Admin comments, oldest first.
+          items:
+            $ref: '#/components/schemas/SupportRequestComment'
     SupportRequestListResponse:
       type: object
-      required: [requests, page, size, totalElements, totalPages, openCount]
+      required: [requests, page, size, totalElements, totalPages, openCount, inProgressCount, myCount]
       properties:
         requests:
           type: array
@@ -3884,12 +3986,81 @@ components:
         openCount:
           type: integer
           format: int64
+        inProgressCount:
+          type: integer
+          format: int64
+        myCount:
+          type: integer
+          format: int64
+          description: Open requests plus the ones in progress assigned to the signed-in admin; the number on the menu badge.
     SupportRequestStatusUpdateRequest:
       type: object
       required: [status]
       properties:
         status:
           $ref: '#/components/schemas/SupportRequestStatus'
+    SupportRequestAssignRequest:
+      type: object
+      properties:
+        assigneeUserId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Admin to assign the request to; null unassigns it.
+    SupportCommentReporterMessage:
+      type: string
+      description: NOT_SENT kept for the admins only; SENT also sent to the reporter on Foodsharing; FAILED sending to the reporter failed.
+      enum: [NOT_SENT, SENT, FAILED]
+    SupportRequestComment:
+      type: object
+      required: [id, message, createdAt, reporterMessage]
+      properties:
+        id:
+          type: string
+          format: uuid
+        authorName:
+          type: string
+          nullable: true
+        message:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        reporterMessage:
+          $ref: '#/components/schemas/SupportCommentReporterMessage'
+        statusChange:
+          $ref: '#/components/schemas/SupportRequestStatus'
+          description: Set when the entry records a status change instead of a comment; message is then empty.
+        assigneeChange:
+          $ref: '#/components/schemas/SupportAssigneeChange'
+          description: Set when the entry hands the request over or removes its assignee.
+        assigneeName:
+          type: string
+          nullable: true
+          description: The assignee after this entry, for status and assignee entries.
+    SupportAssigneeChange:
+      type: string
+      enum: [ASSIGNED, UNASSIGNED]
+    SupportRequestCommentCreateRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        sendToReporter:
+          type: boolean
+          default: false
+    SupportRequestAssignee:
+      type: object
+      required: [userId, name]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
     PushPlatform:
       type: string
       enum: [ANDROID, IOS]

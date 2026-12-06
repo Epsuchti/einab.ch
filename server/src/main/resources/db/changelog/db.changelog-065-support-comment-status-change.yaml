@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 065-support-comment-status-change
+      author: claude
+      changes:
+        # Entries that record a status change (IN_PROGRESS, DONE) and whether the reporter was told; NULL for comments.
+        - addColumn:
+            tableName: support_request_comments
+            columns:
+              - column:
+                  name: status_change
+                  type: VARCHAR(20)

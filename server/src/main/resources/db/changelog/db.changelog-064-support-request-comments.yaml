@@ -1,0 +1,38 @@
+databaseChangeLog:
+  - changeSet:
+      id: 064-support-request-comments
+      author: claude
+      changes:
+        # Admin comments on support requests; reporter_message says whether it was also sent to the reporter (NOT_SENT, SENT, FAILED).
+        - createTable:
+            tableName: support_request_comments
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: support_request_id, type: UUID, constraints: {nullable: false}}
+              - column: {name: author_user_id, type: UUID}
+              - column: {name: author_name, type: VARCHAR(255)}
+              - column: {name: message, type: VARCHAR(4000), constraints: {nullable: false}}
+              - column: {name: reporter_message, type: VARCHAR(20), constraints: {nullable: false}}
+        - addForeignKeyConstraint:
+            baseTableName: support_request_comments
+            baseColumnNames: support_request_id
+            constraintName: fk_support_request_comments_request
+            referencedTableName: support_requests
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: support_request_comments
+            baseColumnNames: author_user_id
+            constraintName: fk_support_request_comments_author
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: SET NULL
+        - createIndex:
+            tableName: support_request_comments
+            indexName: idx_support_request_comments_request_created
+            columns:
+              - column: {name: support_request_id}
+              - column: {name: created_at}

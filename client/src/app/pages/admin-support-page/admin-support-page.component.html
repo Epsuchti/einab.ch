@@ -11,11 +11,11 @@
     <p class="admin-support__intro">{{ i18n.t('adminSupport.intro') }}</p>
   }
 
-  <div class="segmented admin-support__filters" role="tablist">
+  <div class="segmented admin-support__filters" role="tablist" #filterRow [class.fade-start]="filterFadeStart()" [class.fade-end]="filterFadeEnd()" (scroll)="updateFilterFade()" (window:resize)="updateFilterFade()">
     @for (option of filters; track option.value) {
-      <button type="button" role="tab" class="segmented__item" [class.is-active]="filter() === option.value" [attr.aria-selected]="filter() === option.value" (click)="setFilter(option.value)">
+      <button #filterButton type="button" role="tab" class="segmented__item" [class.is-active]="filter() === option.value" [attr.aria-selected]="filter() === option.value" (click)="setFilter(option.value, filterButton)">
         {{ i18n.t(option.label) }}
-        @if (option.value === 'OPEN' && openCount() > 0) { <span class="admin-support__count">{{ openCount() }}</span> }
+        @if (countFor(option.value) > 0) { <span class="admin-support__count">{{ countFor(option.value) }}</span> }
       </button>
     }
   </div>
@@ -51,50 +51,168 @@
   } @else if (!requests().length) {
     <div class="empty-state">
       <i class="pi pi-inbox" aria-hidden="true"></i>
-      <p>{{ i18n.t(filter() === 'OPEN' ? 'adminSupport.emptyOpen' : 'adminSupport.empty') }}</p>
+      <p>{{ i18n.t(filter() === 'OPEN' ? 'adminSupport.emptyOpen' : filter() === 'MINE' ? 'adminSupport.emptyMine' : 'adminSupport.empty') }}</p>
     </div>
   } @else {
     <ul class="admin-support__list">
       @for (request of requests(); track request.id) {
-        <li class="support-item" [class.support-item--done]="request.status === Status.Done">
-          <div class="support-item__head">
-            <p-tag [severity]="categorySeverity(request.category)" [value]="categoryLabel(request.category)"></p-tag>
-            <small>{{ request.createdAt | zurichDateTime: 'short' }}</small>
-            @if (request.status === Status.Done) {
-              <p-tag severity="success" icon="pi pi-check" [value]="i18n.t('adminSupport.done')"></p-tag>
+        <li class="support-item" [class.support-item--done]="request.status === Status.Done" [class.support-item--progress]="request.status === Status.InProgress">
+          <header class="support-item__head">
+            <p-tag
+              [severity]="request.status === Status.Done ? 'success' : request.status === Status.InProgress ? 'warn' : 'info'"
+              [icon]="request.status === Status.Done ? 'pi pi-check' : request.status === Status.InProgress ? 'pi pi-clock' : 'pi pi-inbox'"
+              [value]="statusLabel(request.status)"
+            ></p-tag>
+            <span class="support-item__category"><i [class]="categoryIcon(request.category)" aria-hidden="true"></i>{{ categoryLabel(request.category) }}</span>
+            @if (!request.signedIn) {
+              <p-tag severity="warn" icon="pi pi-exclamation-triangle" [value]="i18n.t('adminSupport.unverifiedTag')"></p-tag>
             }
+            <small class="support-item__date" [title]="request.createdAt | zurichDateTime: 'short'">{{ age(request.createdAt) }}</small>
+          </header>
+
+          <div class="support-item__reporter">
+            <span class="support-item__avatar" aria-hidden="true">{{ (request.userName || '?').charAt(0).toUpperCase() }}</span>
+            <div class="support-item__who">
+              <strong>{{ request.userName || i18n.t('adminSupport.unknownName') }}</strong>
+              <small>
+                ID {{ request.foodsharingId }}<app-copy-id-button [value]="request.foodsharingId" />@if (request.bezirkName) { · {{ request.bezirkName }}}
+              </small>
+            </div>
+            <div class="support-item__contact">
+              <a pButton size="small" [outlined]="true" icon="pi pi-comments" [href]="profileUrl(request)" target="_blank" rel="noopener" [label]="i18n.t('adminSupport.answer')"></a>
+              @if (request.phoneNumber) {
+                <a pButton size="small" severity="secondary" [text]="true" icon="pi pi-phone" [href]="'tel:' + request.phoneNumber" [label]="request.phoneNumber"></a>
+              }
+            </div>
           </div>
-          <div class="support-item__who">
-            <strong>{{ request.userName || i18n.t('adminSupport.unknownName') }}</strong>
-            <small>
-              ID {{ request.foodsharingId }}<app-copy-id-button [value]="request.foodsharingId" />@if (request.bezirkName) { · {{ request.bezirkName }}}
-              @if (!request.signedIn) { · <span class="support-item__unverified">{{ i18n.t('adminSupport.notSignedIn') }}</span> }
-            </small>
-          </div>
-          <p class="support-item__message">{{ request.message }}</p>
-          <dl class="support-item__meta">
-            <div><dt>{{ i18n.t('adminSupport.version') }}</dt><dd>{{ request.clientVersion || '-' }}@if (request.serverVersion && request.serverVersion !== request.clientVersion) { <span class="support-item__server"> ({{ i18n.t('adminSupport.serverVersion').replace('{0}', request.serverVersion) }})</span> }</dd></div>
-            <div><dt>{{ i18n.t('adminSupport.platform') }}</dt><dd>{{ platformLabel(request.platform) }}</dd></div>
-            @if (request.pageUrl) { <div><dt>{{ i18n.t('adminSupport.page') }}</dt><dd class="support-item__url">{{ request.pageUrl }}</dd></div> }
-          </dl>
-          @if (request.userAgent) {
-            <details class="support-item__agent"><summary>{{ i18n.t('adminSupport.browser') }}</summary><small>{{ request.userAgent }}</small></details>
-          }
-          @if (request.status === Status.Done && request.doneByName) {
-            <small class="support-item__done-by">{{ i18n.t('adminSupport.doneBy').replace('{0}', request.doneByName) }}@if (request.doneAt) { · {{ request.doneAt | zurichDateTime: 'short' }}}</small>
-          }
-          <div class="support-item__actions">
-            <a pButton size="small" icon="pi pi-comments" [href]="profileUrl(request)" target="_blank" rel="noopener" [label]="i18n.t('adminSupport.answer')"></a>
-            @if (request.phoneNumber) {
-              <a pButton size="small" severity="secondary" [outlined]="true" icon="pi pi-phone" [href]="'tel:' + request.phoneNumber" [label]="request.phoneNumber"></a>
+
+          <section class="support-item__section">
+            <h3 class="support-item__label">{{ i18n.t('adminSupport.message') }}</h3>
+            <blockquote class="support-item__message" [id]="'message-' + request.id" [class.support-item__message--folded]="isLongMessage(request) && !expandedMessage().has(request.id)">{{ request.message }}</blockquote>
+            @if (isLongMessage(request)) {
+              <button type="button" class="support-item__more" [attr.aria-expanded]="expandedMessage().has(request.id)" [attr.aria-controls]="'message-' + request.id" (click)="toggle(expandedMessage, request.id)">
+                {{ i18n.t(expandedMessage().has(request.id) ? 'adminSupport.showLess' : 'adminSupport.showMore') }}
+                <i [class]="expandedMessage().has(request.id) ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" aria-hidden="true"></i>
+              </button>
             }
-            <span class="support-item__spacer"></span>
-            @if (request.status === Status.Open) {
-              <button pButton type="button" size="small" severity="success" [outlined]="true" icon="pi pi-check" [label]="i18n.t('adminSupport.markDone')" [loading]="updatingId() === request.id" (click)="setStatus(request, Status.Done)"></button>
+            <details class="support-item__agent">
+              <summary><i class="pi pi-chevron-right support-item__chevron" aria-hidden="true"></i>{{ i18n.t('adminSupport.technicalDetails') }}</summary>
+              <dl class="support-item__meta">
+                <div><dt>{{ i18n.t('adminSupport.version') }}</dt><dd>{{ request.clientVersion || '-' }}@if (request.serverVersion && request.serverVersion !== request.clientVersion) { <span class="support-item__server"> ({{ i18n.t('adminSupport.serverVersion').replace('{0}', request.serverVersion) }})</span> }</dd></div>
+                <div><dt>{{ i18n.t('adminSupport.platform') }}</dt><dd>{{ platformLabel(request.platform) }}</dd></div>
+                @if (request.pageUrl) { <div><dt>{{ i18n.t('adminSupport.page') }}</dt><dd class="support-item__url">{{ request.pageUrl }}</dd></div> }
+              </dl>
+              @if (request.userAgent) {
+                <small>{{ request.userAgent }}</small>
+              }
+            </details>
+          </section>
+
+          <section class="support-item__section support-item__handling">
+            <h3 class="support-item__label">{{ i18n.t('adminSupport.handling') }}</h3>
+            @if (!request.signedIn) {
+              <p class="support-item__warn"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ i18n.t('adminSupport.unverifiedHandling') }}</p>
+            }
+            <div class="support-item__handling-row">
+              <label class="support-item__assignee">
+                <span>{{ i18n.t('adminSupport.assignee') }}</span>
+                <p-select
+                  [options]="assigneeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [ngModel]="request.assigneeUserId ?? null"
+                  (ngModelChange)="assign(request, $event)"
+                  [disabled]="updatingId() === request.id"
+                  [ariaLabel]="i18n.t('adminSupport.assignee')"
+                  size="small"
+                  appendTo="body"
+                ></p-select>
+              </label>
+              <div class="support-item__actions">
+                @if (request.status === Status.Open) {
+                  <button pButton type="button" size="small" severity="success" [outlined]="true" icon="pi pi-check" [label]="i18n.t('adminSupport.markDone')" [disabled]="updatingId() === request.id" (click)="setStatus(request, Status.Done)"></button>
+                  <button pButton type="button" size="small" icon="pi pi-user" [label]="i18n.t('adminSupport.take')" [loading]="updatingId() === request.id" (click)="setStatus(request, Status.InProgress)"></button>
+                } @else if (request.status === Status.InProgress) {
+                  <button pButton type="button" size="small" severity="secondary" [text]="true" icon="pi pi-replay" [label]="i18n.t('adminSupport.reopen')" [disabled]="updatingId() === request.id" (click)="setStatus(request, Status.Open)"></button>
+                  <button pButton type="button" size="small" icon="pi pi-check" [label]="i18n.t('adminSupport.markDone')" [loading]="updatingId() === request.id" (click)="setStatus(request, Status.Done)"></button>
+                } @else {
+                  <button pButton type="button" size="small" severity="secondary" [text]="true" icon="pi pi-replay" [label]="i18n.t('adminSupport.reopen')" [loading]="updatingId() === request.id" (click)="setStatus(request, Status.Open)"></button>
+                }
+              </div>
+            </div>
+            @if (request.status === Status.Done && request.doneByName) {
+              <small class="support-item__done-by"><i class="pi pi-check-circle" aria-hidden="true"></i>{{ i18n.t('adminSupport.doneBy').replace('{0}', request.doneByName) }} · <span [title]="request.doneAt | zurichDateTime: 'short'">{{ age(request.doneAt) }}</span></small>
+            }
+          </section>
+
+          <section class="support-item__section support-comments">
+            <h3 class="support-item__label">{{ i18n.t('adminSupport.history') }}@if (request.comments?.length) { <span class="support-item__label-count">{{ request.comments?.length }}</span> }</h3>
+            @if (request.comments?.length) {
+              @if (hiddenHistoryCount(request) > 0) {
+                <button type="button" class="support-item__more" (click)="toggle(expandedHistory, request.id)">
+                  <i class="pi pi-history" aria-hidden="true"></i>{{ i18n.t('adminSupport.historyShowEarlier').replace('{0}', '' + hiddenHistoryCount(request)) }}
+                </button>
+              } @else if ((request.comments?.length ?? 0) > visibleHistory) {
+                <button type="button" class="support-item__more" (click)="toggle(expandedHistory, request.id)">
+                  <i class="pi pi-chevron-up" aria-hidden="true"></i>{{ i18n.t('adminSupport.showLess') }}
+                </button>
+              }
+              <ol class="support-comments__list">
+                @for (comment of shownHistory(request); track comment.id) {
+                  <li class="support-comment" [class.support-comment--status]="isHistoryEvent(comment)">
+                    <span class="support-comment__dot" aria-hidden="true"><i [class]="entryIcon(comment)"></i></span>
+                    <div class="support-comment__body">
+                      <div class="support-comment__head">
+                        @if (isHistoryEvent(comment)) {
+                          <strong>{{ entryLabel(comment) }}</strong>
+                          <small>{{ comment.authorName || i18n.t('adminSupport.unknownName') }} · <span [title]="comment.createdAt | zurichDateTime: 'short'">{{ age(comment.createdAt) }}</span></small>
+                        } @else {
+                          <strong>{{ comment.authorName || i18n.t('adminSupport.unknownName') }}</strong>
+                          <small [title]="comment.createdAt | zurichDateTime: 'short'">{{ age(comment.createdAt) }}</small>
+                        }
+                        @if (showReporterTag(comment)) {
+                          <p-tag
+                            class="support-comment__tag"
+                            [severity]="reporterMessageSeverity(comment.reporterMessage)"
+                            [icon]="comment.reporterMessage === ReporterMessage.Sent ? 'pi pi-send' : comment.reporterMessage === ReporterMessage.Failed ? 'pi pi-exclamation-triangle' : 'pi pi-lock'"
+                            [value]="reporterMessageLabel(comment.reporterMessage)"
+                            [attr.title]="reporterMessageTitle(request, comment)"
+                          ></p-tag>
+                        }
+                      </div>
+                      @if (comment.message) {
+                        <p class="support-comment__message">{{ comment.message }}</p>
+                      }
+                    </div>
+                  </li>
+                }
+              </ol>
             } @else {
-              <button pButton type="button" size="small" severity="secondary" [text]="true" icon="pi pi-replay" [label]="i18n.t('adminSupport.reopen')" [loading]="updatingId() === request.id" (click)="setStatus(request, Status.Open)"></button>
+              <small class="support-item__hint">{{ i18n.t('adminSupport.historyEmpty') }}</small>
             }
-          </div>
+            <form class="support-comments__form" (ngSubmit)="addComment(request)">
+              <textarea
+                pTextarea
+                rows="2"
+                [name]="'comment-' + request.id"
+                [id]="'comment-' + request.id"
+                [maxlength]="commentMaxLength"
+                [(ngModel)]="draft(request).message"
+                [placeholder]="i18n.t('adminSupport.commentPlaceholder')"
+                [attr.aria-label]="i18n.t('adminSupport.commentPlaceholder')"
+              ></textarea>
+              <div class="support-comments__row">
+                <label class="support-comments__send">
+                  <p-checkbox [binary]="true" [name]="'send-' + request.id" [(ngModel)]="draft(request).sendToReporter"></p-checkbox>
+                  <span>{{ i18n.t('adminSupport.commentSendToReporter').replace('{0}', request.userName || request.foodsharingId) }}</span>
+                </label>
+                <button pButton type="submit" size="small" [outlined]="true" [icon]="draft(request).sendToReporter ? 'pi pi-send' : 'pi pi-comment'" [label]="i18n.t(draft(request).sendToReporter ? 'adminSupport.commentSaveAndSend' : 'adminSupport.commentSave')" [loading]="commentingId() === request.id" [disabled]="!draft(request).message.trim()"></button>
+              </div>
+              @if (draft(request).sendToReporter && !request.signedIn) {
+                <small class="support-comments__warn">{{ i18n.t('adminSupport.commentUnverifiedReporter') }}</small>
+              }
+            </form>
+          </section>
         </li>
       }
     </ul>

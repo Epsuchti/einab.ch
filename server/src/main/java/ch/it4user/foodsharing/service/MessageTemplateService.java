@@ -243,6 +243,57 @@ public class MessageTemplateService {
                 message(language, "message.support-request.reply", "https://foodsharing.network/user/" + request.getContactFoodsharingId() + "/profile"));
     }
 
+    public String supportCommentSubject(LanguageCode language) {
+        return message(language, "message.support-comment.subject");
+    }
+
+    /** Answer of an admin to the person who wrote a support request, with a short quote of the request. */
+    public String supportCommentBody(LanguageCode language, ch.it4user.foodsharing.domain.entity.SupportRequest request,
+            String adminName, String comment) {
+        return joinParagraphs(
+                supportGreeting(language, request),
+                message(language, "message.support-comment.intro", valueOrDash(adminName)),
+                comment,
+                supportOriginal(language, request),
+                message(language, "message.footer.general", helpUrl()));
+    }
+
+    public String supportStatusSubject(LanguageCode language, ch.it4user.foodsharing.domain.enumtype.SupportRequestStatus status) {
+        return message(language, "message.support-status.subject." + status.name().toLowerCase(Locale.ROOT));
+    }
+
+    /** Tells the reporter that the request is now being worked on, or is done. */
+    public String supportStatusBody(LanguageCode language, ch.it4user.foodsharing.domain.entity.SupportRequest request,
+            String adminName, ch.it4user.foodsharing.domain.enumtype.SupportRequestStatus status) {
+        return joinParagraphs(
+                supportGreeting(language, request),
+                message(language, "message.support-status.body." + status.name().toLowerCase(Locale.ROOT), valueOrDash(adminName)),
+                supportOriginal(language, request),
+                message(language, "message.footer.general", helpUrl()));
+    }
+
+    private String supportGreeting(LanguageCode language, ch.it4user.foodsharing.domain.entity.SupportRequest request) {
+        return request.getContactName() == null
+                ? message(language, "message.greeting")
+                : message(language, "message.greeting.named", request.getContactName());
+    }
+
+    /**
+     * Short quote of the request, only when it was sent signed in. Without sign-in anyone could type someone else's
+     * Foodsharing ID, and the quote would then put their text into a message from us.
+     */
+    private String supportOriginal(LanguageCode language, ch.it4user.foodsharing.domain.entity.SupportRequest request) {
+        if (request.getUser() == null) {
+            return null;
+        }
+        String original = request.getMessage().length() > 300 ? request.getMessage().substring(0, 300) + "…" : request.getMessage();
+        return message(language, "message.support-comment.original", original);
+    }
+
+    private static String joinParagraphs(String... paragraphs) {
+        return java.util.Arrays.stream(paragraphs).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining("\n\n"));
+    }
+
     /** For the booked person: automatic message, ask the EinAb giver or use the help page. */
     private String bookingFooter(LanguageCode language) {
         return message(language, "message.footer.booking", helpUrl());

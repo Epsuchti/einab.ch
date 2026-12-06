@@ -3,7 +3,7 @@
     @for (tab of adminTabs; track tab.key) {
       <button type="button" role="tab" class="admin-tabs__tab" [class.is-active]="activeTab() === tab.key" [attr.aria-selected]="activeTab() === tab.key" (click)="selectTab(tab.key)">
         <span>{{ i18n.t(tab.label) }}</span>
-        @if (tab.key === 'support' && supportBadge.openCount() > 0) {<span class="nav-badge" [attr.aria-label]="i18n.t('admin.supportOpenBadge').replace('{0}', '' + supportBadge.openCount())">{{ supportBadge.openCount() }}</span>}
+        @if (tab.key === 'support' && supportBadge.count() > 0) {<span class="nav-badge" [attr.aria-label]="i18n.t('admin.supportOpenBadge').replace('{0}', '' + supportBadge.count())">{{ supportBadge.count() }}</span>}
       </button>
     }
   </nav>

@@ -12,9 +12,11 @@ import org.springframework.data.repository.query.Param;
 
 public interface SupportRequestRepository extends JpaRepository<SupportRequest, UUID> {
 
-    @EntityGraph(attributePaths = {"user", "bezirk"})
-    @Query("select r from SupportRequest r where (:status is null or r.status = :status) order by r.createdAt desc")
-    Page<SupportRequest> findPage(@Param("status") SupportRequestStatus status, Pageable pageable);
+    @EntityGraph(attributePaths = {"user", "bezirk", "assignee"})
+    @Query("select r from SupportRequest r left join r.assignee a where (:status is null or r.status = :status) and (:assigneeId is null or a.id = :assigneeId) order by r.createdAt desc")
+    Page<SupportRequest> findPage(@Param("status") SupportRequestStatus status, @Param("assigneeId") UUID assigneeId, Pageable pageable);
 
     long countByStatus(SupportRequestStatus status);
+
+    long countByStatusAndAssigneeId(SupportRequestStatus status, UUID assigneeId);
 }

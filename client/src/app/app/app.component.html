@@ -79,7 +79,7 @@
           <a [routerLink]="bezirkContext.route('pickups')" routerLinkActive="active">{{ i18n.t('nav.pickups') }}</a>
         }
         @if (sessionService.hasPermission(UserPermission.CanManageUsers)) {
-          <a [routerLink]="bezirkContext.route('admin')" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ i18n.t('nav.admin') }}@if (supportBadge.openCount() > 0) {<span class="nav-badge" [attr.aria-label]="i18n.t('admin.supportOpenBadge').replace('{0}', '' + supportBadge.openCount())">{{ supportBadge.openCount() }}</span>}</a>
+          <a [routerLink]="bezirkContext.route('admin')" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ i18n.t('nav.admin') }}@if (supportBadge.count() > 0) {<span class="nav-badge" [attr.aria-label]="i18n.t('admin.supportOpenBadge').replace('{0}', '' + supportBadge.count())">{{ supportBadge.count() }}</span>}</a>
         }
         @if (sessionService.hasPermission(UserPermission.CanManageSurveys)) {
           <a [routerLink]="bezirkContext.route('admin', 'surveys')" routerLinkActive="active">{{ i18n.t('nav.adminSurveys') }}</a>
@@ -184,7 +184,7 @@
             <a [routerLink]="bezirkContext.route('pickups')" routerLinkActive="active" (click)="closeMobileMenu()"><i class="pi pi-shopping-bag" aria-hidden="true"></i>{{ i18n.t('nav.pickups') }}</a>
           }
           @if (sessionService.hasPermission(UserPermission.CanManageUsers)) {
-            <a [routerLink]="bezirkContext.route('admin')" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMobileMenu()"><i class="pi pi-users" aria-hidden="true"></i>{{ i18n.t('nav.admin') }}@if (supportBadge.openCount() > 0) {<span class="nav-badge" [attr.aria-label]="i18n.t('admin.supportOpenBadge').replace('{0}', '' + supportBadge.openCount())">{{ supportBadge.openCount() }}</span>}</a>
+            <a [routerLink]="bezirkContext.route('admin')" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMobileMenu()"><i class="pi pi-users" aria-hidden="true"></i>{{ i18n.t('nav.admin') }}@if (supportBadge.count() > 0) {<span class="nav-badge" [attr.aria-label]="i18n.t('admin.supportOpenBadge').replace('{0}', '' + supportBadge.count())">{{ supportBadge.count() }}</span>}</a>
           }
           @if (sessionService.hasPermission(UserPermission.CanManageSurveys)) {
             <a [routerLink]="bezirkContext.route('admin', 'surveys')" routerLinkActive="active" (click)="closeMobileMenu()"><i class="pi pi-chart-bar" aria-hidden="true"></i>{{ i18n.t('nav.adminSurveys') }}</a>
@@ -293,7 +293,7 @@
     @for (item of bottomNav(); track item.label) {
       <a class="tabbar__item" [routerLink]="item.route" routerLinkActive="is-active" [routerLinkActiveOptions]="item.exact ? tabExact : tabSubset" (click)="closeMobileMenu()">
         <i [class]="item.icon" aria-hidden="true"></i>
-        @if (item.label === 'nav.admin' && supportBadge.openCount() > 0) {<span class="nav-badge nav-badge--tabbar" [attr.aria-label]="i18n.t('admin.supportOpenBadge').replace('{0}', '' + supportBadge.openCount())">{{ supportBadge.openCount() }}</span>}
+        @if (item.label === 'nav.admin' && supportBadge.count() > 0) {<span class="nav-badge nav-badge--tabbar" [attr.aria-label]="i18n.t('admin.supportOpenBadge').replace('{0}', '' + supportBadge.count())">{{ supportBadge.count() }}</span>}
         <span>{{ i18n.t(item.label) }}</span>
       </a>
     }

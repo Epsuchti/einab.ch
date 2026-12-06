@@ -73,6 +73,11 @@ public class SupportRequest extends BaseEntity {
     @Column(name = "user_agent", length = 500)
     private String userAgent;
 
+    /** Admin working on the request; null while nobody has taken it. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assignee_user_id")
+    private User assignee;
+
     @Column(name = "done_at")
     private Instant doneAt;
 

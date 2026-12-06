@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 063-support-request-assignee
+      author: claude
+      changes:
+        # Admin a support request is assigned to. Status gets IN_PROGRESS beside OPEN and DONE (same VARCHAR(20) column).
+        - addColumn:
+            tableName: support_requests
+            columns:
+              - column:
+                  name: assignee_user_id
+                  type: UUID
+        # Keep the request when the admin is deleted; it is then unassigned.
+        - addForeignKeyConstraint:
+            baseTableName: support_requests
+            baseColumnNames: assignee_user_id
+            constraintName: fk_support_requests_assignee
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: SET NULL
+        - createIndex:
+            tableName: support_requests
+            indexName: idx_support_requests_assignee_status
+            columns:
+              - column: {name: assignee_user_id}
+              - column: {name: status}
