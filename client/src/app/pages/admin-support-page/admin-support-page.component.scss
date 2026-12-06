@@ -1,5 +1,6 @@
 .admin-support {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -46,7 +47,29 @@
 
 .admin-support__filters {
   justify-self: start;
+  max-width: 100%;
   margin-bottom: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* The edges fade only on the side that has more filters to scroll to. */
+.admin-support__filters.fade-start {
+  mask-image: linear-gradient(to right, transparent, #000 2rem);
+}
+
+.admin-support__filters.fade-end {
+  mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+}
+
+.admin-support__filters.fade-start.fade-end {
+  mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+}
+
+/* Five filters don't fit a phone: the row scrolls sideways and each label stays on one line. */
+.admin-support__filters .segmented__item {
+  flex: none;
+  white-space: nowrap;
 }
 
 .admin-support__count {
@@ -73,15 +96,21 @@
 .support-item {
   display: grid;
   min-width: 0;
-  gap: 0.6rem;
-  padding: 1rem 1.1rem;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
   border: 1px solid var(--app-border);
+  border-left: 4px solid var(--p-blue-400, #60a5fa);
   border-radius: var(--app-radius-lg);
   background: var(--app-surface);
   box-shadow: var(--app-shadow);
 }
 
+.support-item--progress {
+  border-left-color: var(--p-orange-400, #fb923c);
+}
+
 .support-item--done {
+  border-left-color: var(--p-green-500, #22c55e);
   background: var(--app-surface-muted);
   box-shadow: none;
 }
@@ -93,35 +122,173 @@
   gap: 0.5rem;
 }
 
-.support-item__head small,
+.support-item__category {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--app-text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.support-item__date {
+  margin-left: auto;
+  color: var(--app-text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+/* Reporter: avatar, name and ID, contact buttons on the right (below on phones). */
+.support-item__reporter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.75rem;
+}
+
+.support-item__avatar {
+  display: grid;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--app-primary-soft);
+  color: var(--app-primary-strong);
+  font-weight: 700;
+}
+
+.support-item__who {
+  display: grid;
+  flex: 1 1 14rem;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.support-item__who strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .support-item__who small,
 .support-item__done-by {
   color: var(--app-text-muted);
   font-size: 0.8rem;
 }
 
-.support-item__who {
-  display: grid;
-  gap: 0.1rem;
+.support-item__done-by {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
-.support-item__unverified {
-  color: #a15c00;
-  font-weight: 650;
+.support-item__done-by .pi {
+  color: var(--p-green-600, #16a34a);
+}
+
+.support-item__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.5rem;
+  background: var(--p-orange-50, #fff7ed);
+  color: #8a4b00;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.support-item__warn .pi {
+  margin-top: 0.1rem;
+}
+
+.support-item__contact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.support-item__section {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.support-item__label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--app-text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.support-item__label-count {
+  display: inline-grid;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--app-surface-muted);
+  font-size: 0.72rem;
 }
 
 .support-item__message {
   margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-left: 3px solid var(--app-border);
+  border-radius: 0 0.6rem 0.6rem 0;
+  background: var(--app-surface-muted);
   color: var(--app-text);
+  font-size: 1rem;
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Long messages start folded at about six lines. */
+.support-item__message--folded {
+  max-height: calc(6 * 1.5em + 1.5rem);
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 65%, transparent);
+}
+
+/* Small text toggles: show more, earlier history entries. */
+.support-item__more {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.35rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: none;
+  color: var(--app-primary-strong);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.support-item__more:hover {
+  background: var(--app-primary-soft);
+}
+
+.support-item__more:focus-visible,
+.support-item__agent > summary:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
 }
 
 .support-item__meta {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 1.25rem;
-  margin: 0;
+  margin: 0.4rem 0;
   font-size: 0.8rem;
 }
 
@@ -151,21 +318,84 @@
 }
 
 .support-item__agent {
+  background: none;
+  color: var(--app-text-muted);
   font-size: 0.8rem;
 }
 
-.support-item__agent summary {
-  padding: 0;
+/* A plain text toggle with a chevron, instead of the shaded header other sections use. */
+.support-item__agent > summary,
+.support-item__agent > summary:hover {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.35rem;
+  border-radius: 0.4rem;
   background: none;
-  color: var(--app-text-muted);
+  font-weight: 600;
+  list-style: none;
   cursor: pointer;
+}
+
+.support-item__agent > summary::-webkit-details-marker {
+  display: none;
+}
+
+.support-item__agent > summary:hover {
+  background: var(--app-surface-muted);
+  color: var(--app-text);
+}
+
+.support-item__chevron {
+  font-size: 0.7rem;
+  transition: transform 0.15s ease;
+}
+
+.support-item__agent[open] .support-item__chevron {
+  transform: rotate(90deg);
+}
+
+.support-item__agent > :not(summary) {
+  padding-left: 0.35rem;
 }
 
 .support-item__agent small {
   display: block;
-  margin-top: 0.25rem;
-  color: var(--app-text-muted);
   overflow-wrap: anywhere;
+}
+
+.support-item__hint {
+  color: var(--app-text-muted);
+  font-size: 0.8rem;
+}
+
+/* Handling: assignee on the left, status buttons on the right. */
+.support-item__handling {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--app-border);
+  border-radius: 0.75rem;
+}
+
+.support-item__handling-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.support-item__assignee {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.support-item__assignee p-select {
+  min-width: 12rem;
 }
 
 .support-item__actions {
@@ -176,5 +406,124 @@
 }
 
 .support-item__spacer {
-  flex: 1 1 auto;
+  flex: 1;
+}
+
+/* History: comments and status updates on a thin timeline. */
+.support-comments__list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.support-comment {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.8rem minmax(0, 1fr);
+  gap: 0.6rem;
+  padding-bottom: 0.75rem;
+}
+
+.support-comment:not(:last-child)::before {
+  position: absolute;
+  top: 1.8rem;
+  bottom: 0;
+  left: calc(0.9rem - 1px);
+  width: 2px;
+  background: var(--app-border);
+  content: '';
+}
+
+.support-comment__dot {
+  display: grid;
+  width: 1.8rem;
+  height: 1.8rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--app-primary-soft);
+  color: var(--app-primary-strong);
+  font-size: 0.8rem;
+}
+
+.support-comment--status .support-comment__dot {
+  background: var(--app-surface-muted);
+  color: var(--app-text-muted);
+}
+
+.support-comment__body {
+  display: grid;
+  gap: 0.25rem;
+  padding-top: 0.2rem;
+}
+
+.support-comment__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  font-size: 0.875rem;
+}
+
+.support-comment__head small {
+  color: var(--app-text-muted);
+}
+
+.support-comment__tag {
+  margin-left: auto;
+}
+
+.support-comment__message {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.6rem;
+  background: var(--app-surface-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.support-comments__form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.support-comments__form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.support-comments__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.support-comments__send {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.support-comments__warn {
+  color: #a15c00;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 600px) {
+  .support-item {
+    padding: 0.9rem;
+  }
+
+  .support-item__contact {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .support-comment__tag {
+    margin-left: 0;
+  }
 }

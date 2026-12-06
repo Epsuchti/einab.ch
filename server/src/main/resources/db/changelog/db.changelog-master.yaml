@@ -179,3 +179,15 @@ databaseChangeLog:
   - include:
       file: db.changelog-062-slot-fairteiler-visited.yaml
       relativeToChangelogFile: true
+  - include:
+      file: db.changelog-063-support-request-assignee.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: db.changelog-064-support-request-comments.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: db.changelog-065-support-comment-status-change.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: db.changelog-066-support-comment-assignee-change.yaml
+      relativeToChangelogFile: true

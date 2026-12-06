@@ -3,12 +3,16 @@ package ch.it4user.foodsharing.service;
 import ch.it4user.foodsharing.config.AppVersionResolver;
 import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.SupportRequest;
+import ch.it4user.foodsharing.domain.entity.SupportRequestComment;
+import ch.it4user.foodsharing.domain.enumtype.SupportAssigneeChange;
+import ch.it4user.foodsharing.domain.enumtype.SupportCommentReporterMessage;
 import ch.it4user.foodsharing.domain.entity.User;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.domain.enumtype.SupportClientPlatform;
 import ch.it4user.foodsharing.domain.enumtype.SupportRequestCategory;
 import ch.it4user.foodsharing.domain.enumtype.SupportRequestStatus;
 import ch.it4user.foodsharing.repository.BezirkRepository;
+import ch.it4user.foodsharing.repository.SupportRequestCommentRepository;
 import ch.it4user.foodsharing.repository.SupportRequestRepository;
 import ch.it4user.foodsharing.repository.UserRepository;
 import java.time.Duration;
@@ -42,6 +46,7 @@ public class SupportRequestService {
     private static final Duration RATE_WINDOW = Duration.ofHours(1);
 
     private final SupportRequestRepository supportRequestRepository;
+    private final SupportRequestCommentRepository commentRepository;
     private final UserRepository userRepository;
     private final BezirkRepository bezirkRepository;
     private final CurrentActorService currentActorService;
@@ -52,11 +57,12 @@ public class SupportRequestService {
     private final AppProperties appProperties;
     private final Map<String, Deque<Instant>> requestsByIp = new ConcurrentHashMap<>();
 
-    public SupportRequestService(SupportRequestRepository supportRequestRepository, UserRepository userRepository,
+    public SupportRequestService(SupportRequestRepository supportRequestRepository, SupportRequestCommentRepository commentRepository, UserRepository userRepository,
             BezirkRepository bezirkRepository, CurrentActorService currentActorService, AppVersionResolver appVersionResolver,
             ApplicationEventPublisher eventPublisher, FoodsharingMessageService foodsharingMessageService,
             MessageTemplateService messageTemplateService, AppProperties appProperties) {
         this.supportRequestRepository = supportRequestRepository;
+        this.commentRepository = commentRepository;
         this.userRepository = userRepository;
         this.bezirkRepository = bezirkRepository;
         this.currentActorService = currentActorService;
@@ -134,22 +140,46 @@ public class SupportRequestService {
         }
     }
 
+    /** Counts for the support page and the menu badge. {@code mine}: open requests plus the ones in progress assigned to the admin. */
+    public record Counts(long open, long inProgress, long mine) {
+    }
+
+    /** {@code assignedToMe}: only requests assigned to the signed-in admin. */
     @Transactional(readOnly = true)
-    public Page<SupportRequest> list(SupportRequestStatus status, int page, int size) {
+    public Page<SupportRequest> list(SupportRequestStatus status, boolean assignedToMe, int page, int size) {
+        User admin = currentActorService.requireAdmin();
+        return supportRequestRepository.findPage(status, assignedToMe ? admin.getId() : null,
+                PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
+    }
+
+    @Transactional(readOnly = true)
+    public Counts counts() {
+        User admin = currentActorService.requireAdmin();
+        long open = supportRequestRepository.countByStatus(SupportRequestStatus.OPEN);
+        long inProgress = supportRequestRepository.countByStatus(SupportRequestStatus.IN_PROGRESS);
+        long mineInProgress = supportRequestRepository.countByStatusAndAssigneeId(SupportRequestStatus.IN_PROGRESS, admin.getId());
+        return new Counts(open, inProgress, open + mineInProgress);
+    }
+
+    /** Admins a request can be assigned to, by name. */
+    @Transactional(readOnly = true)
+    public List<User> assignees() {
         currentActorService.requireAdmin();
-        return supportRequestRepository.findPage(status, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
+        return userRepository.findAllByCanManageUsersTrueAndActiveTrue().stream()
+                .sorted(java.util.Comparator.comparing(User::getName, java.util.Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                .toList();
     }
 
-    @Transactional(readOnly = true)
-    public long openCount() {
-        return supportRequestRepository.countByStatus(SupportRequestStatus.OPEN);
-    }
-
+    /**
+     * OPEN takes the request back from its admin. IN_PROGRESS keeps the assignee, or assigns the request to the admin
+     * who takes it. DONE keeps the assignee, so it shows who worked on it.
+     */
     @Transactional
     public SupportRequest updateStatus(UUID id, SupportRequestStatus status) {
         User admin = currentActorService.requireAdmin();
-        SupportRequest request = supportRequestRepository.findById(id)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+        SupportRequest request = find(id);
+        SupportRequestStatus previous = request.getStatus();
+        User previousAssignee = request.getAssignee();
         request.setStatus(status);
         if (status == SupportRequestStatus.DONE) {
             request.setDoneAt(Instant.now());
@@ -158,12 +188,155 @@ public class SupportRequestService {
             request.setDoneAt(null);
             request.setDoneByName(null);
         }
-        // Load the lazy relations inside the transaction; the controller maps them afterwards.
+        if (status == SupportRequestStatus.OPEN) {
+            request.setAssignee(null);
+        } else if (status == SupportRequestStatus.IN_PROGRESS && request.getAssignee() == null) {
+            request.setAssignee(admin);
+        }
+        logChange(request, admin, previous, previousAssignee);
+        return loaded(request);
+    }
+
+    /**
+     * Assigns the request to an admin, or unassigns it with {@code null}. Assigning an open request puts it in progress;
+     * unassigning one in progress opens it again. A done request stays done.
+     */
+    @Transactional
+    public SupportRequest assign(UUID id, UUID assigneeUserId) {
+        User admin = currentActorService.requireAdmin();
+        SupportRequest request = find(id);
+        SupportRequestStatus previous = request.getStatus();
+        User previousAssignee = request.getAssignee();
+        if (assigneeUserId == null) {
+            request.setAssignee(null);
+            if (request.getStatus() == SupportRequestStatus.IN_PROGRESS) {
+                request.setStatus(SupportRequestStatus.OPEN);
+            }
+        } else {
+            User assignee = userRepository.findById(assigneeUserId)
+                    .filter(user -> user.isActive() && user.isCanManageUsers())
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("assigneeUserId")));
+            request.setAssignee(assignee);
+            if (request.getStatus() == SupportRequestStatus.OPEN) {
+                request.setStatus(SupportRequestStatus.IN_PROGRESS);
+            }
+        }
+        logChange(request, admin, previous, previousAssignee);
+        return loaded(request);
+    }
+
+    /** Comments of the given requests, oldest first, by request id. */
+    @Transactional(readOnly = true)
+    public Map<UUID, List<SupportRequestComment>> comments(java.util.Collection<UUID> requestIds) {
+        currentActorService.requireAdmin();
+        if (requestIds.isEmpty()) {
+            return Map.of();
+        }
+        return commentRepository.findAllForRequests(requestIds).stream()
+                .collect(java.util.stream.Collectors.groupingBy(comment -> comment.getSupportRequest().getId(),
+                        java.util.LinkedHashMap::new, java.util.stream.Collectors.toList()));
+    }
+
+    /**
+     * Adds an admin comment. With {@code sendToReporter} it is also sent to the reporter as a Foodsharing message; the
+     * comment records whether that worked, so the admins always see what the reporter got. A failed message keeps the comment.
+     */
+    @Transactional
+    public SupportRequestComment addComment(UUID id, String message, boolean sendToReporter) {
+        User admin = currentActorService.requireAdmin();
+        SupportRequest request = find(id);
+        String text = trimToNull(message, 4000);
+        if (text == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("message"));
+        }
+        SupportRequestComment comment = new SupportRequestComment();
+        comment.setSupportRequest(request);
+        comment.setAuthor(admin);
+        comment.setAuthorName(admin.getName());
+        comment.setMessage(text);
+        comment.setReporterMessage(sendToReporter ? sendToReporter(request, admin, text) : SupportCommentReporterMessage.NOT_SENT);
+        return commentRepository.save(comment);
+    }
+
+    private SupportCommentReporterMessage sendToReporter(SupportRequest request, User admin, String text) {
+        LanguageCode language = reporterLanguage(request);
+        return send(request, messageTemplateService.supportCommentSubject(language),
+                messageTemplateService.supportCommentBody(language, request, admin.getName(), text));
+    }
+
+    /**
+     * Records a status or assignee change as an entry in the request's history. Taking a request (IN_PROGRESS) and
+     * finishing it (DONE) also tell the reporter, and the entry records whether that message went out; reopening and
+     * handing over stay internal. The in-progress message goes out only once per request, so moving a request back and
+     * forth does not repeat it.
+     */
+    private void logChange(SupportRequest request, User admin, SupportRequestStatus previousStatus, User previousAssignee) {
+        SupportRequestStatus status = request.getStatus();
+        User assignee = request.getAssignee();
+        boolean statusChanged = status != previousStatus;
+        boolean assigneeChanged = !java.util.Objects.equals(previousAssignee == null ? null : previousAssignee.getId(),
+                assignee == null ? null : assignee.getId());
+        if (!statusChanged && !assigneeChanged) {
+            return;
+        }
+        SupportRequestComment entry = new SupportRequestComment();
+        entry.setSupportRequest(request);
+        entry.setAuthor(admin);
+        entry.setAuthorName(admin.getName());
+        entry.setMessage("");
+        entry.setStatusChange(statusChanged ? status : null);
+        entry.setAssigneeChange(!assigneeChanged ? null : assignee == null ? SupportAssigneeChange.UNASSIGNED : SupportAssigneeChange.ASSIGNED);
+        entry.setAssigneeName(assignee == null ? null : assignee.getName());
+        entry.setReporterMessage(statusChanged && status != SupportRequestStatus.OPEN ? tellReporter(request, admin, status) : SupportCommentReporterMessage.NOT_SENT);
+        commentRepository.save(entry);
+    }
+
+    private SupportCommentReporterMessage tellReporter(SupportRequest request, User admin, SupportRequestStatus status) {
+        boolean alreadyTold = status == SupportRequestStatus.IN_PROGRESS
+                && commentRepository.findAllForRequests(List.of(request.getId())).stream()
+                        .anyMatch(entry -> entry.getStatusChange() == SupportRequestStatus.IN_PROGRESS
+                                && entry.getReporterMessage() == SupportCommentReporterMessage.SENT);
+        if (alreadyTold) {
+            return SupportCommentReporterMessage.NOT_SENT;
+        }
+        String handlerName = status == SupportRequestStatus.IN_PROGRESS && request.getAssignee() != null
+                ? request.getAssignee().getName() : admin.getName();
+        LanguageCode language = reporterLanguage(request);
+        return send(request, messageTemplateService.supportStatusSubject(language, status),
+                messageTemplateService.supportStatusBody(language, request, handlerName, status));
+    }
+
+    private static LanguageCode reporterLanguage(SupportRequest request) {
+        return request.getUser() == null || request.getUser().getPreferredLanguage() == null
+                ? LanguageCode.DE : request.getUser().getPreferredLanguage();
+    }
+
+    /** Sends a Foodsharing message to the reporter. A failure is logged and returned, never thrown. */
+    private SupportCommentReporterMessage send(SupportRequest request, String subject, String body) {
+        try {
+            foodsharingMessageService.send(request.getContactFoodsharingId(), subject, body);
+            return SupportCommentReporterMessage.SENT;
+        } catch (RuntimeException exception) {
+            log.warn("Could not send support message for request {} to {}: {}", request.getId(), request.getContactFoodsharingId(), exception.getMessage());
+            return SupportCommentReporterMessage.FAILED;
+        }
+    }
+
+    private SupportRequest find(UUID id) {
+        return supportRequestRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    /** Loads the lazy relations inside the transaction; the controller maps them afterwards. */
+    private static SupportRequest loaded(SupportRequest request) {
         if (request.getUser() != null) {
             request.getUser().getPhoneNumber();
         }
         if (request.getBezirk() != null) {
             request.getBezirk().getName();
+        }
+        if (request.getAssignee() != null) {
+            request.getAssignee().getName();
         }
         return request;
     }

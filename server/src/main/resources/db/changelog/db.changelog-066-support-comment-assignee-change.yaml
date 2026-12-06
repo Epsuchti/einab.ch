@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: 066-support-comment-assignee-change
+      author: claude
+      changes:
+        # History entries that hand a request over or remove its assignee, and the assignee's name at that time.
+        - addColumn:
+            tableName: support_request_comments
+            columns:
+              - column:
+                  name: assignee_change
+                  type: VARCHAR(20)
+              - column:
+                  name: assignee_name
+                  type: VARCHAR(255)
