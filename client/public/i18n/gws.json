@@ -57,6 +57,7 @@
   "slots.teacher": "EinAb-Geber:in",
   "slots.teacherEmergencyPhone": "Telefonnummer",
   "slots.emergencyOnly": "Nur für Notfäll",
+  "slots.contactTeacher": "Über foodsharing kontaktiere",
   "slots.teacherOnlyDetails": "Interni Details (nur für EinAb-Geber:inne)",
   "slots.date": "Datum",
   "slots.book": "Bueche",

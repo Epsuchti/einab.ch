@@ -92,6 +92,9 @@
                   <div class="booking-fact">
                     <span class="booking-fact__label"><i class="pi pi-user" aria-hidden="true"></i>{{ i18n.t('slots.teacher') }}</span>
                     <span class="booking-fact__value">{{ booking.teacherName || '-' }}</span>
+                    @if (booking.teacherFoodsharingId) {
+                      <a class="contact-link" [href]="'https://foodsharing.network/profile/' + booking.teacherFoodsharingId" target="_blank" rel="noopener"><i class="pi pi-envelope" aria-hidden="true"></i>{{ i18n.t('slots.contactTeacher') }}</a>
+                    }
                   </div>
                   <div class="booking-fact">
                     <span class="booking-fact__label"><i class="pi pi-phone" aria-hidden="true"></i>{{ i18n.t('slots.teacherEmergencyPhone') }}</span>

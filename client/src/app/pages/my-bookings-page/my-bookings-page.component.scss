@@ -326,6 +326,24 @@ a.booking-fact__value .pi {
   }
 }
 
+.contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--app-primary);
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.contact-link:hover {
+  text-decoration: underline;
+}
+
+.contact-link .pi {
+  font-size: 0.8rem;
+}
+
 /* Small red "only for emergencies" note under the giver's phone number. */
 .emergency-hint {
   display: inline-flex;
@@ -340,7 +358,7 @@ a.booking-fact__value .pi {
   font-size: 0.8rem;
 }
 
-/* Phones: one fact per row, label left and value right, so labels never wrap or touch the tile edge. */
+/* Phones: one fact per row, label on top and the value left-aligned underneath. */
 @media (max-width: 480px) {
   .booking-facts {
     grid-template-columns: minmax(0, 1fr);
@@ -360,21 +378,5 @@ a.booking-fact__value .pi {
 
   .booking-fact + .booking-fact {
     border-top: 1px solid var(--app-border);
-  }
-
-  .booking-fact:not(.booking-fact--wide) {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    column-gap: 0.75rem;
-  }
-
-  .booking-fact:not(.booking-fact--wide) > .booking-fact__value {
-    justify-self: end;
-    text-align: right;
-  }
-
-  .booking-fact:not(.booking-fact--wide) > .emergency-hint {
-    grid-column: 1 / -1;
-    justify-self: end;
   }
 }
