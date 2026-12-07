@@ -1476,7 +1476,7 @@
   "teacherGuide.downloadPdf": "PDF herunterladen",
   "admin.tabSupport": "Support",
   "footer.version": "Version {0}",
-  "footer.versionHint": "Diese Versionsnummer hilft den Botschafter:innen, wenn du ein Problem meldest.",
+  "footer.versionHint": "Neuerungen ansehen. Diese Versionsnummer hilft den Botschafter:innen, wenn du ein Problem meldest.",
   "error.TOO_MANY_SUPPORT_REQUESTS": "Du hast in kurzer Zeit viele Nachrichten geschickt. Bitte versuche es in einer Stunde wieder.",
   "help.title": "Hilfe",
   "help.intro": "Fragen, Probleme oder Ideen? Schreib den Botschafter:innen deines Bezirks direkt von hier.",
@@ -1662,5 +1662,9 @@
   "admin.duration.minutes": "{0} Min.",
   "admin.duration.hours": "{0} Std.",
   "admin.duration.days": "{0} Tage",
-  "admin.selfCancelled": "Storniert"
+  "admin.selfCancelled": "Storniert",
+  "releaseNotes.title": "Neuerungen",
+  "releaseNotes.intro": "Hier siehst du, was sich in jeder Version von Einab.ch geändert hat. Die neueste Version steht zuoberst.",
+  "releaseNotes.createdAt": "Erstellt am {0}",
+  "releaseNotes.yourVersion": "Deine Version"
 }

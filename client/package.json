@@ -8,6 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "openapi:generate": "openapi-generator-cli generate -i ../server/src/main/resources/openapi.yaml -g typescript-angular -o src/app/api -c openapi-generator.json --skip-validate-spec",
     "i18n:check": "node scripts/check-i18n.mjs",
+    "release-notes:check": "node scripts/check-release-notes.mjs",
     "app:sync": "cap sync",
     "app:android": "cap sync android && cap open android",
     "app:ios": "cap sync ios && cap open ios",

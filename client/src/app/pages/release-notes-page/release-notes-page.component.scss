@@ -1,0 +1,57 @@
+.release-notes__intro {
+  margin: 0 0 1rem;
+  color: var(--app-text-muted);
+  line-height: 1.55;
+}
+
+.release-notes {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release-notes__entry {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+}
+
+.release-notes__entry--current {
+  border-color: var(--app-border-strong);
+  background: var(--app-primary-soft);
+}
+
+.release-notes__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.release-notes__header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.release-notes__date {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.25rem 0 0.6rem;
+  color: var(--app-text-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.release-notes__entry ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  line-height: 1.55;
+}
+
+.release-notes__entry li + li {
+  margin-top: 0.3rem;
+}

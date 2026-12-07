@@ -27,6 +27,7 @@ import { PrivacyPolicyPageComponent } from './pages/privacy-policy-page/privacy-
 import { PrivacyConsentPageComponent } from './pages/privacy-consent-page/privacy-consent-page.component';
 import { BezirkInfoPageComponent } from './pages/bezirk-info-page/bezirk-info-page.component';
 import { ProfilePageComponent } from './pages/profile-page/profile-page.component';
+import { ReleaseNotesPageComponent } from './pages/release-notes-page/release-notes-page.component';
 
 export const routes: Routes = [
   { path: '', component: BezirkLandingPageComponent, canActivate: [landingGuard] },
@@ -48,6 +49,7 @@ export const routes: Routes = [
       { path: 'teacher/bookings', redirectTo: 'teacher', pathMatch: 'full' },
       { path: 'teacher/guide', redirectTo: 'help', pathMatch: 'full' },
       { path: 'help', component: HelpPageComponent },
+      { path: 'releases', component: ReleaseNotesPageComponent },
       { path: 'bezirk-info', component: BezirkInfoPageComponent, canActivate: [authGuard] },
       { path: 'admin', component: AdminDashboardPageComponent, canActivate: [authGuard], data: { permissions: [UserPermission.CanManageUsers] } },
       { path: 'teacher/newcomers', component: NewcomerFunnelPageComponent, canActivate: [authGuard], data: { permissions: [UserPermission.CanManageUsers, UserPermission.CanGiveEinAbs] } },
@@ -61,5 +63,6 @@ export const routes: Routes = [
   { path: 'privacy', component: PrivacyPolicyPageComponent },
   { path: 'konto-loeschen', component: DeleteAccountPageComponent },
   { path: 'help', component: HelpPageComponent, canActivate: [onboardingGuard] },
+  { path: 'releases', component: ReleaseNotesPageComponent },
   { path: '**', redirectTo: '' }
 ];

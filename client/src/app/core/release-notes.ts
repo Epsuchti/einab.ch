@@ -1,0 +1,222 @@
+/**
+ * What changed in each release, shown on the release notes page (link behind the version number in the footer).
+ *
+ * When you bump server/deploy/version.txt, add an entry for the new version at the TOP of this list:
+ * - `version`: the new number in version.txt.
+ * - `createdAt`: when the version was created, ISO 8601 with the Zurich offset (e.g. 2026-12-06T16:28:00+01:00).
+ * - `changes`: a few short, user-friendly sentences per language (de, en, gws = Swiss German). Describe what people
+ *   notice in the app, not code; no class names, endpoints or ticket numbers. Write all three languages.
+ * The production build (scripts/build.mjs) stops when version.txt has no entry here.
+ */
+export interface ReleaseNote {
+  version: string;
+  createdAt: string;
+  changes: Record<ReleaseNoteLanguage, string[]>;
+}
+
+export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
+
+/** Newest first. */
+export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '79',
+    createdAt: '2026-12-07T17:22:00+01:00',
+    changes: {
+      de: [
+        'Neu: Diese Seite mit den Neuerungen jeder Version. Du erreichst sie über die Versionsnummer unten auf der Seite.',
+        'Wenn eine Anmeldung wegen der Abstandsregel entfernt wird, nennt die Nachricht jetzt die Abholung, die zu nahe liegt, und ab wann du wieder abholen kannst.'
+      ],
+      en: [
+        'New: this page with what changed in each version. Open it from the version number at the bottom of the page.',
+        'When a sign-up is removed because of the gap rule, the message now names the pickup that is too close and the first day you can pick up again.'
+      ],
+      gws: [
+        'Neu: Die Siite mit de Neuerige vo jedere Version. Du findsch sie über d Versionsnummere ganz une uf de Siite.',
+        'Wänn en Iitrag wäg de Abstandsregle entfernt wird, seit d Nachricht jetzt, weli Abholig z nöch isch und ab wänn du wieder chasch abhole.'
+      ]
+    }
+  },
+  {
+    version: '78',
+    createdAt: '2026-12-06T16:28:00+01:00',
+    changes: {
+      de: [
+        'Bei deinen Buchungen gibt es jetzt einen Link, um deine EinAb-Geber:in direkt auf Foodsharing anzuschreiben.',
+        'Auf dem Handy sind Angaben wie Ort, Zeit und Kontakt besser lesbar: die Bezeichnung steht oben, der Wert darunter.',
+        'Die Abstandsregeln berücksichtigen jetzt auch vergangene und kurz bevorstehende Abholungen.',
+        'Support-Anfragen haben einen Status (offen, in Bearbeitung, erledigt) und du wirst informiert, wenn sich jemand darum kümmert.',
+        'Botschafter:innen können in der Statistik nach Name oder Foodsharing-ID suchen.'
+      ],
+      en: [
+        'Your bookings now have a link to contact your EinAb giver directly on Foodsharing.',
+        'On phones, details like place, time and contact are easier to read: the label is on top, the value below.',
+        'The gap rules now also take past and upcoming pickups in the next few days into account.',
+        'Support requests now have a status (open, in progress, done), and you are told when someone takes care of yours.',
+        'Ambassadors can search the statistics by name or Foodsharing ID.'
+      ],
+      gws: [
+        'Bi dine Buechige hätts jetzt en Link, zum dim EinAb-Geber:in diräkt uf Foodsharing schriibe.',
+        'Ufem Handy sind Aagabe wie Ort, Ziit und Kontakt besser läsbar: d Bezeichnig staht obe, de Wert drunder.',
+        'D Abstandsregle zähled jetzt au vergangeni und baldigi Abholige mit.',
+        'Support-Aafrage händ en Status (offe, i Arbeit, erledigt), und du wirsch informiert, wänn sich öpper drum kümmeret.',
+        'Botschafter:inne chönd i de Statistik nach Name oder Foodsharing-ID sueche.'
+      ]
+    }
+  },
+  {
+    version: '77',
+    createdAt: '2026-12-06T11:55:00+01:00',
+    changes: {
+      de: [
+        'EinAb-Geber:innen und Botschafter:innen können nach einem EinAb für jede Person festhalten, ob sie beim Fairteiler war.',
+        'In der Benutzerverwaltung bleibt die geöffnete Person offen, nachdem du eine Aktion ausgeführt hast.'
+      ],
+      en: [
+        'After an EinAb, EinAb givers and ambassadors can record for each person whether they visited the Fairteiler.',
+        'In the user administration, the person you opened stays open after you take an action.'
+      ],
+      gws: [
+        'EinAb-Geber:inne und Botschafter:inne chönd nach emne EinAb für jedi Person feschthalte, öb sie bim Fairteiler gsi isch.',
+        'I de Benutzerverwaltig blibt di offnig Person offe, au nachdem du öppis gmacht häsch.'
+      ]
+    }
+  },
+  {
+    version: '76',
+    createdAt: '2026-12-04T13:44:00+01:00',
+    changes: {
+      de: [
+        'Wenn du eine Buchung stornierst, gibst du jetzt einen Grund an. Deine EinAb-Geber:in sieht ihn in der Nachricht.',
+        'Neu verifizierte Foodsaver:innen werden automatisch ins Reinigungsteam ihres Bezirks aufgenommen.',
+        'Botschafter:innen sehen Stornierungen und können nach verifizierten Personen und Zeitraum filtern.'
+      ],
+      en: [
+        'When you cancel a booking, you now give a reason. Your EinAb giver sees it in the message.',
+        'Newly verified foodsavers are added to their district\'s cleaning team automatically.',
+        'Ambassadors see cancellations and can filter by verified people and time period.'
+      ],
+      gws: [
+        'Wänn du e Buechig absagsch, gisch jetzt en Grund aa. Dis EinAb-Geber:in gseht ihn i de Nachricht.',
+        'Neu verifizierti Foodsaver:inne chömed automatisch is Putzteam vo ihrem Bezirk.',
+        'Botschafter:inne gsehnd Absage und chönd nach verifizierte Persone und Ziitruum filtere.'
+      ]
+    }
+  },
+  {
+    version: '75',
+    createdAt: '2026-12-02T10:37:00+01:00',
+    changes: {
+      de: [
+        'Botschafter:innen sehen, wenn jemand zwei zählende EinAbs in derselben Kategorie hat.',
+        'Die Aktionen bei einer Person sind übersichtliche Knöpfe, auf dem Handy in einem ⋮-Menü.',
+        'Neuer Knopf, um eine Person direkt auf Foodsharing anzuschreiben.'
+      ],
+      en: [
+        'Ambassadors see when someone has two counting EinAbs in the same category.',
+        'The actions for a person are now clear buttons, on phones in a ⋮ menu.',
+        'New button to message a person directly on Foodsharing.'
+      ],
+      gws: [
+        'Botschafter:inne gsehnd, wänn öpper zwei zählendi EinAbs i de gliiche Kategorie hät.',
+        'D Aktione bi enere Person sind jetzt übersichtlichi Chnöpf, ufem Handy imne ⋮-Menü.',
+        'Neue Chnopf, zum e Person diräkt uf Foodsharing aaschriibe.'
+      ]
+    }
+  },
+  {
+    version: '74',
+    createdAt: '2026-12-02T00:21:00+01:00',
+    changes: {
+      de: [
+        'Bei den freien EinAbs siehst du nur noch die, für die du schon genug Erfahrung hast.',
+        'Für die erforderliche Erfahrung zählen jetzt alle EinAbs, die du vor dem neuen EinAb besuchst, auch wenn sie noch bevorstehen.'
+      ],
+      en: [
+        'The list of free EinAbs only shows the ones you already have enough experience for.',
+        'For the required experience, every EinAb you attend before the new one now counts, even if it is still coming up.'
+      ],
+      gws: [
+        'Bi de freie EinAbs gsehsch nur no die, für wo du scho gnueg Erfahrig häsch.',
+        'Für di nötig Erfahrig zälled jetzt alli EinAbs, wo du vor em neue EinAb machsch, au wänn sie no bevorstönd.'
+      ]
+    }
+  },
+  {
+    version: '73',
+    createdAt: '2026-12-01T23:34:00+01:00',
+    changes: {
+      de: [
+        'Vergangene Buchungen werden als «Erledigt» angezeigt statt als «Gebucht».',
+        'Für die Verifizierung braucht jeder zählende EinAb einen eigenen Kommentar der EinAb-Geber:in.'
+      ],
+      en: [
+        'Past bookings now show as "Done" instead of "Booked".',
+        'For verification, every counting EinAb needs its own comment from the EinAb giver.'
+      ],
+      gws: [
+        'Vergangeni Buechige zeiged jetzt «Erledigt» statt «Buechet».',
+        'Für d Verifizierig bruucht jede zählendi EinAb en eigete Kommentar vom EinAb-Geber:in.'
+      ]
+    }
+  },
+  {
+    version: '72',
+    createdAt: '2026-12-01T23:18:00+01:00',
+    changes: {
+      de: [
+        'Alle Daten werden einheitlich angezeigt, z. B. 16.11.2026 18:00.',
+        'Botschafter:innen können Personen kommentieren, Kommentare bearbeiten und sehen, wer noch auf etwas wartet.',
+        'Neue Filter «Nur ToDo\'s» und «Probleme» in der Benutzerverwaltung.',
+        'Jede Foodsharing-ID hat einen Knopf zum Kopieren.'
+      ],
+      en: [
+        'All dates now look the same, e.g. 16.11.2026 18:00.',
+        'Ambassadors can comment on people, edit comments and see who is still waiting for something.',
+        'New "ToDos only" and "Problems" filters in the user administration.',
+        'Every Foodsharing ID has a copy button.'
+      ],
+      gws: [
+        'Alli Datum gsehnd jetzt gliich us, z. B. 16.11.2026 18:00.',
+        'Botschafter:inne chönd Persone kommentiere, Kommentar bearbeite und gsehnd, wer no uf öppis wartet.',
+        'Neui Filter «Nur ToDo\'s» und «Problem» i de Benutzerverwaltig.',
+        'Jedi Foodsharing-ID hät en Chnopf zum Kopiere.'
+      ]
+    }
+  },
+  {
+    version: '70',
+    createdAt: '2026-11-29T22:02:00+01:00',
+    changes: {
+      de: [
+        'Beim Laden siehst du jetzt eine Vorschau der Seite statt eines Ladekreises.',
+        'Die Bananen-Animation beim Laden wirkt natürlicher.',
+        'Wenn du einen Filter änderst, zeigt die EinAb-Liste nicht mehr kurz die alten Ergebnisse.'
+      ],
+      en: [
+        'While loading, you now see a preview of the page instead of a spinner.',
+        'The banana loading animation looks more natural.',
+        'When you change a filter, the EinAb list no longer briefly shows the old results.'
+      ],
+      gws: [
+        'Bim Lade gsehsch jetzt e Vorschau vo de Siite statt emne Ladechreis.',
+        'D Banane-Animation bim Lade gseht natürlicher us.',
+        'Wänn du en Filter änderisch, zeigt d EinAb-Lischte nüme churz di alte Resultat.'
+      ]
+    }
+  },
+  {
+    version: '69',
+    createdAt: '2026-11-23T20:11:00+01:00',
+    changes: {
+      de: [
+        'Erste öffentliche Version von Einab.ch: EinAbs finden und buchen, Buchungen verwalten und Neulinge bis zur Verifizierung begleiten.'
+      ],
+      en: [
+        'First public version of Einab.ch: find and book EinAbs, manage bookings and guide newcomers to verification.'
+      ],
+      gws: [
+        'Erschti öffentlichi Version vo Einab.ch: EinAbs finde und bueche, Buechige verwalte und Neulinge bis zur Verifizierig begleite.'
+      ]
+    }
+  }
+];
