@@ -1,0 +1,27 @@
+<section class="page-shell page-shell--narrow page-stack">
+  <p-card class="page-card--flat">
+    <ng-template pTemplate="title"><i class="pi pi-megaphone title-icon" aria-hidden="true"></i>{{ i18n.t('releaseNotes.title') }}</ng-template>
+    <p class="release-notes__intro">{{ i18n.t('releaseNotes.intro') }}</p>
+    <ol class="release-notes">
+      @for (note of notes; track note.version) {
+        <li class="release-notes__entry" [id]="'v' + note.version" [class.release-notes__entry--current]="note.version === release">
+          <div class="release-notes__header">
+            <h2>{{ i18n.t('footer.version').replace('{0}', note.version) }}</h2>
+            @if (note.version === release) {
+              <p-tag severity="success" [value]="i18n.t('releaseNotes.yourVersion')" />
+            }
+          </div>
+          <p class="release-notes__date">
+            <i class="pi pi-calendar" aria-hidden="true"></i>
+            {{ i18n.t('releaseNotes.createdAt').replace('{0}', (note.createdAt | zurichDateTime)) }}
+          </p>
+          <ul>
+            @for (change of note.changes[language()]; track $index) {
+              <li>{{ change }}</li>
+            }
+          </ul>
+        </li>
+      }
+    </ol>
+  </p-card>
+</section>

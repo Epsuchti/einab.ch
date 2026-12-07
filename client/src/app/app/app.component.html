@@ -315,7 +315,7 @@
         <a [routerLink]="bezirkContext.selectedBezirk() ? bezirkContext.route('help') : '/help'">{{ i18n.t('footer.help') }}</a>
       }
       <span aria-hidden="true">·</span>
-      <span class="app-footer__version" [title]="i18n.t('footer.versionHint')">{{ i18n.t('footer.version').replace('{0}', release) }}</span>
+      <a class="app-footer__version" [routerLink]="bezirkContext.selectedBezirk() ? bezirkContext.route('releases') : '/releases'" [title]="i18n.t('footer.versionHint')">{{ i18n.t('footer.version').replace('{0}', release) }}</a>
     </span>
   </div>
 </footer>
