@@ -1817,7 +1817,8 @@ public class FoodsharingPickupAutomationService {
         }
         if (a.isExperienceRuleEnabled()) {
             List<FoodsharingPickupModels.StoreMember> storeMembers = storeMembers(a.getAdminConnection(), a.getStoreId());
-            if (!hasStoreExperience(storeMembers, userId) && !hasExperiencedCoPickup(a, pickupDate, userId, livePickupsCache, storeMembers)) {
+            List<FoodsharingPickupModels.Pickup> storePickups = pickups(livePickupsCache, a.getAdminConnection(), a.getStoreId());
+            if (!hasStoreExperienceBefore(storeMembers, storePickups, userId, pickupDate) && !hasExperiencedCoPickup(storePickups, pickupDate, userId, storeMembers)) {
                 reasons.add(userMessage("message.automation.experience"));
             }
         }
@@ -2845,12 +2846,24 @@ public class FoodsharingPickupAutomationService {
         cache.put(cacheKey, updated);
     }
 
-    private boolean hasExperiencedCoPickup(FoodsharingStoreAutomation automation, Instant pickupDate, String userId, Map<String, List<FoodsharingPickupModels.Pickup>> livePickupsCache, List<FoodsharingPickupModels.StoreMember> storeMembers) {
-        return pickups(livePickupsCache, automation.getAdminConnection(), automation.getStoreId()).stream()
+    private boolean hasExperiencedCoPickup(List<FoodsharingPickupModels.Pickup> storePickups, Instant pickupDate, String userId, List<FoodsharingPickupModels.StoreMember> storeMembers) {
+        return storePickups.stream()
                 .filter(pickup -> pickup.date().equals(pickupDate))
                 .flatMap(pickup -> pickup.users().stream())
                 .filter(pickupUser -> !pickupUser.id().equals(userId))
-                .anyMatch(pickupUser -> hasStoreExperience(storeMembers, pickupUser.id()));
+                .anyMatch(pickupUser -> hasStoreExperienceBefore(storeMembers, storePickups, pickupUser.id(), pickupDate));
+    }
+
+    /**
+     * Experience in this store by the time of {@code pickupDate}: a pickup already done, or a confirmed pickup in the
+     * store that comes before it (it will be done by then). Unconfirmed sign-ups don't count, so two of them cannot
+     * vouch for each other.
+     */
+    private boolean hasStoreExperienceBefore(List<FoodsharingPickupModels.StoreMember> storeMembers, List<FoodsharingPickupModels.Pickup> storePickups, String userId, Instant pickupDate) {
+        return hasStoreExperience(storeMembers, userId) || storePickups.stream()
+                .filter(pickup -> pickup.date().isBefore(pickupDate))
+                .flatMap(pickup -> pickup.users().stream())
+                .anyMatch(pickupUser -> pickupUser.id().equals(userId) && pickupUser.confirmed());
     }
 
     private boolean hasStoreExperience(List<FoodsharingPickupModels.StoreMember> storeMembers, String userId) {
