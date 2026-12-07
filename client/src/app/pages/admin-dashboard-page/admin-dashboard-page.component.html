@@ -240,7 +240,7 @@
                     </h4>
                   </header>
                   @if (einAbRows(user).length) {
-                    <p-table [value]="einAbRows(user)" [paginator]="true" [alwaysShowPaginator]="false" [rows]="5">
+                    <p-table [value]="einAbRows(user)" [paginator]="true" [alwaysShowPaginator]="false" [rows]="5" styleClass="admin-user-pickups-table">
                       <ng-template pTemplate="header">
                         <tr>
                           <th>{{ i18n.t('slots.category') }}</th>
@@ -249,13 +249,14 @@
                           <th>{{ i18n.t('common.location') }}</th>
                           <th>{{ i18n.t('slots.teacher') }}</th>
                           <th>{{ i18n.t('common.status') }}</th>
-                          <th>{{ i18n.t('common.comment') }}</th>
                           <th>{{ i18n.t('common.actions') }}</th>
                         </tr>
                       </ng-template>
                       <ng-template pTemplate="body" let-row>
                         @if (row.booking; as booking) {
-                        <tr>
+                        @let reasons = booking.status === SlotStatus.Cancelled ? notCountedReasons(user, booking.slotId) : [];
+                        @let comments = slotComments(user, booking.slotId);
+                        <tr class="admin-user-slot-row" [class.admin-user-slot-row--with-notes]="reasons.length || comments.length">
                           <td>{{ i18n.categoryLabel(booking.category) }}</td>
                           <td class="admin-user-slot-visit">
                             @if (canEditFairteilerVisit(booking)) {
@@ -275,18 +276,10 @@
                               <span class="admin-user-slot-visit__none">-</span>
                             }
                           </td>
-                          <td>{{ booking.startDateTime | zurichDateTime }}</td>
+                          <td class="nowrap">{{ booking.startDateTime | zurichDateTime }}</td>
                           <td>{{ booking.location ?? '-' }}</td>
-                          <td>{{ booking.teacherName }}@if (booking.teacherFoodsharingId) { <app-copy-id-button [value]="booking.teacherFoodsharingId" /> }</td>
+                          <td class="nowrap">{{ booking.teacherName }}@if (booking.teacherFoodsharingId) { <app-copy-id-button [value]="booking.teacherFoodsharingId" /> }</td>
                           <td><p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)" [severity]="statusSeverity(booking.status)"></p-tag></td>
-                          <td class="admin-user-slot-comments">
-                            @for (reason of booking.status === SlotStatus.Cancelled ? notCountedReasons(user, booking.slotId) : []; track reason.id) {
-                              <p class="admin-not-counted-reason"><strong><i class="pi pi-ban" aria-hidden="true"></i> {{ i18n.t('admin.notCountedReasonLabel') }}</strong><span>{{ reason.comment }}</span></p>
-                            }
-                            @for (comment of slotComments(user, booking.slotId); track comment.id) {
-                              <p>{{ comment.comment }}</p>
-                            }
-                          </td>
                           <td class="actions-td"><div class="actions-cell">
                             <button
                               pButton
@@ -341,8 +334,22 @@
                             }
                           </div></td>
                         </tr>
+                        @if (reasons.length || comments.length) {
+                          <tr class="admin-user-slot-notes">
+                            <td colspan="7">
+                              <div class="admin-user-slot-notes__body">
+                                @for (reason of reasons; track reason.id) {
+                                  <p class="admin-not-counted-reason"><strong><i class="pi pi-ban" aria-hidden="true"></i> {{ i18n.t('admin.notCountedReasonLabel') }}</strong><span>{{ reason.comment }}</span></p>
+                                }
+                                @for (comment of comments; track comment.id) {
+                                  <p class="admin-user-slot-notes__comment"><i class="pi pi-comment" aria-hidden="true"></i><span>{{ comment.comment }}</span></p>
+                                }
+                              </div>
+                            </td>
+                          </tr>
+                        }
                         } @else if (row.cancellation; as cancellation) {
-                        <tr class="admin-user-slot--self-cancelled">
+                        <tr class="admin-user-slot-row admin-user-slot-row--with-notes admin-user-slot--self-cancelled">
                           <td>{{ i18n.categoryLabel(cancellation.category) }}</td>
                           <td class="admin-user-slot-visit">
                             @if (cancellation.visitFairteiler) {
@@ -351,20 +358,24 @@
                               <span class="admin-user-slot-visit__none">-</span>
                             }
                           </td>
-                          <td>{{ cancellation.startDateTime | zurichDateTime }}</td>
+                          <td class="nowrap">{{ cancellation.startDateTime | zurichDateTime }}</td>
                           <td>{{ cancellation.location ?? '-' }}</td>
-                          <td>{{ cancellation.teacherName ?? '-' }}@if (cancellation.teacherFoodsharingId) { <app-copy-id-button [value]="cancellation.teacherFoodsharingId" /> }</td>
+                          <td class="nowrap">{{ cancellation.teacherName ?? '-' }}@if (cancellation.teacherFoodsharingId) { <app-copy-id-button [value]="cancellation.teacherFoodsharingId" /> }</td>
                           <td><div class="admin-user-slot-status">
                             <p-tag severity="danger" [value]="i18n.t('admin.selfCancelled')"></p-tag>
                             @if (isLateCancellation(cancellation)) {
                               <p-tag severity="warn" icon="pi pi-clock" [value]="i18n.t('admin.lateCancellation')"></p-tag>
                             }
                           </div></td>
-                          <td class="admin-user-slot-comments">
-                            <p class="admin-user-cancellation__reason">{{ cancellation.reason }}</p>
-                            <small class="admin-user-cancellation__meta">{{ i18n.t('admin.cancelledAt') }} {{ cancellation.cancelledAt | zurichDateTime }} · {{ cancellationLeadTime(cancellation) }}</small>
-                          </td>
                           <td></td>
+                        </tr>
+                        <tr class="admin-user-slot-notes admin-user-slot--self-cancelled">
+                          <td colspan="7">
+                            <div class="admin-user-slot-notes__body">
+                              <p class="admin-user-cancellation__reason">{{ cancellation.reason }}</p>
+                              <small class="admin-user-cancellation__meta">{{ i18n.t('admin.cancelledAt') }} {{ cancellation.cancelledAt | zurichDateTime }} · {{ cancellationLeadTime(cancellation) }}</small>
+                            </div>
+                          </td>
                         </tr>
                         }
                       </ng-template>
