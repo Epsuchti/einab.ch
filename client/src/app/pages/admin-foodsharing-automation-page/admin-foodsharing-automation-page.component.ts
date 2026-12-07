@@ -1097,7 +1097,12 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
           .replace('{stores}', `${names.slice(0, -1).join(', ')} ${this.i18n.t('adminAutomation.gapPreviewAnd')} ${names[names.length - 1]}`)
           .replace('{gap}', dayText(gap))
           .replace('{actual}', dayText(exampleGap))
-        : this.i18n.t('adminAutomation.gapPreviewMessageStore').replace('{gap}', dayText(gap)).replace('{actual}', dayText(exampleGap))
+          .replace('{next}', shortDate(dateAt(gap + 1)))
+        : this.i18n.t('adminAutomation.gapPreviewMessageStore')
+          .replace('{gap}', dayText(gap))
+          .replace('{actual}', dayText(exampleGap))
+          .replace('{date}', shortDate(dateAt(0)))
+          .replace('{next}', shortDate(dateAt(gap + 1)))
     };
   }
 

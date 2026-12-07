@@ -1789,11 +1789,17 @@ public class FoodsharingPickupAutomationService {
                     log.warn("Foodsharing pickup history could not be read for store {} ({}) pickupDate={} userId={}", a.getStoreId(), a.getStoreName(), pickupDate, userId, ex);
                     return new FoodsharingPickupModels.Decision(false, true, List.of(userMessage("message.automation.gap-history-unavailable")), null, true);
                 }
-                java.util.stream.Stream.concat(upcoming, past.stream())
-                    .map(d -> calendarGapDays(d, pickupDate))
-                    .filter(gapDays -> gapDays < minimumGapDays)
-                    .min(Comparator.naturalOrder())
-                    .ifPresent(gapDays -> reasons.add(userMessage("message.automation.gap", daySuffix(gapDays), daySuffix(minimumGapDays))));
+                List<Instant> tooClose = java.util.stream.Stream.concat(upcoming, past.stream())
+                    .filter(d -> calendarGapDays(d, pickupDate) < minimumGapDays)
+                    .distinct()
+                    .sorted()
+                    .toList();
+                if (!tooClose.isEmpty()) {
+                    long gapDays = tooClose.stream().mapToLong(d -> calendarGapDays(d, pickupDate)).min().orElseThrow();
+                    String dates = joinGerman(tooClose.stream().map(this::formatSwissDateTime).toList());
+                    reasons.add(userMessage("message.automation.gap", daySuffix(gapDays), daySuffix(minimumGapDays), dates,
+                            formatSwissDate(nextPickupAfterGap(tooClose.get(tooClose.size() - 1), minimumGapDays)), tooClose.size()));
+                }
         }
         if (gapGroup != null) {
             try {
@@ -1977,8 +1983,19 @@ public class FoodsharingPickupAutomationService {
                     : new GapGroupResult(null, userMessage("message.automation.gap-group.awaiting-decision", formatSwissDateTime(waitingFor.date()), gapGroupStoreName(members, waitingFor.storeId())));
         }
         List<String> names = members.stream().map(FoodsharingGapStoreGroupMember::getStoreName).toList();
-        String allNames = String.join(", ", names.subList(0, names.size() - 1)) + " und " + names.get(names.size() - 1);
-        return new GapGroupResult(userMessage("message.automation.gap-group", formatSwissDateTime(conflict.date()), gapGroupStoreName(members, conflict.storeId()), allNames, daySuffix(group.getMinimumGapDays()), daySuffix(conflict.gapDays())), null);
+        return new GapGroupResult(userMessage("message.automation.gap-group", formatSwissDateTime(conflict.date()), gapGroupStoreName(members, conflict.storeId()), joinGerman(names), daySuffix(group.getMinimumGapDays()), daySuffix(conflict.gapDays()),
+                formatSwissDate(nextPickupAfterGap(conflict.date(), group.getMinimumGapDays()))), null);
+    }
+
+    /** "A", "A und B", "A, B und C". */
+    private static String joinGerman(List<String> items) {
+        if (items.size() <= 1) return String.join("", items);
+        return String.join(", ", items.subList(0, items.size() - 1)) + " und " + items.get(items.size() - 1);
+    }
+
+    /** The first day whose gap to {@code pickup} is at least {@code minimumGapDays} free days (see {@link #calendarGapDays}). */
+    private LocalDate nextPickupAfterGap(Instant pickup, int minimumGapDays) {
+        return pickup.atZone(SWISS_ZONE).toLocalDate().plusDays(minimumGapDays + 1L);
     }
 
     private String gapGroupStoreName(List<FoodsharingGapStoreGroupMember> members, long storeId) {
@@ -2891,6 +2908,10 @@ public class FoodsharingPickupAutomationService {
                 .replace("{{datetimeDe}}", weekday + ", " + dateDe + " um " + time)
                 .replace("{{adminFoodsharingId}}", normalizedAdminFoodsharingId)
                 .replace("{{adminProfileUrl}}", adminProfileUrl);
+    }
+
+    private String formatSwissDate(LocalDate date) {
+        return date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMAN));
     }
 
     private String formatSwissDateTime(Instant instant) {
