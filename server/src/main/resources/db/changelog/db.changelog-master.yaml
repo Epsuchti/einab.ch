@@ -194,3 +194,6 @@ databaseChangeLog:
   - include:
       file: db.changelog-067-bezirk-cleaning-period.yaml
       relativeToChangelogFile: true
+  - include:
+      file: db.changelog-067-store-portals.yaml
+      relativeToChangelogFile: true

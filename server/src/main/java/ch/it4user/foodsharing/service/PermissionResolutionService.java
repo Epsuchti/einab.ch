@@ -32,6 +32,7 @@ public class PermissionResolutionService {
         if (user.isCanSeeUserPickupCountGrouping()) permissions.add(UserPermission.CAN_SEE_USER_PICKUP_COUNT_GROUPING);
         if (user.isCanSeeAllAutomationDecisions()) permissions.add(UserPermission.CAN_SEE_ALL_AUTOMATION_DECISIONS);
         if (user.isCanManageSurveys()) permissions.add(UserPermission.CAN_MANAGE_SURVEYS);
+        if (user.isCanManageStorePortals()) permissions.add(UserPermission.CAN_MANAGE_STORE_PORTALS);
         return permissions;
     }
 }

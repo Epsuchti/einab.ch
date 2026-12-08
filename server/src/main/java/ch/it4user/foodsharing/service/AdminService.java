@@ -482,6 +482,7 @@ public class AdminService {
         user.setCanSeeUserPickupCountGrouping(permissions.canSeeUserPickupCountGrouping());
         user.setCanSeeAllAutomationDecisions(permissions.canSeeAllAutomationDecisions());
         user.setCanManageSurveys(permissions.canManageSurveys());
+        user.setCanManageStorePortals(permissions.canManageStorePortals());
         if (permissions.canManageUsers()) {
             user.setActive(true);
         }
@@ -748,7 +749,8 @@ public class AdminService {
 
     public record UserPermissions(boolean canGiveEinAbs, boolean canManageUsers, boolean canUseAutomations,
                                   boolean canSeeUserPickupCountGrouping,
-                                  boolean canSeeAllAutomationDecisions, boolean canManageSurveys) {
+                                  boolean canSeeAllAutomationDecisions, boolean canManageSurveys,
+                                  boolean canManageStorePortals) {
     }
 
     public record AdminUsersView(Page<User> users,

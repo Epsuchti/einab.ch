@@ -227,6 +227,7 @@ public class DemoLoginService {
         user.setCanSeeAllAutomationDecisions(false);
         user.setCanSeeUserPickupCountGrouping(false);
         user.setCanManageSurveys(false);
+        user.setCanManageStorePortals(false);
         return userRepository.save(user);
     }
 

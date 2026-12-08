@@ -68,6 +68,7 @@ type PermissionKey =
   | 'canGiveEinAbs'
   | 'canManageUsers'
   | 'canManageSurveys'
+  | 'canManageStorePortals'
   | 'canSeeUserPickupCountGrouping'
   | 'canUseAutomations'
   | 'canSeeAllAutomationDecisions';
@@ -864,7 +865,8 @@ export class AdminDashboardPageComponent implements OnInit {
         canUseAutomations: user.user.canUseAutomations,
         canSeeUserPickupCountGrouping: user.user.canSeeUserPickupCountGrouping,
         canSeeAllAutomationDecisions: user.user.canSeeAllAutomationDecisions,
-        canManageSurveys: user.user.canManageSurveys
+        canManageSurveys: user.user.canManageSurveys,
+        canManageStorePortals: user.user.canManageStorePortals
       }
     }).subscribe({
       // Keep the list as it is so the user stays open; the checkboxes already hold the saved values.
@@ -1281,6 +1283,7 @@ export class AdminDashboardPageComponent implements OnInit {
       'canGiveEinAbs',
       'canManageUsers',
       'canManageSurveys',
+      'canManageStorePortals',
       'canSeeUserPickupCountGrouping',
       'canUseAutomations',
       'canSeeAllAutomationDecisions'

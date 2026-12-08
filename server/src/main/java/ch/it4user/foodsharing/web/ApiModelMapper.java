@@ -161,6 +161,7 @@ public class ApiModelMapper {
         response.setCanSeeUserPickupCountGrouping(teacher.isCanSeeUserPickupCountGrouping());
         response.setCanSeeAllAutomationDecisions(teacher.isCanSeeAllAutomationDecisions());
         response.setCanManageSurveys(teacher.isCanManageSurveys());
+        response.setCanManageStorePortals(teacher.isCanManageStorePortals());
         response.setBezirk(toBezirkResponse(activeHomeBezirk(teacher)));
         response.setLanguage(ch.it4user.foodsharing.openapi.model.Language.fromValue(teacher.getPreferredLanguage().getCode()));
         response.setCreatedAt(toOffsetDateTime(teacher.getCreatedAt()));
@@ -220,6 +221,7 @@ public class ApiModelMapper {
         response.setCanSeeUserPickupCountGrouping(bookingUser.isCanSeeUserPickupCountGrouping());
         response.setCanSeeAllAutomationDecisions(bookingUser.isCanSeeAllAutomationDecisions());
         response.setCanManageSurveys(bookingUser.isCanManageSurveys());
+        response.setCanManageStorePortals(bookingUser.isCanManageStorePortals());
         response.setBezirk(toBezirkResponse(activeHomeBezirk(bookingUser)));
         response.setCreatedAt(toOffsetDateTime(bookingUser.getCreatedAt()));
         response.setUpdatedAt(toOffsetDateTime(bookingUser.getUpdatedAt()));
@@ -564,6 +566,7 @@ public class ApiModelMapper {
         target.setCanSeeUserPickupCountGrouping(source.getCanSeeUserPickupCountGrouping());
         target.setCanSeeAllAutomationDecisions(source.getCanSeeAllAutomationDecisions());
         target.setCanManageSurveys(source.getCanManageSurveys());
+        target.setCanManageStorePortals(source.getCanManageStorePortals());
         target.setBezirk(source.getBezirk());
         target.setLanguage(source.getLanguage());
         target.setCreatedAt(source.getCreatedAt());

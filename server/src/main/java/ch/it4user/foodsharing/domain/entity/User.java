@@ -93,6 +93,10 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     private boolean canManageSurveys = false;
 
+    /** May open company portals for the Foodsharing stores the user is responsible for. */
+    @Column(nullable = false)
+    private boolean canManageStorePortals = false;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private LanguageCode preferredLanguage = LanguageCode.DE;
