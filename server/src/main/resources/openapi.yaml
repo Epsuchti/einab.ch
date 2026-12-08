@@ -3563,7 +3563,7 @@ components:
               type: integer
               minimum: 0
               maximum: 60
-              description: Newly verified members get a cleaning reminder once they have been verified this many months.
+              description: Newly verified members get a cleaning reminder once they have been verified this many months. Always less than cleaningPeriodMonths.
             preventDuplicateTeacherBookings:
               type: boolean
             preventDuplicateCategoryBookings:

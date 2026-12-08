@@ -231,6 +231,13 @@ public class BezirkService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Cleaning store ID is already assigned to another Bezirk."));
         }
+        int effectivePeriod = cleaningPeriodMonths != null ? cleaningPeriodMonths : bezirk.getCleaningPeriodMonths();
+        int effectiveReminder = cleaningNewMemberReminderMonths != null
+                ? cleaningNewMemberReminderMonths : bezirk.getCleaningNewMemberReminderMonths();
+        if (effectiveReminder >= effectivePeriod) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("The new member reminder must come before the end of the cleaning period."));
+        }
         bezirk.setCleaningStoreId(cleaningStoreId);
         if (cleaningPeriodMonths != null) {
             bezirk.setCleaningPeriodMonths(cleaningPeriodMonths);

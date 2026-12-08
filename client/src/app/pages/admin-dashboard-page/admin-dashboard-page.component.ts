@@ -659,6 +659,20 @@ export class AdminDashboardPageComponent implements OnInit {
     return specific !== specificKey ? specific : this.i18n.errorLabel(result.errorCode);
   }
 
+  /** Returns the i18n key of the problem with the cleaning rule fields, or null when they can be saved. */
+  private cleaningSettingsError(): string | null {
+    const period = this.cleaningPeriodMonths();
+    const minFreeSlots = this.cleaningMinFreeSlots();
+    const reminder = this.cleaningNewMemberReminderMonths();
+    if (period == null || minFreeSlots == null || reminder == null) {
+      return 'admin.cleaningSettingsRequired';
+    }
+    if (reminder >= period) {
+      return 'admin.cleaningReminderNotShorterThanPeriod';
+    }
+    return null;
+  }
+
   protected currentAdminName(): string {
     return this.sessionService.session()?.displayName ?? '';
   }
@@ -668,14 +682,19 @@ export class AdminDashboardPageComponent implements OnInit {
   }
 
   saveBezirkSettings(): void {
+    const cleaningSettingsError = this.cleaningSettingsError();
+    if (cleaningSettingsError) {
+      this.messageService.add({ severity: 'error', summary: this.i18n.t('common.error'), detail: this.i18n.t(cleaningSettingsError), life: 10000 });
+      return;
+    }
     this.settingsSaving.set(true);
     this.adminApi.updateAdminBezirk({
       bezirkSlug: this.bezirkContext.currentSlug(),
       updateBezirkRequest: {
         cleaningStoreId: this.cleaningStoreId(),
-        cleaningPeriodMonths: this.cleaningPeriodMonths() ?? 12,
-        cleaningMinFreeSlots: this.cleaningMinFreeSlots() ?? 4,
-        cleaningNewMemberReminderMonths: this.cleaningNewMemberReminderMonths() ?? 6,
+        cleaningPeriodMonths: this.cleaningPeriodMonths()!,
+        cleaningMinFreeSlots: this.cleaningMinFreeSlots()!,
+        cleaningNewMemberReminderMonths: this.cleaningNewMemberReminderMonths()!,
         preventDuplicateTeacherBookings: this.preventDuplicateTeacherBookings(),
         preventDuplicateCategoryBookings: this.preventDuplicateCategoryBookings(),
         maxActiveBookingsPerUser: this.maxActiveBookingsPerUser(),
