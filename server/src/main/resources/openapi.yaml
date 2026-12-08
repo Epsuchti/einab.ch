@@ -3954,7 +3954,7 @@ components:
           $ref: '#/components/schemas/StorePortalSummary'
     StorePortalSummary:
       type: object
-      required: [id, storeId, storeName, unreadMessages, createdAt]
+      required: [id, storeId, storeName, unreadMessages, pendingChanges, createdAt]
       properties:
         id:
           type: string
@@ -3980,6 +3980,9 @@ components:
           format: date-time
         unreadMessages:
           type: integer
+        pendingChanges:
+          type: integer
+          description: Changes of the store not on Foodsharing yet (waiting for their date to open, or failed); lost when the portal is deleted.
         createdAt:
           type: string
           format: date-time

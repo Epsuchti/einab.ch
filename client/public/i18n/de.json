@@ -1710,6 +1710,7 @@
   "storePortals.linkRevokedInfo": "Link widerrufen – das Personal hat keinen Zugang.",
   "storePortals.deletePortal": "Portal löschen",
   "storePortals.deleteConfirm": "Das Portal mit Kalender, Aktivitäten und Chat wird gelöscht. Die Abholungen auf Foodsharing bleiben, wie sie sind.",
+  "storePortals.deletePendingWarning": "Achtung: {0} Änderung(en) sind noch nicht auf Foodsharing, weil das Datum dort noch nicht freigegeben ist. Sie gehen beim Löschen verloren.",
   "storePortals.deleted": "Portal gelöscht",
   "storePortal.linkInvalidTitle": "Kein Zugang",
   "storePortal.backToPortals": "Firmenportale",

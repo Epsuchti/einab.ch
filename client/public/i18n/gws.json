@@ -1710,6 +1710,7 @@
   "storePortals.linkRevokedInfo": "Link widerrüeft – s Personal hät kein Zuegang.",
   "storePortals.deletePortal": "Portal lösche",
   "storePortals.deleteConfirm": "S Portal mit Kaländer, Aktivitäte und Chat wird glöscht. D Abholige uf Foodsharing blibed, wie sie sind.",
+  "storePortals.deletePendingWarning": "Achtung: {0} Änderig(e) sind no nöd uf Foodsharing, will s Datum det no nöd freigäh isch. Si gönd bim Lösche verlore.",
   "storePortals.deleted": "Portal glöscht",
   "storePortal.linkInvalidTitle": "Kein Zuegang",
   "storePortal.backToPortals": "Firmeportal",

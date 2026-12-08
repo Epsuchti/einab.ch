@@ -1710,6 +1710,7 @@
   "storePortals.linkRevokedInfo": "Link revoked – the staff have no access.",
   "storePortals.deletePortal": "Delete portal",
   "storePortals.deleteConfirm": "The portal with calendar, activity and chat is deleted. The pickups on Foodsharing stay as they are.",
+  "storePortals.deletePendingWarning": "Warning: {0} change(s) are not on Foodsharing yet because the date isn't open there. They are lost when you delete the portal.",
   "storePortals.deleted": "Portal deleted",
   "storePortal.linkInvalidTitle": "No access",
   "storePortal.backToPortals": "Company portals",

@@ -163,7 +163,9 @@ export class StorePortalsPageComponent implements OnInit {
       header: this.i18n.t('storePortals.deletePortal'),
       acceptLabel: this.i18n.t('confirmDialog.delete.accept'),
       destructive: true,
-      message: `«${portal.storeName}»\n\n${this.i18n.t('storePortals.deleteConfirm')}`,
+      message: `«${portal.storeName}»\n\n${this.i18n.t('storePortals.deleteConfirm')}${portal.pendingChanges > 0
+        ? `\n\n${this.i18n.t('storePortals.deletePendingWarning').replace('{0}', String(portal.pendingChanges))}`
+        : ''}`,
       accept: () => this.api.deleteStorePortal({ portalId: portal.id }).subscribe({
         next: () => {
           this.messageService.add({ severity: 'success', summary: this.i18n.t('storePortals.deleted') });

@@ -170,6 +170,7 @@ public class StorePortalController implements StorePortalApi {
         response.setLastSyncError(view.lastSyncError());
         response.setLastPortalAccessAt(toOffsetDateTime(view.lastPortalAccessAt()));
         response.setUnreadMessages((int) view.unreadMessages());
+        response.setPendingChanges((int) view.pendingChanges());
         response.setCreatedAt(toOffsetDateTime(view.createdAt()));
         return response;
     }

@@ -89,7 +89,7 @@ public class StorePortalService {
     public record StoreView(long storeId, String storeName, boolean managing, SummaryView portal) {}
     public record OverviewView(boolean connected, String foodsharingEmail, String storesError, List<StoreView> stores) {}
     public record SummaryView(UUID id, long storeId, String storeName, String token, Instant tokenCreatedAt, Instant lastSyncAt,
-                              String lastSyncError, Instant lastPortalAccessAt, long unreadMessages, Instant createdAt) {}
+                              String lastSyncError, Instant lastPortalAccessAt, long unreadMessages, long pendingChanges, Instant createdAt) {}
 
     public OverviewView overview() {
         User owner = requireOwner();
@@ -205,6 +205,9 @@ public class StorePortalService {
     }
 
     public void delete(UUID portalId) {
+        requireOwnedPortalId(portalId);
+        // Brings Foodsharing up to date first, so only changes waiting for their date to open are lost.
+        syncService.sync(portalId);
         ownerChange(portalId, (portal, owner) -> {
             log.info("Company portal deleted store={} owner={}", portal.getStoreId(), owner.getId());
             portalRepository.delete(portal);
@@ -540,7 +543,10 @@ public class StorePortalService {
     private SummaryView summary(StorePortal portal) {
         return new SummaryView(portal.getId(), portal.getStoreId(), portal.getStoreName(), portal.getToken(), portal.getTokenCreatedAt(),
                 portal.getLastSyncAt(), portal.getLastSyncError(), portal.getLastPortalAccessAt(),
-                unreadMessages(portal, StorePortalActor.OWNER), portal.getCreatedAt());
+                unreadMessages(portal, StorePortalActor.OWNER),
+                pickupRepository.countPendingChanges(portal, Instant.now(), java.util.EnumSet.of(StorePortalSyncStatus.WAITING_FOR_RELEASE,
+                        StorePortalSyncStatus.PENDING, StorePortalSyncStatus.FAILED)),
+                portal.getCreatedAt());
     }
 
     private static String newToken() {
