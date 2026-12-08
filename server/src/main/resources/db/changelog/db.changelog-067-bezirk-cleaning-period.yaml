@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: 067-bezirk-cleaning-period
+      author: claude
+      changes:
+        # Cleaning rule period per Bezirk (previously the global app.foodsharing.automation.cleaning-back-check-months=12).
+        - addColumn:
+            tableName: bezirke
+            columns:
+              - column:
+                  name: cleaning_period_months
+                  type: INT
+                  defaultValueNumeric: 12
+                  constraints:
+                    nullable: false

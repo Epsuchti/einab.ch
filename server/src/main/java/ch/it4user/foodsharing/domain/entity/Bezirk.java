@@ -32,6 +32,10 @@ public class Bezirk extends BaseEntity {
     @Column(name = "cleaning_store_id", unique = true)
     private Long cleaningStoreId;
 
+    /** Cleaning rule: members must have cleaned (or booked a cleaning) within this many months. */
+    @Column(name = "cleaning_period_months", nullable = false)
+    private int cleaningPeriodMonths = 12;
+
     @Column(nullable = false)
     private boolean preventDuplicateTeacherBookings = true;
 

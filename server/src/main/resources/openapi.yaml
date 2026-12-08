@@ -3543,12 +3543,17 @@ components:
       allOf:
         - $ref: '#/components/schemas/BezirkResponse'
         - type: object
-          required: [preventDuplicateTeacherBookings, preventDuplicateCategoryBookings, maxActiveBookingsPerUser, requireFairteilerVisitByThirdEinAb, useFoodsharingUserInfoApi, foodsharingMessagingConfigured, userInfoSourceConfigured]
+          required: [cleaningPeriodMonths, preventDuplicateTeacherBookings, preventDuplicateCategoryBookings, maxActiveBookingsPerUser, requireFairteilerVisitByThirdEinAb, useFoodsharingUserInfoApi, foodsharingMessagingConfigured, userInfoSourceConfigured]
           properties:
             cleaningStoreId:
               type: integer
               format: int64
               nullable: true
+            cleaningPeriodMonths:
+              type: integer
+              minimum: 1
+              maximum: 60
+              description: Cleaning rule period - members must have cleaned within this many months.
             preventDuplicateTeacherBookings:
               type: boolean
             preventDuplicateCategoryBookings:
@@ -3679,6 +3684,10 @@ components:
           format: int64
           minimum: 1
           nullable: true
+        cleaningPeriodMonths:
+          type: integer
+          minimum: 1
+          maximum: 60
         preventDuplicateTeacherBookings:
           type: boolean
         preventDuplicateCategoryBookings:

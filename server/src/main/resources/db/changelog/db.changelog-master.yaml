@@ -191,3 +191,6 @@ databaseChangeLog:
   - include:
       file: db.changelog-066-support-comment-assignee-change.yaml
       relativeToChangelogFile: true
+  - include:
+      file: db.changelog-067-bezirk-cleaning-period.yaml
+      relativeToChangelogFile: true

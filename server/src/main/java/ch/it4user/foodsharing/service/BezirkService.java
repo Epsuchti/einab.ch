@@ -178,6 +178,7 @@ public class BezirkService {
     @Transactional
     public Bezirk updateSettings(String slug,
                                  Long cleaningStoreId,
+                                 Integer cleaningPeriodMonths,
                                  Boolean preventDuplicateTeacherBookings,
                                  Boolean preventDuplicateCategoryBookings,
                                  Integer maxActiveBookingsPerUser,
@@ -202,6 +203,10 @@ public class BezirkService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Cleaning store ID must be positive."));
         }
+        if (cleaningPeriodMonths != null && (cleaningPeriodMonths < 1 || cleaningPeriodMonths > 60)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("Cleaning period must be between 1 and 60 months."));
+        }
         if (maxActiveBookingsPerUser != null && maxActiveBookingsPerUser < 1) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Maximum active bookings per user must be positive."));
@@ -217,6 +222,9 @@ public class BezirkService {
                     List.of("Cleaning store ID is already assigned to another Bezirk."));
         }
         bezirk.setCleaningStoreId(cleaningStoreId);
+        if (cleaningPeriodMonths != null) {
+            bezirk.setCleaningPeriodMonths(cleaningPeriodMonths);
+        }
         if (preventDuplicateTeacherBookings != null) {
             bezirk.setPreventDuplicateTeacherBookings(preventDuplicateTeacherBookings);
         }

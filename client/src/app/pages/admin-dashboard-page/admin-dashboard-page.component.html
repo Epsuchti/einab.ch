@@ -960,6 +960,19 @@
           >
           </p-inputNumber>
         </label>
+        <label>
+          {{ i18n.t('admin.cleaningPeriodMonths') }}
+          <p-inputNumber
+            [ngModel]="cleaningPeriodMonths()"
+            (ngModelChange)="cleaningPeriodMonths.set($event)"
+            [useGrouping]="false"
+            [min]="1"
+            [max]="60"
+            [suffix]="' ' + i18n.t('admin.cleaningPeriodMonthsUnit')"
+          >
+          </p-inputNumber>
+        </label>
+        <small>{{ i18n.t('admin.cleaningPeriodMonthsHint') }}</small>
         <fieldset class="admin-category-settings">
           <legend>{{ i18n.t('admin.enabledCategories') }}</legend>
           <small>{{ i18n.t('admin.enabledCategoriesHint') }}</small>

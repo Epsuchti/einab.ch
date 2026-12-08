@@ -19,6 +19,21 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '81',
+    createdAt: '2026-12-08T12:11:00+01:00',
+    changes: {
+      de: [
+        'Jeder Bezirk kann jetzt in den Bezirk-Einstellungen selbst festlegen, in welchem Zeitraum Mitglieder einmal einen Fairteiler reinigen müssen. Standard sind 12 Monate.'
+      ],
+      en: [
+        'Each district can now set in its district settings how often members need to clean a Fairteiler. The default is once every 12 months.'
+      ],
+      gws: [
+        'Jede Bezirk chan jetzt i de Bezirk-Iistellige sälber feschtlege, i welem Ziitruum Mitglieder emal en Fairteiler putze müend. Standard sind 12 Mönet.'
+      ]
+    }
+  },
+  {
     version: '80',
     createdAt: '2026-12-07T22:43:00+01:00',
     changes: {

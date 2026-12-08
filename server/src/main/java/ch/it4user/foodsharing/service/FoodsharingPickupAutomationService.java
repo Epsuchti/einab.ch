@@ -1827,7 +1827,7 @@ public class FoodsharingPickupAutomationService {
             if (cleaningStoreId == null) {
                 reasons.add(userMessage("message.automation.no-cleaning-store", a.getBezirk().getName()));
             } else {
-                long backCheckMonths = Math.max(0, appProperties.getFoodsharing().getAutomation().getCleaningBackCheckMonths());
+                long backCheckMonths = Math.max(1, a.getBezirk().getCleaningPeriodMonths());
                 Instant cleaningThreshold = now.atZone(SWISS_ZONE).minusMonths(backCheckMonths).toInstant();
                 List<FoodsharingPickupModels.StoreMember> cleaningMembers = storeMembers(a.getAdminConnection(), cleaningStoreId);
                 Instant lastCleaning = cleaningMembers.stream()

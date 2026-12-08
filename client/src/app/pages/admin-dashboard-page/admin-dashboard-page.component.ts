@@ -179,6 +179,7 @@ export class AdminDashboardPageComponent implements OnInit {
   );
   protected readonly selectedUserBezirki = signal<Record<string, string | null>>({});
   protected readonly cleaningStoreId = signal<number | null>(null);
+  protected readonly cleaningPeriodMonths = signal<number | null>(12);
   protected readonly preventDuplicateTeacherBookings = signal(true);
   protected readonly preventDuplicateCategoryBookings = signal(true);
   protected readonly maxActiveBookingsPerUser = signal(3);
@@ -670,6 +671,7 @@ export class AdminDashboardPageComponent implements OnInit {
       bezirkSlug: this.bezirkContext.currentSlug(),
       updateBezirkRequest: {
         cleaningStoreId: this.cleaningStoreId(),
+        cleaningPeriodMonths: this.cleaningPeriodMonths() ?? 12,
         preventDuplicateTeacherBookings: this.preventDuplicateTeacherBookings(),
         preventDuplicateCategoryBookings: this.preventDuplicateCategoryBookings(),
         maxActiveBookingsPerUser: this.maxActiveBookingsPerUser(),
@@ -690,6 +692,7 @@ export class AdminDashboardPageComponent implements OnInit {
       next: (response) => {
         this.bezirkSettings.set(response);
         this.cleaningStoreId.set(response.cleaningStoreId ?? null);
+        this.cleaningPeriodMonths.set(response.cleaningPeriodMonths ?? 12);
         this.preventDuplicateTeacherBookings.set(response.preventDuplicateTeacherBookings ?? true);
         this.preventDuplicateCategoryBookings.set(response.preventDuplicateCategoryBookings ?? true);
         this.maxActiveBookingsPerUser.set(response.maxActiveBookingsPerUser ?? 3);
@@ -1377,6 +1380,7 @@ export class AdminDashboardPageComponent implements OnInit {
       next: (response) => {
         this.bezirkSettings.set(response);
         this.cleaningStoreId.set(response.cleaningStoreId ?? null);
+        this.cleaningPeriodMonths.set(response.cleaningPeriodMonths ?? 12);
         this.preventDuplicateTeacherBookings.set(response.preventDuplicateTeacherBookings ?? true);
         this.preventDuplicateCategoryBookings.set(response.preventDuplicateCategoryBookings ?? true);
         this.maxActiveBookingsPerUser.set(response.maxActiveBookingsPerUser ?? 3);
