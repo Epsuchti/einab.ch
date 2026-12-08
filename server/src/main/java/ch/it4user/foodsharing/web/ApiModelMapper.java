@@ -113,6 +113,9 @@ public class ApiModelMapper {
         response.setName(bezirk.getName());
         response.setSlug(bezirk.getSlug());
         response.setCleaningStoreId(bezirk.getCleaningStoreId());
+        response.setCleaningPeriodMonths(bezirk.getCleaningPeriodMonths());
+        response.setCleaningMinFreeSlots(bezirk.getCleaningMinFreeSlots());
+        response.setCleaningNewMemberReminderMonths(bezirk.getCleaningNewMemberReminderMonths());
         response.setPreventDuplicateTeacherBookings(bezirk.isPreventDuplicateTeacherBookings());
         response.setPreventDuplicateCategoryBookings(bezirk.isPreventDuplicateCategoryBookings());
         response.setMaxActiveBookingsPerUser(bezirk.getMaxActiveBookingsPerUser());

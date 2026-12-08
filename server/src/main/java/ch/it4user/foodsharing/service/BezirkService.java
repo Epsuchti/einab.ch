@@ -178,6 +178,9 @@ public class BezirkService {
     @Transactional
     public Bezirk updateSettings(String slug,
                                  Long cleaningStoreId,
+                                 Integer cleaningPeriodMonths,
+                                 Integer cleaningMinFreeSlots,
+                                 Integer cleaningNewMemberReminderMonths,
                                  Boolean preventDuplicateTeacherBookings,
                                  Boolean preventDuplicateCategoryBookings,
                                  Integer maxActiveBookingsPerUser,
@@ -202,6 +205,18 @@ public class BezirkService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Cleaning store ID must be positive."));
         }
+        if (cleaningPeriodMonths != null && (cleaningPeriodMonths < 1 || cleaningPeriodMonths > 60)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("Cleaning period must be between 1 and 60 months."));
+        }
+        if (cleaningMinFreeSlots != null && (cleaningMinFreeSlots < 0 || cleaningMinFreeSlots > 100)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("Minimum free cleaning slots must be between 0 and 100."));
+        }
+        if (cleaningNewMemberReminderMonths != null && (cleaningNewMemberReminderMonths < 0 || cleaningNewMemberReminderMonths > 60)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("New member reminder must be between 0 and 60 months."));
+        }
         if (maxActiveBookingsPerUser != null && maxActiveBookingsPerUser < 1) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Maximum active bookings per user must be positive."));
@@ -216,7 +231,23 @@ public class BezirkService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Cleaning store ID is already assigned to another Bezirk."));
         }
+        int effectivePeriod = cleaningPeriodMonths != null ? cleaningPeriodMonths : bezirk.getCleaningPeriodMonths();
+        int effectiveReminder = cleaningNewMemberReminderMonths != null
+                ? cleaningNewMemberReminderMonths : bezirk.getCleaningNewMemberReminderMonths();
+        if (effectiveReminder >= effectivePeriod) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("The new member reminder must come before the end of the cleaning period."));
+        }
         bezirk.setCleaningStoreId(cleaningStoreId);
+        if (cleaningPeriodMonths != null) {
+            bezirk.setCleaningPeriodMonths(cleaningPeriodMonths);
+        }
+        if (cleaningMinFreeSlots != null) {
+            bezirk.setCleaningMinFreeSlots(cleaningMinFreeSlots);
+        }
+        if (cleaningNewMemberReminderMonths != null) {
+            bezirk.setCleaningNewMemberReminderMonths(cleaningNewMemberReminderMonths);
+        }
         if (preventDuplicateTeacherBookings != null) {
             bezirk.setPreventDuplicateTeacherBookings(preventDuplicateTeacherBookings);
         }

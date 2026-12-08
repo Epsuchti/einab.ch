@@ -19,8 +19,8 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    version: '81',
-    createdAt: '2026-12-08T00:45:00+01:00',
+    version: '83',
+    createdAt: '2026-12-08T16:10:00+01:00',
     changes: {
       de: [
         'Neu: Firmenportale. Wer auf Foodsharing für einen Betrieb verantwortlich ist, kann dem Personal einen Link geben. Damit legt der Betrieb selbst fest, wann und mit wie vielen Plätzen abgeholt wird, und kann Abholungen verschieben, hinzufügen oder entfernen, z. B. an Feiertagen.',
@@ -36,6 +36,39 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         'Neu: Firmeportal. Wer uf Foodsharing für en Betrieb verantwortlich isch, cha em Personal en Link geh. Dänn leit de Betrieb sälber fescht, wänn und mit wie vill Plätz abgholt wird, und cha Abholige verschiebe, hinzuefüege oder entferne, z. B. a Fiirtäg.',
         'D Änderige werded automatisch uf Foodsharing übernoh. Iitreiti Foodsaver*inne überchömed e Nachricht mit em Grund; s Personal gseht nur, wie vill Plätz buecht sind, nöd vo wem.',
         'Im Portal git’s es Aktivitätsprotokoll und en Chat zwüsche Betrieb und verantwortlicher Person. De Link cha jederziit widerrüeft oder neu erstellt werde.'
+      ]
+    }
+  },
+  {
+    version: '82',
+    createdAt: '2026-12-08T13:05:00+01:00',
+    changes: {
+      de: [
+        'Die Bezirk-Einstellungen im Admin-Bereich sind jetzt in Gruppen aufgeteilt: Fairteiler-Reinigung, Kategorien, Buchungen und Daten von foodsharing.network. So findest du schneller, was du suchst.'
+      ],
+      en: [
+        'The district settings in the admin area are now split into groups: Fairteiler cleaning, categories, bookings and data from foodsharing.network, so you find what you are looking for faster.'
+      ],
+      gws: [
+        'D Bezirk-Iistellige im Admin-Bereich sind jetzt i Gruppe ufteilt: Fairteiler putze, Kategorie, Buechige und Date vo foodsharing.network. So findsch schneller, was du suechsch.'
+      ]
+    }
+  },
+  {
+    version: '81',
+    createdAt: '2026-12-08T12:11:00+01:00',
+    changes: {
+      de: [
+        'Jeder Bezirk kann jetzt in den Bezirk-Einstellungen selbst festlegen, in welchem Zeitraum Mitglieder einmal einen Fairteiler reinigen müssen. Standard sind 12 Monate.',
+        'Ebenfalls pro Bezirk einstellbar: ab wie vielen freien Reinigungsslots trotz fehlender Reinigung keine Ausnahme mehr gemacht wird (Standard 4) und nach wie vielen Monaten neue Mitglieder an die Reinigung erinnert werden (Standard 6).'
+      ],
+      en: [
+        'Each district can now set in its district settings how often members need to clean a Fairteiler. The default is once every 12 months.',
+        'Also per district: below how many free cleaning slots people may keep a pickup despite a missing cleaning (default 4), and after how many months new members are reminded to clean (default 6).'
+      ],
+      gws: [
+        'Jede Bezirk chan jetzt i de Bezirk-Iistellige sälber feschtlege, i welem Ziitruum Mitglieder emal en Fairteiler putze müend. Standard sind 12 Mönet.',
+        'Au pro Bezirk iistellbar: unter wie vill freie Putzslots mer trotz fehlender Putzete i de Abholig bliibe chan (Standard 4) und nach wie vill Mönet neui Mitglieder a s Putze erinneret werded (Standard 6).'
       ]
     }
   },

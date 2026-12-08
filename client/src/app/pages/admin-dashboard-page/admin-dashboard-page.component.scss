@@ -40,30 +40,63 @@
 }
 
 /* Each setting gets room of its own; a hint stays close to the setting it explains. */
-.admin-booking-settings {
-  display: grid;
+/* Bezirk rules card: one bordered group per topic (cleaning, categories, bookings, foodsharing data). */
+.admin-settings-groups {
   gap: 1.25rem;
 }
 
-.admin-booking-settings > small {
-  margin-top: -0.85rem;
-}
-
-.admin-category-settings {
+.admin-settings-group {
   display: grid;
-  gap: 0.5rem;
+  min-width: 0;
+  gap: 1rem;
   margin: 0;
-  padding: 1rem;
+  padding: 1rem 1.1rem 1.15rem;
   border: 1px solid var(--app-border);
   border-radius: var(--app-radius-sm);
 
-  /* Same as the other field labels ("Reinigungs-Betriebs-ID"), not PrimeNG's grey legend. */
+  /* Same as the other field labels, not PrimeNG's grey legend. */
   legend {
-    padding: 0 0.25rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0 0.35rem;
     color: var(--app-text);
-    font-size: 0.9rem;
-    font-weight: 650;
+    font-size: 1rem;
+    font-weight: 700;
+
+    .pi {
+      color: var(--app-primary);
+      font-size: 0.95rem;
+    }
   }
+
+  /* Checkbox rows keep their 44px touch target but sit closer together than separate fields. */
+  > .admin-booking-settings__toggle + .admin-booking-settings__toggle {
+    margin-top: -0.75rem;
+  }
+
+  /* Hints sit right below the field they explain. */
+  > small {
+    margin-top: -0.6rem;
+    color: var(--app-text-muted);
+    font-size: 0.8rem;
+  }
+}
+
+.admin-settings-group__intro {
+  margin: 0;
+  color: var(--app-text-muted);
+  font-size: 0.85rem;
+}
+
+.admin-settings-group__field {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.admin-settings-group__label {
+  font-size: 0.9rem;
+  font-weight: 650;
 }
 
 .admin-category-settings__list {
@@ -74,7 +107,7 @@
 
 /* Phones: two columns of categories instead of one long list. */
 @media (max-width: 480px) {
-  .admin-category-settings {
+  .admin-settings-group {
     padding: 0.75rem;
   }
 

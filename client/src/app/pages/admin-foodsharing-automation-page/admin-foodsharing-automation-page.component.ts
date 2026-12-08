@@ -579,7 +579,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
       .replaceAll('{{datetime}}', `${date} ${time}`)
       .replaceAll('{{datetimeDe}}', `${weekday}, ${dateDe} um ${time}`)
       .replaceAll('{{adminFoodsharingId}}', adminFoodsharingId)
-      .replaceAll('{{adminProfileUrl}}', adminFoodsharingId ? `https://foodsharing.de/user/${adminFoodsharingId}/profile` : '')
+      .replaceAll('{{adminProfileUrl}}', adminFoodsharingId ? `https://foodsharing.network/user/${adminFoodsharingId}/profile` : '')
     ).join('\n\n---\n\n');
   }
 
