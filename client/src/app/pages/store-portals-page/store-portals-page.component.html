@@ -4,9 +4,37 @@
     <p class="portals-intro">{{ i18n.t('storePortals.intro') }}</p>
 
     @if (loading()) {
-      <div class="skeleton-stack" appSkeletonRegion>
-        <app-skeleton width="100%" height="4rem" />
-        <app-skeleton width="100%" height="4rem" />
+      <!-- Same layout as the loaded list: account bar, then stores with link and actions. -->
+      <div appSkeletonRegion>
+        <div class="portals-account">
+          <app-skeleton width="16rem" height="0.9rem" />
+          <app-skeleton width="6rem" height="0.9rem" />
+        </div>
+        <ul class="portals-list">
+          @for (store of [1, 2]; track store) {
+            <li class="portals-store">
+              <div class="portals-store__head">
+                <div>
+                  <app-skeleton shape="title" width="11rem" height="1.05rem" />
+                  <app-skeleton width="17rem" height="0.75rem" />
+                </div>
+              </div>
+              @if (store === 1) {
+                <div class="portals-link">
+                  <app-skeleton class="portals-skeleton__link" width="100%" height="2.1rem" />
+                  <app-skeleton shape="button" width="9rem" height="2.2rem" />
+                </div>
+                <div class="portals-store__actions">
+                  <app-skeleton shape="button" width="6rem" height="2rem" />
+                  <app-skeleton shape="button" width="5rem" height="2rem" />
+                  <app-skeleton shape="circle" width="2rem" height="2rem" />
+                </div>
+              } @else {
+                <app-skeleton shape="button" width="9rem" height="2.2rem" />
+              }
+            </li>
+          }
+        </ul>
       </div>
     }
 

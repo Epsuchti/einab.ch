@@ -500,6 +500,20 @@
   gap: 0.6rem;
 }
 
+.portal-skeleton__header {
+  margin-bottom: 1rem;
+}
+
+.portal-skeleton__sync,
+.portal-skeleton__day {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.portal-tabs app-skeleton {
+  flex: 1 1 0;
+}
+
 @media (max-width: 720px) {
   .portal-pickup {
     grid-template-columns: 3.4rem minmax(0, 1fr);

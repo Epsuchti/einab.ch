@@ -47,8 +47,16 @@ public class StorePortal extends BaseEntity {
     @Column(name = "generated_until")
     private LocalDate generatedUntil;
 
+    /** When {@link #calendarIntervalSeconds} was last read from Foodsharing. */
+    @Column(name = "calendar_interval_checked_at")
+    private Instant calendarIntervalCheckedAt;
+
     @Column(name = "last_sync_at")
     private Instant lastSyncAt;
+
+    /** When the portal next has work on Foodsharing (a date opens, a retry, the daily check); null means now. */
+    @Column(name = "next_sync_at")
+    private Instant nextSyncAt;
 
     @Column(name = "last_sync_error", length = 2000)
     private String lastSyncError;

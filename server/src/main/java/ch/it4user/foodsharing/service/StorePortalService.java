@@ -209,7 +209,10 @@ public class StorePortalService {
     }
 
     public DetailView ownerDetail(UUID portalId) {
-        return ownerChange(portalId, (portal, owner) -> detail(portal, StorePortalActor.OWNER));
+        return ownerChange(portalId, (portal, owner) -> {
+            syncService.refreshIfStale(portal);
+            return detail(portal, StorePortalActor.OWNER);
+        });
     }
 
     public DetailView ownerMessage(UUID portalId, String body) {
@@ -253,6 +256,7 @@ public class StorePortalService {
     public DetailView storeDetail(String token) {
         return storeChange(token, portal -> {
             portal.setLastPortalAccessAt(Instant.now());
+            syncService.refreshIfStale(portal);
             return null;
         }, false);
     }

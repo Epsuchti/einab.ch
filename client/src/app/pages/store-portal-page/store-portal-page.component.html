@@ -1,12 +1,56 @@
 <section class="page-shell portal">
   @if (loading() && !portal()) {
+    <!-- Same layout as the loaded page: header, fact tiles, sync line, tabs and a few days with pickups. -->
     <p-card class="page-card--flat" appSkeletonRegion>
-      <div class="skeleton-stack">
-        <app-skeleton shape="title" width="14rem" height="1.4rem" />
-        <app-skeleton width="20rem" height="0.8rem" />
-        <app-skeleton width="100%" height="3rem" />
-        <app-skeleton width="100%" height="3rem" />
+      <div class="portal-header portal-skeleton__header">
+        <div class="portal-header__title">
+          <app-skeleton shape="title" width="15rem" height="1.5rem" />
+          <app-skeleton width="18rem" height="0.8rem" />
+        </div>
+        <app-skeleton shape="button" width="9rem" height="2.2rem" />
       </div>
+      <div class="portal-facts">
+        @for (fact of [1, 2, 3, 4]; track fact) {
+          <div class="portal-fact">
+            <app-skeleton shape="title" width="3.5rem" height="1.3rem" />
+            <app-skeleton width="8rem" height="0.75rem" />
+          </div>
+        }
+      </div>
+      <app-skeleton class="portal-skeleton__sync" width="13rem" height="0.8rem" />
+      <div class="portal-tabs">
+        @for (tab of [1, 2, 3, 4]; track tab) {
+          <app-skeleton shape="pill" width="100%" height="2.2rem" />
+        }
+      </div>
+      <div class="portal-toolbar">
+        <app-skeleton width="22rem" height="0.8rem" />
+        <app-skeleton shape="button" width="11rem" height="2.4rem" />
+      </div>
+      @for (day of [1, 2, 3]; track day) {
+        <section class="portal-day">
+          <app-skeleton class="portal-skeleton__day" shape="title" width="8rem" height="1rem" />
+          <ul class="portal-pickups">
+            <li class="portal-pickup">
+              <app-skeleton shape="title" width="3.2rem" height="1.3rem" />
+              <div class="portal-pickup__main">
+                <div class="portal-pickup__line">
+                  <app-skeleton width="7rem" height="0.9rem" />
+                  <app-skeleton shape="pill" width="4rem" height="0.45rem" />
+                  <app-skeleton shape="tag" width="6rem" height="1.3rem" />
+                </div>
+                @if (day === 1) {
+                  <app-skeleton width="16rem" height="0.75rem" />
+                }
+              </div>
+              <div class="portal-pickup__actions">
+                <app-skeleton shape="button" width="6.5rem" height="2rem" />
+                <app-skeleton shape="circle" width="2rem" height="2rem" />
+              </div>
+            </li>
+          </ul>
+        </section>
+      }
     </p-card>
   }
 

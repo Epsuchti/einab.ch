@@ -163,3 +163,13 @@ databaseChangeLog:
             columns:
               - column: {name: owner_read_messages_at, type: TIMESTAMP WITH TIME ZONE}
               - column: {name: store_read_messages_at, type: TIMESTAMP WITH TIME ZONE}
+  - changeSet:
+      id: 067-store-portal-sync-schedule
+      author: claude
+      changes:
+        # Foodsharing is only asked when a portal has work due (next_sync_at), not on every scheduler run.
+        - addColumn:
+            tableName: store_portals
+            columns:
+              - column: {name: next_sync_at, type: TIMESTAMP WITH TIME ZONE}
+              - column: {name: calendar_interval_checked_at, type: TIMESTAMP WITH TIME ZONE}

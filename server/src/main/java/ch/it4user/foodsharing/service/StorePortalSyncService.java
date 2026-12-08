@@ -59,6 +59,10 @@ import org.springframework.web.client.HttpStatusCodeException;
  * message and the pickup on Foodsharing keeps its time with a comment about the new time (Foodsharing cannot move
  * sign-ups). When it moves further or is removed, the foodsavers are signed out with a message and the pickup is
  * cancelled; a moved pickup is created again at the new time.
+ *
+ * <p>Foodsharing is only asked when there is work: right after a change, when a pickup waiting for its date to open
+ * can be created ({@code nextSyncAt}), to retry a failure, when somebody opens the portal and the booked numbers are
+ * older than {@link #VIEW_REFRESH}, and once a day as a check. The release window is read once a day.
  */
 @Service
 public class StorePortalSyncService {
@@ -69,6 +73,11 @@ public class StorePortalSyncService {
     static final int MAX_SLOTS = 50;
     static final int MAX_DESCRIPTION_LENGTH = 100;
     private static final Duration DEFAULT_RELEASE_WINDOW = Duration.ofDays(28);
+    /** Booked numbers shown in the portal may be this old before opening it fetches them again. */
+    static final Duration VIEW_REFRESH = Duration.ofMinutes(15);
+    private static final Duration RETRY_AFTER_FAILURE = Duration.ofMinutes(30);
+    private static final Duration ROUTINE_CHECK = Duration.ofDays(1);
+    private static final Duration INTERVAL_CHECK = Duration.ofDays(1);
     private static final DateTimeFormatter MESSAGE_DATE = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy 'um' HH:mm 'Uhr'", Locale.GERMAN).withZone(ZONE);
     private static final DateTimeFormatter MESSAGE_TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN).withZone(ZONE);
     private static final DateTimeFormatter COMMENT_DATE_TIME = DateTimeFormatter.ofPattern("d.M. HH:mm", Locale.GERMAN).withZone(ZONE);
@@ -82,6 +91,7 @@ public class StorePortalSyncService {
     private final StorePortalActivityLog activityLog;
     private final TransactionTemplate transaction;
     private final Map<UUID, ReentrantLock> locks = new ConcurrentHashMap<>();
+    private final Set<UUID> queued = ConcurrentHashMap.newKeySet();
     private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "store-portal-sync");
         thread.setDaemon(true);
@@ -120,9 +130,11 @@ public class StorePortalSyncService {
         }
     }
 
-    /** Starts a sync of the portal in the background, e.g. right after the store changed something. */
+    /** Starts a sync of the portal in the background, e.g. right after the store changed something; at most one waits. */
     public void syncSoon(UUID portalId) {
+        if (!queued.add(portalId)) return;
         executor.submit(() -> {
+            queued.remove(portalId);
             try {
                 sync(portalId);
             } catch (RuntimeException exception) {
@@ -131,18 +143,29 @@ public class StorePortalSyncService {
         });
     }
 
-    @Scheduled(initialDelayString = "${app.store-portal.initial-delay-ms:90000}", fixedDelayString = "${app.store-portal.interval-ms:600000}")
+    /** Syncs the portals that have work due; the others cost no Foodsharing request. */
+    @Scheduled(initialDelayString = "${app.store-portal.initial-delay-ms:90000}", fixedDelayString = "${app.store-portal.interval-ms:300000}")
     public void scheduledSync() {
+        List<UUID> due = portalRepository.findIdsDueForSync(Instant.now());
+        if (due.isEmpty()) return;
         if (availability.isDown()) {
             log.debug("Store portal sync skipped: Foodsharing is down.");
             return;
         }
-        for (UUID portalId : portalRepository.findAll().stream().map(StorePortal::getId).toList()) {
+        for (UUID portalId : due) {
             try {
                 sync(portalId);
             } catch (RuntimeException exception) {
                 log.warn("Store portal {} sync failed: {}", portalId, exception.getMessage());
             }
+        }
+    }
+
+    /** Syncs in the background when the booked numbers are older than {@link #VIEW_REFRESH}, e.g. on opening the portal. */
+    public void refreshIfStale(StorePortal portal) {
+        Instant last = portal.getLastSyncAt();
+        if (last == null || last.isBefore(Instant.now().minus(VIEW_REFRESH))) {
+            syncSoon(portal.getId());
         }
     }
 
@@ -157,6 +180,7 @@ public class StorePortalSyncService {
                 transaction.executeWithoutResult(status -> portalRepository.findById(portalId).ifPresent(portal -> {
                     portal.setLastSyncError(truncate(message, 2000));
                     portal.setLastSyncAt(Instant.now());
+                    portal.setNextSyncAt(Instant.now().plus(RETRY_AFTER_FAILURE));
                 }));
             }
             return null;
@@ -167,9 +191,8 @@ public class StorePortalSyncService {
         Instant now = Instant.now();
         extendCalendar(portal, LocalDate.now(ZONE));
         FoodsharingAdminConnection connection = requireConnection(portal);
-        long intervalSeconds = client.calendarIntervalSeconds(connection, portal.getStoreId());
-        portal.setCalendarIntervalSeconds(intervalSeconds);
-        Instant releasedUntil = now.plus(intervalSeconds > 0 ? Duration.ofSeconds(intervalSeconds) : DEFAULT_RELEASE_WINDOW);
+        Duration releaseWindow = releaseWindow(portal, connection, now);
+        Instant releasedUntil = now.plus(releaseWindow);
         Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing = new HashMap<>();
         client.storePickups(connection, portal.getStoreId()).forEach(pickup -> onFoodsharing.put(pickup.date(), pickup));
 
@@ -193,6 +216,38 @@ public class StorePortalSyncService {
         }
         portal.setLastSyncAt(now);
         portal.setLastSyncError(failed == 0 ? null : failed + " Abholung(en) konnten nicht an Foodsharing übertragen werden.");
+        portal.setNextSyncAt(nextSyncAt(pickups, releaseWindow, now));
+    }
+
+    /** The store's release window ({@code calendarInterval}), read from Foodsharing at most once a day. */
+    private Duration releaseWindow(StorePortal portal, FoodsharingAdminConnection connection, Instant now) {
+        Instant checked = portal.getCalendarIntervalCheckedAt();
+        if (portal.getCalendarIntervalSeconds() == null || checked == null || checked.isBefore(now.minus(INTERVAL_CHECK))) {
+            portal.setCalendarIntervalSeconds(client.calendarIntervalSeconds(connection, portal.getStoreId()));
+            portal.setCalendarIntervalCheckedAt(now);
+        }
+        long seconds = portal.getCalendarIntervalSeconds();
+        return seconds > 0 ? Duration.ofSeconds(seconds) : DEFAULT_RELEASE_WINDOW;
+    }
+
+    /**
+     * When the portal next has work on Foodsharing: the moment a waiting pickup's date opens, a retry after a failure,
+     * or else the daily check.
+     */
+    static Instant nextSyncAt(List<StorePortalPickup> pickups, Duration releaseWindow, Instant now) {
+        Instant next = now.plus(ROUTINE_CHECK);
+        for (StorePortalPickup pickup : pickups) {
+            if (!isOpen(pickup, now)) continue;
+            Instant candidate = switch (pickup.getSyncStatus()) {
+                case WAITING_FOR_RELEASE -> pickup.getPickupDate().minus(releaseWindow);
+                case FAILED, PENDING -> now.plus(RETRY_AFTER_FAILURE);
+                default -> null;
+            };
+            if (candidate == null) continue;
+            if (candidate.isBefore(now.plus(Duration.ofMinutes(1)))) candidate = now.plus(Duration.ofMinutes(1));
+            if (candidate.isBefore(next)) next = candidate;
+        }
+        return next;
     }
 
     /** A pickup still needs work: its own or its Foodsharing date lies ahead. */
