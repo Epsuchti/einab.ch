@@ -28,7 +28,7 @@ type PageErrorKind = 'offline' | 'unreachable' | 'server' | 'notFound' | 'denied
       @if (kind() === 'server' || kind() === 'other') {
         <p class="page-error__support">
           {{ i18n.t('pageError.supportHint') }}
-          <a href="https://foodsharing.de/user/420344/profile" target="_blank" rel="noopener">{{ i18n.t('footer.support') }}</a>
+          <a href="https://foodsharing.network/user/420344/profile" target="_blank" rel="noopener">{{ i18n.t('footer.support') }}</a>
         </p>
       }
     </section>
