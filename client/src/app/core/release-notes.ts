@@ -19,7 +19,7 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    version: '80',
+    version: '81',
     createdAt: '2026-12-08T00:45:00+01:00',
     changes: {
       de: [
@@ -36,6 +36,24 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         'Neu: Firmeportal. Wer uf Foodsharing für en Betrieb verantwortlich isch, cha em Personal en Link geh. Dänn leit de Betrieb sälber fescht, wänn und mit wie vill Plätz abgholt wird, und cha Abholige verschiebe, hinzuefüege oder entferne, z. B. a Fiirtäg.',
         'D Änderige werded automatisch uf Foodsharing übernoh. Iitreiti Foodsaver*inne überchömed e Nachricht mit em Grund; s Personal gseht nur, wie vill Plätz buecht sind, nöd vo wem.',
         'Im Portal git’s es Aktivitätsprotokoll und en Chat zwüsche Betrieb und verantwortlicher Person. De Link cha jederziit widerrüeft oder neu erstellt werde.'
+      ]
+    }
+  },
+  {
+    version: '80',
+    createdAt: '2026-12-07T22:43:00+01:00',
+    changes: {
+      de: [
+        'Abholungen, die Erfahrung im Betrieb brauchen: Eine bestätigte Abholung im gleichen Betrieb, die vorher stattfindet, zählt jetzt als Erfahrung, auch wenn sie noch bevorsteht.',
+        'Wer sich also diese Woche zum ersten Mal einträgt, kann sich schon jetzt für eine spätere Abholung eintragen.'
+      ],
+      en: [
+        'Pickups that need experience in the store: a confirmed pickup in the same store that comes earlier now counts as experience, even if it is still coming up.',
+        'So if your first pickup is this week, you can already sign up for a later one.'
+      ],
+      gws: [
+        'Abholige, wo Erfahrig im Betrieb bruuched: E bestätigti Abholig im gliiche Betrieb, wo vorher isch, zellt jetzt als Erfahrig, au wänn sie no bevorstaht.',
+        'Wänn du dich also die Wuche s erschte Mal iitreisch, chasch dich scho jetzt für e spöteri Abholig iitrage.'
       ]
     }
   },
