@@ -19,6 +19,21 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '82',
+    createdAt: '2026-12-08T13:05:00+01:00',
+    changes: {
+      de: [
+        'Die Bezirk-Einstellungen im Admin-Bereich sind jetzt in Gruppen aufgeteilt: Fairteiler-Reinigung, Kategorien, Buchungen und Daten von foodsharing.de. So findest du schneller, was du suchst.'
+      ],
+      en: [
+        'The district settings in the admin area are now split into groups: Fairteiler cleaning, categories, bookings and data from foodsharing.de, so you find what you are looking for faster.'
+      ],
+      gws: [
+        'D Bezirk-Iistellige im Admin-Bereich sind jetzt i Gruppe ufteilt: Fairteiler putze, Kategorie, Buechige und Date vo foodsharing.de. So findsch schneller, was du suechsch.'
+      ]
+    }
+  },
+  {
     version: '81',
     createdAt: '2026-12-08T12:11:00+01:00',
     changes: {

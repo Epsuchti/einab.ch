@@ -948,74 +948,80 @@
           <app-skeleton shape="button" width="8rem" />
         </div>
       } @else {
-      <div class="stack-form">
-        <label>
-          {{ i18n.t('admin.cleaningStoreId') }}
-          <p-inputNumber
-            [ngModel]="cleaningStoreId()"
-            (ngModelChange)="cleaningStoreId.set($event)"
-            [useGrouping]="false"
-            [min]="1"
-            [placeholder]="i18n.t('admin.cleaningStoreIdPlaceholder')"
-          >
-          </p-inputNumber>
-        </label>
-        <label>
-          {{ i18n.t('admin.cleaningPeriodMonths') }}
-          <p-inputNumber
-            [ngModel]="cleaningPeriodMonths()"
-            (ngModelChange)="cleaningPeriodMonths.set($event)"
-            [useGrouping]="false"
-            [min]="1"
-            [max]="60"
-            [suffix]="' ' + i18n.t('admin.cleaningPeriodMonthsUnit')"
-          >
-          </p-inputNumber>
-        </label>
-        <small>{{ i18n.t('admin.cleaningPeriodMonthsHint') }}</small>
-        <label>
-          {{ i18n.t('admin.cleaningMinFreeSlots') }}
-          <p-inputNumber
-            [ngModel]="cleaningMinFreeSlots()"
-            (ngModelChange)="cleaningMinFreeSlots.set($event)"
-            [useGrouping]="false"
-            [min]="0"
-            [max]="100"
-          >
-          </p-inputNumber>
-        </label>
-        <small>{{ i18n.t('admin.cleaningMinFreeSlotsHint') }}</small>
-        <label>
-          {{ i18n.t('admin.cleaningNewMemberReminderMonths') }}
-          <p-inputNumber
-            [ngModel]="cleaningNewMemberReminderMonths()"
-            (ngModelChange)="cleaningNewMemberReminderMonths.set($event)"
-            [useGrouping]="false"
-            [min]="0"
-            [max]="60"
-            [suffix]="' ' + i18n.t('admin.cleaningPeriodMonthsUnit')"
-          >
-          </p-inputNumber>
-        </label>
-        <small>{{ i18n.t('admin.cleaningNewMemberReminderMonthsHint') }}</small>
-        <fieldset class="admin-category-settings">
-          <legend>{{ i18n.t('admin.enabledCategories') }}</legend>
-          <small>{{ i18n.t('admin.enabledCategoriesHint') }}</small>
-          <div class="admin-category-settings__list">
-            @for (option of allCategoryOptions; track option.value) {
-              <label class="admin-booking-settings__toggle">
-                <p-checkbox
-                  [binary]="true"
-                  [ngModel]="!disabledCategories().includes(option.value)"
-                  (onChange)="toggleEnabledCategory(option.value, $event.checked)"
-                >
-                </p-checkbox>
-                <span>{{ option.label }}</span>
-              </label>
-            }
-          </div>
+      <div class="stack-form admin-settings-groups">
+        <fieldset class="admin-settings-group">
+          <legend><i class="pi pi-sparkles" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.cleaning') }}</legend>
+          <p class="admin-settings-group__intro">{{ i18n.t('admin.settingsGroup.cleaningHint') }}</p>
+          <label>
+            {{ i18n.t('admin.cleaningStoreId') }}
+            <p-inputNumber
+              [ngModel]="cleaningStoreId()"
+              (ngModelChange)="cleaningStoreId.set($event)"
+              [useGrouping]="false"
+              [min]="1"
+              [placeholder]="i18n.t('admin.cleaningStoreIdPlaceholder')"
+            >
+            </p-inputNumber>
+          </label>
+          <label>
+            {{ i18n.t('admin.cleaningPeriodMonths') }}
+            <p-inputNumber
+              [ngModel]="cleaningPeriodMonths()"
+              (ngModelChange)="cleaningPeriodMonths.set($event)"
+              [useGrouping]="false"
+              [min]="1"
+              [max]="60"
+              [suffix]="' ' + i18n.t('admin.cleaningPeriodMonthsUnit')"
+            >
+            </p-inputNumber>
+          </label>
+          <small>{{ i18n.t('admin.cleaningPeriodMonthsHint') }}</small>
+          <label>
+            {{ i18n.t('admin.cleaningMinFreeSlots') }}
+            <p-inputNumber
+              [ngModel]="cleaningMinFreeSlots()"
+              (ngModelChange)="cleaningMinFreeSlots.set($event)"
+              [useGrouping]="false"
+              [min]="0"
+              [max]="100"
+            >
+            </p-inputNumber>
+          </label>
+          <small>{{ i18n.t('admin.cleaningMinFreeSlotsHint') }}</small>
+          <label>
+            {{ i18n.t('admin.cleaningNewMemberReminderMonths') }}
+            <p-inputNumber
+              [ngModel]="cleaningNewMemberReminderMonths()"
+              (ngModelChange)="cleaningNewMemberReminderMonths.set($event)"
+              [useGrouping]="false"
+              [min]="0"
+              [max]="60"
+              [suffix]="' ' + i18n.t('admin.cleaningPeriodMonthsUnit')"
+            >
+            </p-inputNumber>
+          </label>
+          <small>{{ i18n.t('admin.cleaningNewMemberReminderMonthsHint') }}</small>
         </fieldset>
-        <div class="admin-booking-settings">
+
+        <fieldset class="admin-settings-group">
+          <legend><i class="pi pi-tags" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.categories') }}</legend>
+          <div class="admin-settings-group__field">
+            <span class="admin-settings-group__label">{{ i18n.t('admin.enabledCategories') }}</span>
+            <div class="admin-category-settings__list" role="group" [attr.aria-label]="i18n.t('admin.enabledCategories')">
+              @for (option of allCategoryOptions; track option.value) {
+                <label class="admin-booking-settings__toggle">
+                  <p-checkbox
+                    [binary]="true"
+                    [ngModel]="!disabledCategories().includes(option.value)"
+                    (onChange)="toggleEnabledCategory(option.value, $event.checked)"
+                  >
+                  </p-checkbox>
+                  <span>{{ option.label }}</span>
+                </label>
+              }
+            </div>
+          </div>
+          <small>{{ i18n.t('admin.enabledCategoriesHint') }}</small>
           <label>
             {{ i18n.t('admin.ignoredCategories') }}
             <p-multiselect
@@ -1029,6 +1035,10 @@
             >
             </p-multiselect>
           </label>
+        </fieldset>
+
+        <fieldset class="admin-settings-group">
+          <legend><i class="pi pi-calendar" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.bookings') }}</legend>
           <label class="admin-booking-settings__toggle">
             <p-checkbox
               [binary]="true"
@@ -1056,16 +1066,6 @@
             </p-checkbox>
             <span>{{ i18n.t('admin.requireFairteilerVisitByThirdEinAb') }}</span>
           </label>
-          <label class="admin-booking-settings__toggle">
-            <p-checkbox
-              [binary]="true"
-              [ngModel]="useFoodsharingUserInfoApi()"
-              (onChange)="useFoodsharingUserInfoApi.set($event.checked)"
-            >
-            </p-checkbox>
-            <span>{{ i18n.t('admin.useFoodsharingUserInfoApi') }}</span>
-          </label>
-          <small>{{ i18n.t('admin.useFoodsharingUserInfoApiHint') }}</small>
           <label>
             {{ i18n.t('admin.maxActiveBookingsPerUser') }}
             <p-inputNumber
@@ -1090,7 +1090,22 @@
             </p-inputNumber>
           </label>
           <small>{{ i18n.t('admin.pickupEinAbLeadMinutesHint') }}</small>
-        </div>
+        </fieldset>
+
+        <fieldset class="admin-settings-group">
+          <legend><i class="pi pi-id-card" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.foodsharing') }}</legend>
+          <label class="admin-booking-settings__toggle">
+            <p-checkbox
+              [binary]="true"
+              [ngModel]="useFoodsharingUserInfoApi()"
+              (onChange)="useFoodsharingUserInfoApi.set($event.checked)"
+            >
+            </p-checkbox>
+            <span>{{ i18n.t('admin.useFoodsharingUserInfoApi') }}</span>
+          </label>
+          <small>{{ i18n.t('admin.useFoodsharingUserInfoApiHint') }}</small>
+        </fieldset>
+
         <div class="dialog-actions admin-sticky-actions">
           <button pButton type="button" icon="pi pi-save" [label]="i18n.t('admin.saveRules')" [loading]="settingsSaving()" (click)="saveBezirkSettings()"></button>
         </div>
