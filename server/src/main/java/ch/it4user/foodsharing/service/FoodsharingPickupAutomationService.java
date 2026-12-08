@@ -2908,7 +2908,7 @@ public class FoodsharingPickupAutomationService {
     private String renderAdvertisement(String template, Instant pickupDate, String adminFoodsharingId) {
         var zdt = pickupDate.atZone(SWISS_ZONE);
         String normalizedAdminFoodsharingId = adminFoodsharingId == null ? "" : adminFoodsharingId.trim();
-        String adminProfileUrl = normalizedAdminFoodsharingId.isBlank() ? "" : "https://foodsharing.de/user/" + normalizedAdminFoodsharingId + "/profile";
+        String adminProfileUrl = normalizedAdminFoodsharingId.isBlank() ? "" : "https://foodsharing.network/user/" + normalizedAdminFoodsharingId + "/profile";
         String time = zdt.toLocalTime().truncatedTo(ChronoUnit.MINUTES).toString();
         String dateDe = zdt.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMAN));
         String weekday = zdt.format(DateTimeFormatter.ofPattern("EEEE", Locale.GERMAN));
