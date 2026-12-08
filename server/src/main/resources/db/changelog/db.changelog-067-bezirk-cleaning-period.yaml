@@ -3,7 +3,7 @@ databaseChangeLog:
       id: 067-bezirk-cleaning-period
       author: claude
       changes:
-        # Cleaning rule period per Bezirk (previously the global app.foodsharing.automation.cleaning-back-check-months=12).
+        # Cleaning rule settings per Bezirk (previously global: back-check 12 months, 4 free slots, reminder after 6 months).
         - addColumn:
             tableName: bezirke
             columns:
@@ -11,5 +11,17 @@ databaseChangeLog:
                   name: cleaning_period_months
                   type: INT
                   defaultValueNumeric: 12
+                  constraints:
+                    nullable: false
+              - column:
+                  name: cleaning_min_free_slots
+                  type: INT
+                  defaultValueNumeric: 4
+                  constraints:
+                    nullable: false
+              - column:
+                  name: cleaning_new_member_reminder_months
+                  type: INT
+                  defaultValueNumeric: 6
                   constraints:
                     nullable: false

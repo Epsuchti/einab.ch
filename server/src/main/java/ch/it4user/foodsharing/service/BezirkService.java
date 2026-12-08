@@ -179,6 +179,8 @@ public class BezirkService {
     public Bezirk updateSettings(String slug,
                                  Long cleaningStoreId,
                                  Integer cleaningPeriodMonths,
+                                 Integer cleaningMinFreeSlots,
+                                 Integer cleaningNewMemberReminderMonths,
                                  Boolean preventDuplicateTeacherBookings,
                                  Boolean preventDuplicateCategoryBookings,
                                  Integer maxActiveBookingsPerUser,
@@ -207,6 +209,14 @@ public class BezirkService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Cleaning period must be between 1 and 60 months."));
         }
+        if (cleaningMinFreeSlots != null && (cleaningMinFreeSlots < 0 || cleaningMinFreeSlots > 100)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("Minimum free cleaning slots must be between 0 and 100."));
+        }
+        if (cleaningNewMemberReminderMonths != null && (cleaningNewMemberReminderMonths < 0 || cleaningNewMemberReminderMonths > 60)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("New member reminder must be between 0 and 60 months."));
+        }
         if (maxActiveBookingsPerUser != null && maxActiveBookingsPerUser < 1) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Maximum active bookings per user must be positive."));
@@ -224,6 +234,12 @@ public class BezirkService {
         bezirk.setCleaningStoreId(cleaningStoreId);
         if (cleaningPeriodMonths != null) {
             bezirk.setCleaningPeriodMonths(cleaningPeriodMonths);
+        }
+        if (cleaningMinFreeSlots != null) {
+            bezirk.setCleaningMinFreeSlots(cleaningMinFreeSlots);
+        }
+        if (cleaningNewMemberReminderMonths != null) {
+            bezirk.setCleaningNewMemberReminderMonths(cleaningNewMemberReminderMonths);
         }
         if (preventDuplicateTeacherBookings != null) {
             bezirk.setPreventDuplicateTeacherBookings(preventDuplicateTeacherBookings);

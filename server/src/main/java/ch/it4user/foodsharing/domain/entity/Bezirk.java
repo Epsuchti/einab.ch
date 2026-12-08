@@ -36,6 +36,14 @@ public class Bezirk extends BaseEntity {
     @Column(name = "cleaning_period_months", nullable = false)
     private int cleaningPeriodMonths = 12;
 
+    /** Cleaning rule: below this many free future cleaning slots a pickup is kept (with a reminder) instead of declined. */
+    @Column(name = "cleaning_min_free_slots", nullable = false)
+    private int cleaningMinFreeSlots = 4;
+
+    /** Cleaning rule: newly verified members get a reminder once they have been verified this many months. */
+    @Column(name = "cleaning_new_member_reminder_months", nullable = false)
+    private int cleaningNewMemberReminderMonths = 6;
+
     @Column(nullable = false)
     private boolean preventDuplicateTeacherBookings = true;
 

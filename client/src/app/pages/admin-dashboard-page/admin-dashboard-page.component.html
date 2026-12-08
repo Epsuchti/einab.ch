@@ -973,6 +973,31 @@
           </p-inputNumber>
         </label>
         <small>{{ i18n.t('admin.cleaningPeriodMonthsHint') }}</small>
+        <label>
+          {{ i18n.t('admin.cleaningMinFreeSlots') }}
+          <p-inputNumber
+            [ngModel]="cleaningMinFreeSlots()"
+            (ngModelChange)="cleaningMinFreeSlots.set($event)"
+            [useGrouping]="false"
+            [min]="0"
+            [max]="100"
+          >
+          </p-inputNumber>
+        </label>
+        <small>{{ i18n.t('admin.cleaningMinFreeSlotsHint') }}</small>
+        <label>
+          {{ i18n.t('admin.cleaningNewMemberReminderMonths') }}
+          <p-inputNumber
+            [ngModel]="cleaningNewMemberReminderMonths()"
+            (ngModelChange)="cleaningNewMemberReminderMonths.set($event)"
+            [useGrouping]="false"
+            [min]="0"
+            [max]="60"
+            [suffix]="' ' + i18n.t('admin.cleaningPeriodMonthsUnit')"
+          >
+          </p-inputNumber>
+        </label>
+        <small>{{ i18n.t('admin.cleaningNewMemberReminderMonthsHint') }}</small>
         <fieldset class="admin-category-settings">
           <legend>{{ i18n.t('admin.enabledCategories') }}</legend>
           <small>{{ i18n.t('admin.enabledCategoriesHint') }}</small>
