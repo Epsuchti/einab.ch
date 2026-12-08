@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '81',
+    createdAt: '2026-12-08T12:11:00+01:00',
+    changes: {
+      de: [
+        'Jeder Bezirk kann jetzt in den Bezirk-Einstellungen selbst festlegen, in welchem Zeitraum Mitglieder einmal einen Fairteiler reinigen müssen. Standard sind 12 Monate.',
+        'Ebenfalls pro Bezirk einstellbar: ab wie vielen freien Reinigungsslots trotz fehlender Reinigung keine Ausnahme mehr gemacht wird (Standard 4) und nach wie vielen Monaten neue Mitglieder an die Reinigung erinnert werden (Standard 6).'
+      ],
+      en: [
+        'Each district can now set in its district settings how often members need to clean a Fairteiler. The default is once every 12 months.',
+        'Also per district: below how many free cleaning slots people may keep a pickup despite a missing cleaning (default 4), and after how many months new members are reminded to clean (default 6).'
+      ],
+      gws: [
+        'Jede Bezirk chan jetzt i de Bezirk-Iistellige sälber feschtlege, i welem Ziitruum Mitglieder emal en Fairteiler putze müend. Standard sind 12 Mönet.',
+        'Au pro Bezirk iistellbar: unter wie vill freie Putzslots mer trotz fehlender Putzete i de Abholig bliibe chan (Standard 4) und nach wie vill Mönet neui Mitglieder a s Putze erinneret werded (Standard 6).'
+      ]
+    }
+  },
+  {
     version: '80',
     createdAt: '2026-12-07T22:43:00+01:00',
     changes: {

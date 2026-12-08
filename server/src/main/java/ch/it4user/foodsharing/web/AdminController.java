@@ -396,6 +396,9 @@ public class AdminController implements AdminApi {
         Bezirk bezirk = bezirkService.updateSettings(
                         bezirkSlug,
                         updateBezirkRequest.getCleaningStoreId(),
+                        updateBezirkRequest.getCleaningPeriodMonths(),
+                        updateBezirkRequest.getCleaningMinFreeSlots(),
+                        updateBezirkRequest.getCleaningNewMemberReminderMonths(),
                         updateBezirkRequest.getPreventDuplicateTeacherBookings(),
                         updateBezirkRequest.getPreventDuplicateCategoryBookings(),
                         updateBezirkRequest.getMaxActiveBookingsPerUser(),

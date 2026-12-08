@@ -73,7 +73,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class FoodsharingPickupAutomationService {
     private static final ZoneId SWISS_ZONE = ZoneId.of("Europe/Zurich");
-    private static final long CLEANING_NEW_USER_MESSAGE_AFTER_MONTHS = 6;
     private static final int MAXIMUM_LINKED_STORES = 2;
     private static final int MAXIMUM_STORES_PER_LINK = 5;
     private static final int MINIMUM_LINKED_STORE_GRACE_MINUTES = 20;
@@ -1827,7 +1826,7 @@ public class FoodsharingPickupAutomationService {
             if (cleaningStoreId == null) {
                 reasons.add(userMessage("message.automation.no-cleaning-store", a.getBezirk().getName()));
             } else {
-                long backCheckMonths = Math.max(0, appProperties.getFoodsharing().getAutomation().getCleaningBackCheckMonths());
+                long backCheckMonths = Math.max(1, a.getBezirk().getCleaningPeriodMonths());
                 Instant cleaningThreshold = now.atZone(SWISS_ZONE).minusMonths(backCheckMonths).toInstant();
                 List<FoodsharingPickupModels.StoreMember> cleaningMembers = storeMembers(a.getAdminConnection(), cleaningStoreId);
                 Instant lastCleaning = cleaningMembers.stream()
@@ -1866,7 +1865,7 @@ public class FoodsharingPickupAutomationService {
                                 ? userMessage("message.automation.no-cleaning-yet")
                                 : userMessage("message.automation.cleaning-override-last-cleaning", formatSwissDateTime(lastCleaning));
                         cleaningOverrideMessage = userMessage("message.automation.cleaning-override", firstName(userName), formatSwissDateTime(pickupDate), a.getStoreName(), monthSuffix(backCheckMonths), cleaningHistory, freeCleaningSlots, openCleaningSlots, cleaningStoreUrl);
-                        if (freeCleaningSlots < appProperties.getFoodsharing().getAutomation().getMinimumFreeCleaningSlots()) {
+                        if (freeCleaningSlots < a.getBezirk().getCleaningMinFreeSlots()) {
                             reasons.add(cleaningOverrideMessage);
                         } else {
                             String historyText;
@@ -1879,7 +1878,7 @@ public class FoodsharingPickupAutomationService {
                             reasons.add(userMessage("message.automation.cleaning-required", monthSuffix(backCheckMonths), historyText, openCleaningSlots, monthSuffix(backCheckMonths), cleaningStoreUrl));
                         }
                     } else if (!userInfo.verificationDate().atZone(SWISS_ZONE)
-                            .plusMonths(CLEANING_NEW_USER_MESSAGE_AFTER_MONTHS).toInstant().isAfter(now)) {
+                            .plusMonths(Math.max(0, a.getBezirk().getCleaningNewMemberReminderMonths())).toInstant().isAfter(now)) {
                         cleaningOverrideMessage = userMessage("message.automation.cleaning-new-user", firstName(userName), formatSwissDateTime(pickupDate), a.getStoreName(), monthSuffix(backCheckMonths), formatSwissDateTime(userInfo.verificationDate()), formatSwissDateTime(userInfo.verificationDate().atZone(SWISS_ZONE).plusMonths(backCheckMonths).toInstant()), cleaningStoreUrl);
                         reasons.add(cleaningOverrideMessage);
                     }

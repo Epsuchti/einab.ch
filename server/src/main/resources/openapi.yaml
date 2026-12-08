@@ -3543,12 +3543,27 @@ components:
       allOf:
         - $ref: '#/components/schemas/BezirkResponse'
         - type: object
-          required: [preventDuplicateTeacherBookings, preventDuplicateCategoryBookings, maxActiveBookingsPerUser, requireFairteilerVisitByThirdEinAb, useFoodsharingUserInfoApi, foodsharingMessagingConfigured, userInfoSourceConfigured]
+          required: [cleaningPeriodMonths, cleaningMinFreeSlots, cleaningNewMemberReminderMonths, preventDuplicateTeacherBookings, preventDuplicateCategoryBookings, maxActiveBookingsPerUser, requireFairteilerVisitByThirdEinAb, useFoodsharingUserInfoApi, foodsharingMessagingConfigured, userInfoSourceConfigured]
           properties:
             cleaningStoreId:
               type: integer
               format: int64
               nullable: true
+            cleaningPeriodMonths:
+              type: integer
+              minimum: 1
+              maximum: 60
+              description: Cleaning rule period - members must have cleaned within this many months.
+            cleaningMinFreeSlots:
+              type: integer
+              minimum: 0
+              maximum: 100
+              description: Below this many free future cleaning slots, a pickup is kept with a reminder instead of declined.
+            cleaningNewMemberReminderMonths:
+              type: integer
+              minimum: 0
+              maximum: 60
+              description: Newly verified members get a cleaning reminder once they have been verified this many months. Always less than cleaningPeriodMonths.
             preventDuplicateTeacherBookings:
               type: boolean
             preventDuplicateCategoryBookings:
@@ -3679,6 +3694,18 @@ components:
           format: int64
           minimum: 1
           nullable: true
+        cleaningPeriodMonths:
+          type: integer
+          minimum: 1
+          maximum: 60
+        cleaningMinFreeSlots:
+          type: integer
+          minimum: 0
+          maximum: 100
+        cleaningNewMemberReminderMonths:
+          type: integer
+          minimum: 0
+          maximum: 60
         preventDuplicateTeacherBookings:
           type: boolean
         preventDuplicateCategoryBookings:
