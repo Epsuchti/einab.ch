@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -60,6 +61,7 @@ public class StorePortalService {
     private final StorePortalSyncService syncService;
     private final StorePortalActivityLog activityLog;
     private final TransactionTemplate transaction;
+    private final TransactionTemplate readOnlyTransaction;
 
     public StorePortalService(StorePortalRepository portalRepository, StorePortalWeeklySlotRepository weeklySlotRepository,
                               StorePortalPickupRepository pickupRepository, StorePortalActivityRepository activityRepository,
@@ -78,6 +80,8 @@ public class StorePortalService {
         this.syncService = syncService;
         this.activityLog = activityLog;
         this.transaction = new TransactionTemplate(transactionManager);
+        this.readOnlyTransaction = new TransactionTemplate(transactionManager);
+        this.readOnlyTransaction.setReadOnly(true);
     }
 
     // ---------------------------------------------------------------- responsible person
@@ -208,24 +212,23 @@ public class StorePortalService {
         });
     }
 
-    public DetailView ownerDetail(UUID portalId) {
-        return ownerChange(portalId, (portal, owner) -> {
-            syncService.refreshIfStale(portal);
-            return detail(portal, StorePortalActor.OWNER);
-        });
+    /** The portal for the responsible person; the chat counts as read when it is open. Never waits for a running sync. */
+    public DetailView ownerDetail(UUID portalId, boolean chatOpen) {
+        requireOwnedPortalId(portalId);
+        return view(portalId, chatOpen, StorePortalActor.OWNER);
     }
 
     public DetailView ownerMessage(UUID portalId, String body) {
         return ownerChange(portalId, (portal, owner) -> {
             saveMessage(portal, StorePortalActor.OWNER, owner.getName(), body);
-            return detail(portal, StorePortalActor.OWNER);
+            return detail(portal, StorePortalActor.OWNER, true);
         });
     }
 
     public DetailView ownerSync(UUID portalId) {
         requireOwnedPortalId(portalId);
         syncService.sync(portalId);
-        return ownerDetail(portalId);
+        return ownerDetail(portalId, false);
     }
 
     private <T> T ownerChange(UUID portalId, java.util.function.BiFunction<StorePortal, User, T> change) {
@@ -253,12 +256,29 @@ public class StorePortalService {
 
     // ---------------------------------------------------------------- store staff (secret link)
 
-    public DetailView storeDetail(String token) {
-        return storeChange(token, portal -> {
-            portal.setLastPortalAccessAt(Instant.now());
+    /** The portal for the store staff; the chat counts as read when it is open. Never waits for a running sync. */
+    public DetailView storeDetail(String token, boolean chatOpen) {
+        return view(requirePortalIdByToken(token), chatOpen, StorePortalActor.STORE);
+    }
+
+    /**
+     * Shows the portal. While a sync holds the portal (e.g. Foodsharing answers slowly), the page still loads, just
+     * without marking anything as read, instead of waiting for the sync and failing.
+     */
+    private DetailView view(UUID portalId, boolean chatOpen, StorePortalActor viewer) {
+        Optional<DetailView> locked = syncService.withPortalLockIfFree(portalId, () -> transaction.execute(status -> {
+            StorePortal portal = portalRepository.findById(portalId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, viewer == StorePortalActor.STORE ? ApiErrorCode.STORE_PORTAL_LINK_INVALID : ApiErrorCode.RESOURCE_NOT_FOUND));
+            if (viewer == StorePortalActor.STORE) portal.setLastPortalAccessAt(Instant.now());
             syncService.refreshIfStale(portal);
-            return null;
-        }, false);
+            return detail(portal, viewer, chatOpen);
+        }));
+        if (locked.isPresent()) return locked.get();
+        return readOnlyTransaction.execute(status -> {
+            StorePortal portal = portalRepository.findById(portalId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, viewer == StorePortalActor.STORE ? ApiErrorCode.STORE_PORTAL_LINK_INVALID : ApiErrorCode.RESOURCE_NOT_FOUND));
+            return detail(portal, viewer, false);
+        });
     }
 
     public DetailView saveWeeklySlots(String token, List<FoodsharingPickupApiClient.RegularPickupSlot> slots) {
@@ -310,7 +330,6 @@ public class StorePortalService {
             if (oldDate.equals(pickupDate) && changes.isEmpty()) {
                 return null;
             }
-            if (!oldDate.equals(pickupDate)) pickup.setNotifiedUserIds(null);
             pickup.setPickupDate(pickupDate);
             pickup.setTotalSlots(totalSlots);
             pickup.setDescription(StorePortalSyncService.emptyToNull(description));
@@ -368,24 +387,30 @@ public class StorePortalService {
         return storeChange(token, portal -> {
             saveMessage(portal, StorePortalActor.STORE, StorePortalSyncService.emptyToNull(authorName), body);
             return null;
-        }, false);
+        }, false, true);
     }
 
     public DetailView storeSync(String token) {
         UUID portalId = requirePortalIdByToken(token);
         syncService.sync(portalId);
-        return storeDetail(token);
+        return storeDetail(token, false);
     }
 
     /** Applies a change of the store staff while no sync runs, then starts a sync if the calendar changed. */
     private DetailView storeChange(String token, Function<StorePortal, Void> change, boolean calendarChanged) {
+        return storeChange(token, change, calendarChanged, false);
+    }
+
+    private DetailView storeChange(String token, Function<StorePortal, Void> change, boolean calendarChanged, boolean markRead) {
         UUID portalId = requirePortalIdByToken(token);
         DetailView view = syncService.withPortalLock(portalId, () -> transaction.execute(status -> {
             StorePortal portal = portalRepository.findByToken(token)
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.STORE_PORTAL_LINK_INVALID));
             change.apply(portal);
+            // Due on the database too: the background sync below is only in memory (lost on a restart).
+            if (calendarChanged) portal.setNextSyncAt(null);
             pickupRepository.flush();
-            return detail(portal, StorePortalActor.STORE);
+            return detail(portal, StorePortalActor.STORE, markRead);
         }));
         if (calendarChanged) {
             syncService.syncSoon(portalId);
@@ -420,7 +445,7 @@ public class StorePortalService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_PICKUP_IN_PAST);
         }
         if (totalSlots < 1 || totalSlots > StorePortalSyncService.MAX_SLOTS) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.SLOT_COUNT_OUT_OF_RANGE);
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE);
         }
         if (description != null && description.trim().length() > StorePortalSyncService.MAX_DESCRIPTION_LENGTH) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("description"));
@@ -484,11 +509,14 @@ public class StorePortalService {
                              long unreadMessages) {}
 
     /** The portal as one side sees it; marks the chat as read for that side. */
-    private DetailView detail(StorePortal portal, StorePortalActor viewer) {
+    /** The portal as the viewer sees it; with {@code markRead} (chat open, message sent) the chat counts as read. */
+    private DetailView detail(StorePortal portal, StorePortalActor viewer, boolean markRead) {
         Instant now = Instant.now();
+        if (markRead) {
+            if (viewer == StorePortalActor.OWNER) portal.setOwnerReadMessagesAt(now);
+            else portal.setStoreReadMessagesAt(now);
+        }
         long unread = unreadMessages(portal, viewer);
-        if (viewer == StorePortalActor.OWNER) portal.setOwnerReadMessagesAt(now);
-        else portal.setStoreReadMessagesAt(now);
         Instant startOfToday = LocalDate.now(StorePortalSyncService.ZONE).atStartOfDay(StorePortalSyncService.ZONE).toInstant();
         List<StorePortalMessage> messages = new ArrayList<>(messageRepository.findTop200ByPortalOrderByCreatedAtDesc(portal));
         java.util.Collections.reverse(messages);

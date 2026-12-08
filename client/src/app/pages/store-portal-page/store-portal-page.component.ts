@@ -42,6 +42,7 @@ interface PickupForm {
   reason: string;
   bookedSlots: number;
   originalDate: string | null;
+  foodsharingDate?: string | null;
 }
 
 interface WeeklyRow {
@@ -140,9 +141,11 @@ export class StorePortalPageComponent implements OnInit {
     }
     const token = this.token();
     const portalId = this.portalId();
+    // Messages only count as read while the chat is open, not when the calendar refreshes.
+    const chatOpen = this.tab() === 'chat';
     const request = token
-      ? this.api.getPublicStorePortal({ token })
-      : this.api.getStorePortal({ portalId: portalId ?? '' });
+      ? this.api.getPublicStorePortal({ token, chatOpen })
+      : this.api.getStorePortal({ portalId: portalId ?? '', chatOpen });
     request.subscribe({
       next: (portal) => this.apply(portal),
       error: (error) => {
@@ -158,6 +161,7 @@ export class StorePortalPageComponent implements OnInit {
     this.tab.set(tab);
     if (tab === 'chat' && this.unread() > 0) {
       this.unread.set(0);
+      this.load(false);
     }
   }
 
@@ -177,7 +181,9 @@ export class StorePortalPageComponent implements OnInit {
       description: pickup.description ?? '',
       reason: '',
       bookedSlots: pickup.bookedSlots,
-      originalDate: pickup.pickupDate
+      originalDate: pickup.pickupDate,
+      // After an earlier small time change the pickup keeps its older time on Foodsharing; the server measures from it.
+      foodsharingDate: pickup.foodsharingDate ?? pickup.pickupDate
     });
   }
 
@@ -194,17 +200,28 @@ export class StorePortalPageComponent implements OnInit {
     if (!form?.id || !form.originalDate || form.bookedSlots === 0 || !form.date || !form.time) {
       return 'none';
     }
-    const shift = Math.abs(new Date(zurichToIso(form.date, form.time)).getTime() - new Date(form.originalDate).getTime());
-    if (shift === 0) {
+    const wanted = new Date(zurichToIso(form.date, form.time)).getTime();
+    if (wanted === new Date(form.originalDate).getTime()) {
       return 'none';
     }
+    const shift = Math.abs(wanted - new Date(form.foodsharingDate ?? form.originalDate).getTime());
+    if (shift === 0) {
+      // Back at the time on Foodsharing: who heard about another time gets a message.
+      return 'notify';
+    }
     return shift < 2 * 60 * 60 * 1000 ? 'notify' : 'signOut';
+  });
+
+  protected readonly pickupFormValid = computed(() => {
+    const form = this.pickupForm();
+    const slots = Number(form?.totalSlots);
+    return !!form?.date && !!form.time && Number.isInteger(slots) && slots >= 1 && slots <= 50;
   });
 
   savePickup(): void {
     const form = this.pickupForm();
     const token = this.token();
-    if (!form || !token || !form.date || !form.time) {
+    if (!form || !token || !this.pickupFormValid()) {
       return;
     }
     const body = {
@@ -427,9 +444,8 @@ export class StorePortalPageComponent implements OnInit {
     this.portal.set(portal);
     this.loading.set(false);
     this.loadError.set(null);
-    if (this.tab() !== 'chat' && portal.unreadMessages > 0) {
-      this.unread.set(portal.unreadMessages);
-    }
+    // The server counts every message since the chat was last open, so its number replaces ours.
+    this.unread.set(this.tab() === 'chat' ? 0 : portal.unreadMessages);
     if (!this.weeklyDirty()) {
       this.weeklyRows.set(this.toWeeklyRows(portal.weeklySlots));
     }

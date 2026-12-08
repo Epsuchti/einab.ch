@@ -64,8 +64,8 @@ public class StorePortalController implements StorePortalApi {
     }
 
     @Override
-    public ResponseEntity<StorePortalDetail> getStorePortal(UUID portalId) {
-        return ResponseEntity.ok(toDetail(service.ownerDetail(portalId)));
+    public ResponseEntity<StorePortalDetail> getStorePortal(UUID portalId, Boolean chatOpen) {
+        return ResponseEntity.ok(toDetail(service.ownerDetail(portalId, Boolean.TRUE.equals(chatOpen))));
     }
 
     @Override
@@ -97,8 +97,8 @@ public class StorePortalController implements StorePortalApi {
     // ---------------------------------------------------------------- store staff (secret link)
 
     @Override
-    public ResponseEntity<StorePortalDetail> getPublicStorePortal(String token) {
-        return ResponseEntity.ok(toDetail(service.storeDetail(token)));
+    public ResponseEntity<StorePortalDetail> getPublicStorePortal(String token, Boolean chatOpen) {
+        return ResponseEntity.ok(toDetail(service.storeDetail(token, Boolean.TRUE.equals(chatOpen))));
     }
 
     @Override

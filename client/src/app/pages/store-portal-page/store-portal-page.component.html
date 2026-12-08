@@ -355,7 +355,7 @@
       </label>
       <div class="dialog-actions">
         <button pButton type="button" severity="secondary" [text]="true" [label]="i18n.t('common.cancel')" (click)="pickupForm.set(null)"></button>
-        <button pButton type="submit" icon="pi pi-check" [label]="i18n.t('common.save')" [loading]="busy()"></button>
+        <button pButton type="submit" icon="pi pi-check" [label]="i18n.t('common.save')" [loading]="busy()" [disabled]="!pickupFormValid()"></button>
       </div>
     </form>
   }

@@ -130,6 +130,22 @@ public class StorePortalSyncService {
         }
     }
 
+    /** Runs {@code action} if no sync or change of the portal runs right now (waits a moment at most), else returns empty. */
+    public <T> Optional<T> withPortalLockIfFree(UUID portalId, Supplier<T> action) {
+        ReentrantLock lock = locks.computeIfAbsent(portalId, id -> new ReentrantLock());
+        try {
+            if (!lock.tryLock(2, TimeUnit.SECONDS)) return Optional.empty();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        }
+        try {
+            return Optional.ofNullable(action.get());
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** Starts a sync of the portal in the background, e.g. right after the store changed something; at most one waits. */
     public void syncSoon(UUID portalId) {
         if (!queued.add(portalId)) return;
@@ -194,7 +210,10 @@ public class StorePortalSyncService {
         Duration releaseWindow = releaseWindow(portal, connection, now);
         Instant releasedUntil = now.plus(releaseWindow);
         Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing = new HashMap<>();
-        client.storePickups(connection, portal.getStoreId()).forEach(pickup -> onFoodsharing.put(pickup.date(), pickup));
+        // A pickup with 0 slots and nobody signed in is a cancellation (Foodsharing normally hides those).
+        client.storePickups(connection, portal.getStoreId()).stream()
+                .filter(pickup -> pickup.totalSlots() > 0 || !pickup.userIds().isEmpty())
+                .forEach(pickup -> onFoodsharing.put(pickup.date(), pickup));
 
         List<StorePortalPickup> pickups = pickupRepository.findAllByPortalAndPickupDateAfterOrderByPickupDateAsc(portal, now.minus(Duration.ofDays(1)));
         adoptUnknownFoodsharingPickups(portal, pickups, onFoodsharing, now);
@@ -260,6 +279,11 @@ public class StorePortalSyncService {
     private void syncPickup(StorePortal portal, FoodsharingAdminConnection connection, StorePortalPickup pickup,
                             Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing, Instant releasedUntil, Instant now) {
         long storeId = portal.getStoreId();
+        if (!pickup.isRemoved() && pickup.getFoodsharingDate() != null && !pickup.getFoodsharingDate().isAfter(now)) {
+            // The pickup on Foodsharing has taken place (after a small time change at its earlier time, while the
+            // portal shows the new time): nothing is left to do, and nothing may be created at the new time.
+            return;
+        }
         Instant source = currentFoodsharingDate(pickup, onFoodsharing);
         FoodsharingPickupApiClient.StorePickup existing = source == null ? null : onFoodsharing.get(source);
         pickup.setBookedSlots(existing == null ? 0 : existing.userIds().size());
@@ -292,6 +316,10 @@ public class StorePortalSyncService {
         if (source != null && source.equals(wanted)) {
             pickup.setFoodsharingDate(source);
             updateIfChanged(connection, storeId, pickup, existing, pickup.getDescription(), now);
+            if (existing != null) {
+                // Foodsavers told about another time hear that the pickup is back at its original time.
+                tellTime(portal, connection, pickup, existing, source, source, true, timeRevertMessage(portal, source, pickup.getNote()));
+            }
             return;
         }
         if (source != null && source.isAfter(now)) {
@@ -326,7 +354,8 @@ public class StorePortalSyncService {
         if (pickup.getScheduleDate() != null && !pickup.isScheduleCancelled() && onFoodsharing.containsKey(pickup.getScheduleDate())) {
             return pickup.getScheduleDate();
         }
-        if (onFoodsharing.containsKey(pickup.getPickupDate())) {
+        // A removed pickup never claims a pickup at its time: that is a new one the store added there.
+        if (!pickup.isRemoved() && onFoodsharing.containsKey(pickup.getPickupDate())) {
             return pickup.getPickupDate();
         }
         return null;
@@ -351,22 +380,61 @@ public class StorePortalSyncService {
         pickup.setFoodsharingDate(source);
         String comment = timeChangeComment(source, wanted, pickup.getDescription());
         updateIfChanged(connection, portal.getStoreId(), pickup, existing, comment, Instant.now());
-        Set<String> notified = new LinkedHashSet<>(splitIds(pickup.getNotifiedUserIds()));
-        String message = timeChangeMessage(portal, source, wanted, pickup.getNote());
-        int newlyNotified = 0;
-        for (String userId : existing.userIds()) {
-            if (notified.contains(userId)) continue;
-            client.sendUserMessage(connection, userId, message);
-            notified.add(userId);
-            newlyNotified++;
-        }
-        if (newlyNotified > 0) {
-            activityLog.entry(portal, StorePortalActor.SYSTEM, StorePortalAction.FOODSAVERS_NOTIFIED)
-                    .pickupDate(source).newPickupDate(wanted).affectedCount(newlyNotified).reason(pickup.getNote()).save();
-        }
-        pickup.setNotifiedUserIds(String.join(",", notified));
+        tellTime(portal, connection, pickup, existing, source, wanted, false, timeChangeMessage(portal, source, wanted, pickup.getNote()));
         pickup.setSyncStatus(StorePortalSyncStatus.TIME_CHANGE_NOTIFIED);
         pickup.setSyncMessage(null);
+    }
+
+    /**
+     * Sends {@code message} to the signed-in foodsavers who were not yet told {@code time}, and records each right after
+     * its message, so a failure halfway never repeats a message. With {@code onlyToldOthers}, only foodsavers who were
+     * told another time get it (moving back to the original time).
+     */
+    private void tellTime(StorePortal portal, FoodsharingAdminConnection connection, StorePortalPickup pickup,
+                          FoodsharingPickupApiClient.StorePickup existing, Instant source, Instant time, boolean onlyToldOthers, String message) {
+        Map<String, Long> told = toldTimes(pickup.getNotifiedUserIds());
+        long epoch = time.getEpochSecond();
+        int sent = 0;
+        try {
+            for (String userId : existing.userIds()) {
+                Long toldTime = told.get(userId);
+                if (toldTime != null && toldTime == epoch) continue;
+                if (onlyToldOthers && toldTime == null) continue;
+                client.sendUserMessage(connection, userId, message);
+                told.put(userId, epoch);
+                pickup.setNotifiedUserIds(formatToldTimes(told));
+                sent++;
+            }
+        } finally {
+            if (sent > 0) {
+                activityLog.entry(portal, StorePortalActor.SYSTEM, StorePortalAction.FOODSAVERS_NOTIFIED)
+                        .pickupDate(source).newPickupDate(time).affectedCount(sent).reason(pickup.getNote()).save();
+            }
+        }
+    }
+
+    /** Foodsaver id → the pickup time (epoch seconds) they were told; stored as {@code id:epoch,…}. */
+    static Map<String, Long> toldTimes(String value) {
+        Map<String, Long> told = new java.util.LinkedHashMap<>();
+        for (String entry : splitIds(value)) {
+            int colon = entry.indexOf(':');
+            if (colon < 0) {
+                told.put(entry, null);
+            } else {
+                try {
+                    told.put(entry.substring(0, colon), Long.parseLong(entry.substring(colon + 1)));
+                } catch (NumberFormatException exception) {
+                    told.put(entry.substring(0, colon), null);
+                }
+            }
+        }
+        return told;
+    }
+
+    static String formatToldTimes(Map<String, Long> told) {
+        return told.entrySet().stream()
+                .map(entry -> entry.getValue() == null ? entry.getKey() : entry.getKey() + ":" + entry.getValue())
+                .collect(Collectors.joining(","));
     }
 
     /** Signs everybody out of the pickup with the message, then cancels it (0 slots). */
@@ -473,7 +541,7 @@ public class StorePortalSyncService {
                     Occurrence occurrence = wanted.get(i);
                     boolean changed = !pickup.getPickupDate().equals(occurrence.date()) || pickup.getTotalSlots() != occurrence.totalSlots()
                             || !nullToEmpty(pickup.getDescription()).equals(nullToEmpty(occurrence.description()));
-                    if (!pickup.getPickupDate().equals(occurrence.date())) pickup.setNotifiedUserIds(null);
+
                     pickup.setPickupDate(occurrence.date());
                     pickup.setScheduleDate(occurrence.date());
                     pickup.setScheduleCancelled(false);
@@ -566,6 +634,11 @@ public class StorePortalSyncService {
         return "Hallo! Die Abholung bei " + storeName(portal) + " am " + MESSAGE_DATE.format(oldDate)
                 + " findet neu am " + MESSAGE_DATE.format(newDate) + " statt. Du bleibst eingetragen; "
                 + "falls dir die neue Zeit nicht passt, trage dich bitte aus." + reason(note);
+    }
+
+    static String timeRevertMessage(StorePortal portal, Instant date, String note) {
+        return "Hallo! Die Abholung bei " + storeName(portal) + " findet nun doch wie ursprünglich am " + MESSAGE_DATE.format(date)
+                + " statt. Du bleibst eingetragen." + reason(note);
     }
 
     static String moveMessage(StorePortal portal, Instant oldDate, Instant newDate, String note) {

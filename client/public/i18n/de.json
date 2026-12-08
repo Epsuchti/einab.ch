@@ -1678,6 +1678,7 @@
   "error.STORE_PORTAL_PICKUP_TIME_TAKEN": "Zu dieser Zeit gibt es bereits eine Abholung.",
   "error.STORE_PORTAL_REASON_REQUIRED": "Bitte gib einen Grund an.",
   "error.STORE_PORTAL_INVALID_SCHEDULE": "Bitte prüfe die wöchentlichen Abholungen (Tag, Zeit, 1–50 Plätze).",
+  "error.STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE": "Eine Abholung braucht 1 bis 50 Plätze.",
   "storePortals.title": "Firmenportale",
   "storePortals.intro": "Mit einem Firmenportal verwaltet das Personal eines Betriebs die Abholungen selbst: wöchentliche Zeiten, Feiertage, verschobene oder zusätzliche Abholungen. Die Änderungen werden mit deinem Foodsharing-Konto übertragen. Das Personal sieht nur, wie viele Plätze gebucht sind, nicht von wem.",
   "storePortals.connectHint": "Melde dich mit dem Foodsharing-Konto an, mit dem du für die Betriebe verantwortlich bist. Es wird verschlüsselt gespeichert.",

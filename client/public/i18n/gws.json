@@ -1678,6 +1678,7 @@
   "error.STORE_PORTAL_PICKUP_TIME_TAKEN": "Zu dere Ziit git's scho e Abholig.",
   "error.STORE_PORTAL_REASON_REQUIRED": "Bitte gib en Grund aa.",
   "error.STORE_PORTAL_INVALID_SCHEDULE": "Bitte prüef di wöchentliche Abholige (Tag, Ziit, 1–50 Plätz).",
+  "error.STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE": "E Abholig bruucht 1 bis 50 Plätz.",
   "storePortals.title": "Firmeportal",
   "storePortals.intro": "Mit emne Firmeportal verwaltet s Personal vom Betrieb d Abholige sälber: wöchentlichi Ziite, Fiirtäg, verschobeni oder zuesätzlichi Abholige. D Änderige werded mit dim Foodsharing-Konto übertreit. S Personal gseht nur, wie vill Plätz bucht sind, nöd vo wem.",
   "storePortals.connectHint": "Mäld dich mit em Foodsharing-Konto aa, mit dem du für d Betrieb verantwortlich bisch. Es wird verschlüsslet gspeicheret.",

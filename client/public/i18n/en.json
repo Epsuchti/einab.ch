@@ -1678,6 +1678,7 @@
   "error.STORE_PORTAL_PICKUP_TIME_TAKEN": "There is already a pickup at this time.",
   "error.STORE_PORTAL_REASON_REQUIRED": "Please give a reason.",
   "error.STORE_PORTAL_INVALID_SCHEDULE": "Please check the weekly pickups (day, time, 1–50 slots).",
+  "error.STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE": "A pickup needs 1 to 50 slots.",
   "storePortals.title": "Company portals",
   "storePortals.intro": "With a company portal the staff of a store manage the pickups themselves: weekly times, holidays, moved or extra pickups. The changes are sent with your Foodsharing account. The staff only see how many slots are booked, not by whom.",
   "storePortals.connectHint": "Sign in with the Foodsharing account you are responsible for the stores with. It is stored encrypted.",
