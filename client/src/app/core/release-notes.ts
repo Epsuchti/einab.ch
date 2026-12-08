@@ -19,6 +19,27 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '80',
+    createdAt: '2026-12-08T00:45:00+01:00',
+    changes: {
+      de: [
+        'Neu: Firmenportale. Wer auf Foodsharing für einen Betrieb verantwortlich ist, kann dem Personal einen Link geben. Damit legt der Betrieb selbst fest, wann und mit wie vielen Plätzen abgeholt wird, und kann Abholungen verschieben, hinzufügen oder entfernen, z. B. an Feiertagen.',
+        'Die Änderungen werden automatisch auf Foodsharing übernommen. Eingetragene Foodsaver*innen erhalten eine Nachricht mit dem Grund; das Personal sieht nur, wie viele Plätze gebucht sind, nicht von wem.',
+        'Im Portal gibt es ein Aktivitätsprotokoll und einen Chat zwischen Betrieb und verantwortlicher Person. Der Link kann jederzeit widerrufen oder neu erstellt werden.'
+      ],
+      en: [
+        'New: company portals. Whoever is responsible for a store on Foodsharing can give its staff a link. With it the store sets when and with how many slots pickups happen, and can move, add or remove pickups, e.g. on holidays.',
+        'Changes are applied on Foodsharing automatically. Foodsavers who booked get a message with the reason; the staff only see how many slots are booked, not by whom.',
+        'The portal has an activity log and a chat between the store and the responsible person. The link can be revoked or renewed at any time.'
+      ],
+      gws: [
+        'Neu: Firmeportal. Wer uf Foodsharing für en Betrieb verantwortlich isch, cha em Personal en Link geh. Dänn leit de Betrieb sälber fescht, wänn und mit wie vill Plätz abgholt wird, und cha Abholige verschiebe, hinzuefüege oder entferne, z. B. a Fiirtäg.',
+        'D Änderige werded automatisch uf Foodsharing übernoh. Iitreiti Foodsaver*inne überchömed e Nachricht mit em Grund; s Personal gseht nur, wie vill Plätz buecht sind, nöd vo wem.',
+        'Im Portal git’s es Aktivitätsprotokoll und en Chat zwüsche Betrieb und verantwortlicher Person. De Link cha jederziit widerrüeft oder neu erstellt werde.'
+      ]
+    }
+  },
+  {
     version: '79',
     createdAt: '2026-12-07T17:22:00+01:00',
     changes: {

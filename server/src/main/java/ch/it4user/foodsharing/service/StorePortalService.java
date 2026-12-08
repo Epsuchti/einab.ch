@@ -1,0 +1,521 @@
+package ch.it4user.foodsharing.service;
+
+import ch.it4user.foodsharing.domain.entity.FoodsharingAdminConnection;
+import ch.it4user.foodsharing.domain.entity.StorePortal;
+import ch.it4user.foodsharing.domain.entity.StorePortalActivity;
+import ch.it4user.foodsharing.domain.entity.StorePortalMessage;
+import ch.it4user.foodsharing.domain.entity.StorePortalPickup;
+import ch.it4user.foodsharing.domain.entity.StorePortalWeeklySlot;
+import ch.it4user.foodsharing.domain.entity.User;
+import ch.it4user.foodsharing.domain.enumtype.StorePortalAction;
+import ch.it4user.foodsharing.domain.enumtype.StorePortalActor;
+import ch.it4user.foodsharing.domain.enumtype.StorePortalSyncStatus;
+import ch.it4user.foodsharing.domain.enumtype.UserPermission;
+import ch.it4user.foodsharing.repository.FoodsharingAdminConnectionRepository;
+import ch.it4user.foodsharing.repository.StorePortalActivityRepository;
+import ch.it4user.foodsharing.repository.StorePortalMessageRepository;
+import ch.it4user.foodsharing.repository.StorePortalPickupRepository;
+import ch.it4user.foodsharing.repository.StorePortalRepository;
+import ch.it4user.foodsharing.repository.StorePortalWeeklySlotRepository;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Company portals: a responsible person (store manager on Foodsharing, with {@link UserPermission#CAN_MANAGE_STORE_PORTALS})
+ * opens a portal for a store and hands its secret link to the store staff, who then manage the pickups. Every change
+ * is written to the activity log, which both sides see, and both sides can write to each other in a chat.
+ * {@link StorePortalSyncService} sends the changes to Foodsharing.
+ */
+@Service
+public class StorePortalService {
+    private static final Logger log = LoggerFactory.getLogger(StorePortalService.class);
+
+    private final StorePortalRepository portalRepository;
+    private final StorePortalWeeklySlotRepository weeklySlotRepository;
+    private final StorePortalPickupRepository pickupRepository;
+    private final StorePortalActivityRepository activityRepository;
+    private final StorePortalMessageRepository messageRepository;
+    private final FoodsharingAdminConnectionRepository connectionRepository;
+    private final FoodsharingPickupApiClient client;
+    private final CryptoService cryptoService;
+    private final CurrentActorService currentActorService;
+    private final StorePortalSyncService syncService;
+    private final StorePortalActivityLog activityLog;
+    private final TransactionTemplate transaction;
+
+    public StorePortalService(StorePortalRepository portalRepository, StorePortalWeeklySlotRepository weeklySlotRepository,
+                              StorePortalPickupRepository pickupRepository, StorePortalActivityRepository activityRepository,
+                              StorePortalMessageRepository messageRepository, FoodsharingAdminConnectionRepository connectionRepository,
+                              FoodsharingPickupApiClient client, CryptoService cryptoService, CurrentActorService currentActorService,
+                              StorePortalSyncService syncService, StorePortalActivityLog activityLog, PlatformTransactionManager transactionManager) {
+        this.portalRepository = portalRepository;
+        this.weeklySlotRepository = weeklySlotRepository;
+        this.pickupRepository = pickupRepository;
+        this.activityRepository = activityRepository;
+        this.messageRepository = messageRepository;
+        this.connectionRepository = connectionRepository;
+        this.client = client;
+        this.cryptoService = cryptoService;
+        this.currentActorService = currentActorService;
+        this.syncService = syncService;
+        this.activityLog = activityLog;
+        this.transaction = new TransactionTemplate(transactionManager);
+    }
+
+    // ---------------------------------------------------------------- responsible person
+
+    public record StoreView(long storeId, String storeName, boolean managing, SummaryView portal) {}
+    public record OverviewView(boolean connected, String foodsharingEmail, String storesError, List<StoreView> stores) {}
+    public record SummaryView(UUID id, long storeId, String storeName, String token, Instant tokenCreatedAt, Instant lastSyncAt,
+                              String lastSyncError, Instant lastPortalAccessAt, long unreadMessages, Instant createdAt) {}
+
+    public OverviewView overview() {
+        User owner = requireOwner();
+        return transaction.execute(status -> {
+            FoodsharingAdminConnection connection = connectionRepository.findByAdminUser(owner).orElse(null);
+            Map<Long, StoreView> stores = new LinkedHashMap<>();
+            String storesError = null;
+            if (connection != null) {
+                try {
+                    client.stores(connection).stream().filter(FoodsharingPickupModels.Store::isManaging)
+                            .forEach(store -> stores.put(store.id(), new StoreView(store.id(), store.name(), true, null)));
+                } catch (RuntimeException exception) {
+                    storesError = StorePortalSyncService.describe(exception);
+                    log.warn("Stores of {} could not be read for the company portals: {}", connection.getFoodsharingEmail(), storesError);
+                }
+            }
+            for (StorePortal portal : portalRepository.findAllByOwnerOrderByStoreNameAsc(owner)) {
+                StoreView store = stores.get(portal.getStoreId());
+                stores.put(portal.getStoreId(), new StoreView(portal.getStoreId(),
+                        store != null ? store.storeName() : portal.getStoreName(), store != null, summary(portal)));
+            }
+            return new OverviewView(connection != null, connection == null ? null : connection.getFoodsharingEmail(), storesError, List.copyOf(stores.values()));
+        });
+    }
+
+    /** Saves the Foodsharing account of the user; it is the same one the automations use. */
+    public OverviewView connect(String email, String password) {
+        User owner = requireOwner();
+        FoodsharingPickupApiClient.Session session = client.login(email.trim(), password);
+        transaction.executeWithoutResult(status -> {
+            FoodsharingAdminConnection connection = connectionRepository.findByAdminUser(owner).orElseGet(FoodsharingAdminConnection::new);
+            connection.setAdminUser(owner);
+            connection.setFoodsharingEmail(email.trim());
+            connection.setFoodsharingPasswordCiphertext(cryptoService.encrypt(password));
+            connection.setFoodsharingUserId(session.foodsharingUserId());
+            connection.setSessionCookieCiphertext(cryptoService.encrypt(session.cookie()));
+            connection.setCsrfTokenCiphertext(cryptoService.encrypt(session.csrf()));
+            connection.setAuthenticatedAt(Instant.now());
+            connectionRepository.save(connection);
+        });
+        log.info("Foodsharing account saved for company portals user={} foodsharingUserId={}", owner.getId(), session.foodsharingUserId());
+        return overview();
+    }
+
+    public void disconnect() {
+        User owner = requireOwner();
+        if (owner.isCanUseAutomations()) {
+            // The automations own this account and clean up their data when it is removed there.
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("The Foodsharing account is also used by your automations. Remove it on the automation page."));
+        }
+        transaction.executeWithoutResult(status -> connectionRepository.findByAdminUser(owner).ifPresent(connectionRepository::delete));
+    }
+
+    public SummaryView create(long storeId) {
+        User owner = requireOwner();
+        SummaryView created = transaction.execute(status -> {
+            FoodsharingAdminConnection connection = connectionRepository.findByAdminUser(owner)
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_FOODSHARING_NOT_CONNECTED));
+            FoodsharingPickupModels.Store store = client.stores(connection).stream()
+                    .filter(candidate -> candidate.id() == storeId && candidate.isManaging())
+                    .findFirst()
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_STORE_NOT_MANAGED));
+            if (portalRepository.findByStoreId(storeId).isPresent()) {
+                throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.STORE_PORTAL_ALREADY_EXISTS);
+            }
+            List<FoodsharingPickupApiClient.RegularPickupSlot> regular = client.regularPickups(connection, storeId);
+            StorePortal portal = new StorePortal();
+            portal.setOwner(owner);
+            portal.setStoreId(storeId);
+            portal.setStoreName(store.name());
+            portal.setToken(newToken());
+            portal.setTokenCreatedAt(Instant.now());
+            portalRepository.save(portal);
+            for (FoodsharingPickupApiClient.RegularPickupSlot slot : regular) {
+                StorePortalWeeklySlot weeklySlot = new StorePortalWeeklySlot();
+                weeklySlot.setPortal(portal);
+                weeklySlot.setWeekday(slot.isoWeekday());
+                weeklySlot.setStartTime(slot.startTime());
+                weeklySlot.setTotalSlots(slot.totalSlots());
+                weeklySlot.setDescription(StorePortalSyncService.truncate(StorePortalSyncService.emptyToNull(slot.description()), 100));
+                weeklySlotRepository.save(weeklySlot);
+            }
+            weeklySlotRepository.flush();
+            syncService.extendCalendar(portal, LocalDate.now(StorePortalSyncService.ZONE));
+            activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.PORTAL_CREATED).actorName(owner.getName())
+                    .details(regular.size() + " wöchentliche Abholungen von Foodsharing übernommen").save();
+            activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.LINK_CREATED).actorName(owner.getName()).save();
+            log.info("Company portal created store={} owner={}", storeId, owner.getId());
+            return summary(portal);
+        });
+        syncService.syncSoon(created.id());
+        return created;
+    }
+
+    public SummaryView renewToken(UUID portalId) {
+        return ownerChange(portalId, (portal, owner) -> {
+            portal.setToken(newToken());
+            portal.setTokenCreatedAt(Instant.now());
+            activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.LINK_CREATED).actorName(owner.getName())
+                    .details("Der bisherige Link funktioniert nicht mehr.").save();
+            return summary(portal);
+        });
+    }
+
+    public SummaryView revokeToken(UUID portalId) {
+        return ownerChange(portalId, (portal, owner) -> {
+            portal.setToken(null);
+            portal.setTokenCreatedAt(null);
+            activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.LINK_REVOKED).actorName(owner.getName()).save();
+            return summary(portal);
+        });
+    }
+
+    public void delete(UUID portalId) {
+        ownerChange(portalId, (portal, owner) -> {
+            log.info("Company portal deleted store={} owner={}", portal.getStoreId(), owner.getId());
+            portalRepository.delete(portal);
+            return null;
+        });
+    }
+
+    public DetailView ownerDetail(UUID portalId) {
+        return ownerChange(portalId, (portal, owner) -> detail(portal, StorePortalActor.OWNER));
+    }
+
+    public DetailView ownerMessage(UUID portalId, String body) {
+        return ownerChange(portalId, (portal, owner) -> {
+            saveMessage(portal, StorePortalActor.OWNER, owner.getName(), body);
+            return detail(portal, StorePortalActor.OWNER);
+        });
+    }
+
+    public DetailView ownerSync(UUID portalId) {
+        requireOwnedPortalId(portalId);
+        syncService.sync(portalId);
+        return ownerDetail(portalId);
+    }
+
+    private <T> T ownerChange(UUID portalId, java.util.function.BiFunction<StorePortal, User, T> change) {
+        User owner = requireOwner();
+        requireOwnedPortalId(portalId);
+        return syncService.withPortalLock(portalId, () -> transaction.execute(status -> {
+            StorePortal portal = portalRepository.findById(portalId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+            return change.apply(portal, owner);
+        }));
+    }
+
+    private void requireOwnedPortalId(UUID portalId) {
+        User owner = requireOwner();
+        boolean owned = transaction.execute(status -> portalRepository.findById(portalId)
+                .map(portal -> portal.getOwner().getId().equals(owner.getId())).orElse(false));
+        if (!owned) {
+            throw new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND);
+        }
+    }
+
+    private User requireOwner() {
+        return currentActorService.requirePermission(UserPermission.CAN_MANAGE_STORE_PORTALS);
+    }
+
+    // ---------------------------------------------------------------- store staff (secret link)
+
+    public DetailView storeDetail(String token) {
+        return storeChange(token, portal -> {
+            portal.setLastPortalAccessAt(Instant.now());
+            return null;
+        }, false);
+    }
+
+    public DetailView saveWeeklySlots(String token, List<FoodsharingPickupApiClient.RegularPickupSlot> slots) {
+        List<FoodsharingPickupApiClient.RegularPickupSlot> normalized = validateWeeklySlots(slots);
+        return storeChange(token, portal -> {
+            syncService.replaceWeeklySlots(portal, normalized);
+            activityLog.entry(portal, StorePortalActor.STORE, StorePortalAction.WEEKLY_SLOTS_CHANGED)
+                    .details(describeWeeklySlots(normalized)).save();
+            return null;
+        }, true);
+    }
+
+    public DetailView addPickup(String token, Instant date, int totalSlots, String description, String reason) {
+        Instant pickupDate = validatePickup(date, totalSlots, description);
+        return storeChange(token, portal -> {
+            requireFreeTime(portal, pickupDate, null);
+            StorePortalPickup pickup = new StorePortalPickup();
+            pickup.setPortal(portal);
+            pickup.setPickupDate(pickupDate);
+            pickup.setTotalSlots(totalSlots);
+            pickup.setDescription(StorePortalSyncService.emptyToNull(description));
+            pickup.setNote(StorePortalSyncService.emptyToNull(reason));
+            pickup.setManuallyChanged(true);
+            pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
+            pickupRepository.save(pickup);
+            activityLog.entry(portal, StorePortalActor.STORE, StorePortalAction.PICKUP_ADDED)
+                    .pickupDate(pickupDate).totalSlots(totalSlots).reason(reason).details(StorePortalSyncService.emptyToNull(description)).save();
+            return null;
+        }, true);
+    }
+
+    public DetailView updatePickup(String token, UUID pickupId, Instant date, int totalSlots, String description, String reason) {
+        Instant pickupDate = validatePickup(date, totalSlots, description);
+        return storeChange(token, portal -> {
+            StorePortalPickup pickup = requirePickup(portal, pickupId);
+            if (pickup.isRemoved()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Restore the pickup before changing it."));
+            }
+            if (!pickup.getPickupDate().isAfter(Instant.now())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_PICKUP_IN_PAST);
+            }
+            requireFreeTime(portal, pickupDate, pickup.getId());
+            Instant oldDate = pickup.getPickupDate();
+            List<String> changes = new ArrayList<>();
+            if (pickup.getTotalSlots() != totalSlots) changes.add("Plätze " + pickup.getTotalSlots() + " → " + totalSlots);
+            if (!StorePortalSyncService.nullToEmpty(pickup.getDescription()).equals(StorePortalSyncService.nullToEmpty(StorePortalSyncService.emptyToNull(description)))) {
+                changes.add("Beschreibung: " + StorePortalSyncService.nullToEmpty(StorePortalSyncService.emptyToNull(description)));
+            }
+            if (oldDate.equals(pickupDate) && changes.isEmpty()) {
+                return null;
+            }
+            if (!oldDate.equals(pickupDate)) pickup.setNotifiedUserIds(null);
+            pickup.setPickupDate(pickupDate);
+            pickup.setTotalSlots(totalSlots);
+            pickup.setDescription(StorePortalSyncService.emptyToNull(description));
+            pickup.setNote(StorePortalSyncService.emptyToNull(reason));
+            pickup.setManuallyChanged(true);
+            pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
+            activityLog.entry(portal, StorePortalActor.STORE, StorePortalAction.PICKUP_CHANGED)
+                    .pickupDate(oldDate).newPickupDate(oldDate.equals(pickupDate) ? null : pickupDate)
+                    .totalSlots(totalSlots).affectedCount(pickup.getBookedSlots()).reason(reason)
+                    .details(changes.isEmpty() ? null : String.join(", ", changes)).save();
+            return null;
+        }, true);
+    }
+
+    public DetailView removePickup(String token, UUID pickupId, String reason) {
+        String trimmedReason = StorePortalSyncService.emptyToNull(reason);
+        if (trimmedReason == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_REASON_REQUIRED);
+        }
+        return storeChange(token, portal -> {
+            StorePortalPickup pickup = requirePickup(portal, pickupId);
+            if (pickup.isRemoved()) return null;
+            if (!pickup.getPickupDate().isAfter(Instant.now())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_PICKUP_IN_PAST);
+            }
+            pickup.setRemoved(true);
+            pickup.setNote(StorePortalSyncService.truncate(trimmedReason, 500));
+            pickup.setManuallyChanged(true);
+            pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
+            activityLog.entry(portal, StorePortalActor.STORE, StorePortalAction.PICKUP_REMOVED)
+                    .pickupDate(pickup.getPickupDate()).totalSlots(pickup.getTotalSlots()).affectedCount(pickup.getBookedSlots())
+                    .reason(trimmedReason).save();
+            return null;
+        }, true);
+    }
+
+    public DetailView restorePickup(String token, UUID pickupId) {
+        return storeChange(token, portal -> {
+            StorePortalPickup pickup = requirePickup(portal, pickupId);
+            if (!pickup.isRemoved()) return null;
+            if (!pickup.getPickupDate().isAfter(Instant.now())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_PICKUP_IN_PAST);
+            }
+            requireFreeTime(portal, pickup.getPickupDate(), pickup.getId());
+            pickup.setRemoved(false);
+            pickup.setNote(null);
+            pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
+            activityLog.entry(portal, StorePortalActor.STORE, StorePortalAction.PICKUP_RESTORED)
+                    .pickupDate(pickup.getPickupDate()).totalSlots(pickup.getTotalSlots()).save();
+            return null;
+        }, true);
+    }
+
+    public DetailView storeMessage(String token, String body, String authorName) {
+        return storeChange(token, portal -> {
+            saveMessage(portal, StorePortalActor.STORE, StorePortalSyncService.emptyToNull(authorName), body);
+            return null;
+        }, false);
+    }
+
+    public DetailView storeSync(String token) {
+        UUID portalId = requirePortalIdByToken(token);
+        syncService.sync(portalId);
+        return storeDetail(token);
+    }
+
+    /** Applies a change of the store staff while no sync runs, then starts a sync if the calendar changed. */
+    private DetailView storeChange(String token, Function<StorePortal, Void> change, boolean calendarChanged) {
+        UUID portalId = requirePortalIdByToken(token);
+        DetailView view = syncService.withPortalLock(portalId, () -> transaction.execute(status -> {
+            StorePortal portal = portalRepository.findByToken(token)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.STORE_PORTAL_LINK_INVALID));
+            change.apply(portal);
+            pickupRepository.flush();
+            return detail(portal, StorePortalActor.STORE);
+        }));
+        if (calendarChanged) {
+            syncService.syncSoon(portalId);
+        }
+        return view;
+    }
+
+    private UUID requirePortalIdByToken(String token) {
+        if (token == null || token.isBlank()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.STORE_PORTAL_LINK_INVALID);
+        }
+        return transaction.execute(status -> portalRepository.findByToken(token).map(StorePortal::getId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.STORE_PORTAL_LINK_INVALID)));
+    }
+
+    private StorePortalPickup requirePickup(StorePortal portal, UUID pickupId) {
+        return pickupRepository.findById(pickupId)
+                .filter(pickup -> pickup.getPortal().getId().equals(portal.getId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    private void requireFreeTime(StorePortal portal, Instant date, UUID exceptPickupId) {
+        boolean taken = pickupRepository.findAllByPortalAndPickupDateAfterOrderByPickupDateAsc(portal, date.minusSeconds(1)).stream()
+                .anyMatch(other -> !other.isRemoved() && other.getPickupDate().equals(date) && !other.getId().equals(exceptPickupId));
+        if (taken) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_PICKUP_TIME_TAKEN);
+        }
+    }
+
+    private static Instant validatePickup(Instant date, int totalSlots, String description) {
+        if (date == null || !date.isAfter(Instant.now())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_PICKUP_IN_PAST);
+        }
+        if (totalSlots < 1 || totalSlots > StorePortalSyncService.MAX_SLOTS) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.SLOT_COUNT_OUT_OF_RANGE);
+        }
+        if (description != null && description.trim().length() > StorePortalSyncService.MAX_DESCRIPTION_LENGTH) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("description"));
+        }
+        return date.truncatedTo(ChronoUnit.MINUTES);
+    }
+
+    static List<FoodsharingPickupApiClient.RegularPickupSlot> validateWeeklySlots(List<FoodsharingPickupApiClient.RegularPickupSlot> slots) {
+        List<FoodsharingPickupApiClient.RegularPickupSlot> result = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (FoodsharingPickupApiClient.RegularPickupSlot slot : slots == null ? List.<FoodsharingPickupApiClient.RegularPickupSlot>of() : slots) {
+            LocalTime time;
+            try {
+                time = LocalTime.parse(slot.startTime());
+            } catch (RuntimeException exception) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_INVALID_SCHEDULE);
+            }
+            if (slot.isoWeekday() < 1 || slot.isoWeekday() > 7 || slot.totalSlots() < 1 || slot.totalSlots() > StorePortalSyncService.MAX_SLOTS
+                    || (slot.description() != null && slot.description().trim().length() > StorePortalSyncService.MAX_DESCRIPTION_LENGTH)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_INVALID_SCHEDULE);
+            }
+            String startTime = time.truncatedTo(ChronoUnit.MINUTES).toString();
+            if (!seen.add(slot.isoWeekday() + "-" + startTime)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_PICKUP_TIME_TAKEN);
+            }
+            result.add(new FoodsharingPickupApiClient.RegularPickupSlot(slot.isoWeekday(), startTime, slot.totalSlots(),
+                    StorePortalSyncService.emptyToNull(slot.description())));
+        }
+        result.sort(java.util.Comparator.comparingInt(FoodsharingPickupApiClient.RegularPickupSlot::isoWeekday)
+                .thenComparing(FoodsharingPickupApiClient.RegularPickupSlot::startTime));
+        return result;
+    }
+
+    private static String describeWeeklySlots(List<FoodsharingPickupApiClient.RegularPickupSlot> slots) {
+        if (slots.isEmpty()) return "Keine wöchentlichen Abholungen";
+        String[] days = {"", "Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
+        return String.join(", ", slots.stream().map(slot -> days[slot.isoWeekday()] + " " + slot.startTime() + " (" + slot.totalSlots() + ")").toList());
+    }
+
+    private void saveMessage(StorePortal portal, StorePortalActor author, String authorName, String body) {
+        String text = body == null ? "" : body.trim();
+        if (text.isEmpty() || text.length() > 4000) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("body"));
+        }
+        StorePortalMessage message = new StorePortalMessage();
+        message.setPortal(portal);
+        message.setAuthor(author);
+        message.setAuthorName(StorePortalSyncService.truncate(authorName, 255));
+        message.setBody(text);
+        messageRepository.save(message);
+        messageRepository.flush();
+        // Writing means having read what came before.
+        if (author == StorePortalActor.OWNER) portal.setOwnerReadMessagesAt(Instant.now());
+        else portal.setStoreReadMessagesAt(Instant.now());
+    }
+
+    // ---------------------------------------------------------------- views
+
+    public record DetailView(StorePortal portal, String ownerName, Integer releaseDays, List<StorePortalWeeklySlot> weeklySlots,
+                             List<StorePortalPickup> pickups, List<StorePortalActivity> activities, List<StorePortalMessage> messages,
+                             long unreadMessages) {}
+
+    /** The portal as one side sees it; marks the chat as read for that side. */
+    private DetailView detail(StorePortal portal, StorePortalActor viewer) {
+        Instant now = Instant.now();
+        long unread = unreadMessages(portal, viewer);
+        if (viewer == StorePortalActor.OWNER) portal.setOwnerReadMessagesAt(now);
+        else portal.setStoreReadMessagesAt(now);
+        Instant startOfToday = LocalDate.now(StorePortalSyncService.ZONE).atStartOfDay(StorePortalSyncService.ZONE).toInstant();
+        List<StorePortalMessage> messages = new ArrayList<>(messageRepository.findTop200ByPortalOrderByCreatedAtDesc(portal));
+        java.util.Collections.reverse(messages);
+        Long interval = portal.getCalendarIntervalSeconds();
+        return new DetailView(portal, portal.getOwner().getName(),
+                interval == null || interval <= 0 ? null : (int) Duration.ofSeconds(interval).toDays(),
+                weeklySlotRepository.findAllByPortalOrderByWeekdayAscStartTimeAsc(portal),
+                pickupRepository.findAllByPortalAndPickupDateAfterOrderByPickupDateAsc(portal, startOfToday.minusSeconds(1)),
+                activityRepository.findTop200ByPortalOrderByCreatedAtDesc(portal),
+                messages, unread);
+    }
+
+    /** Messages of the other side since the viewer last read the chat. */
+    private long unreadMessages(StorePortal portal, StorePortalActor viewer) {
+        StorePortalActor otherSide = viewer == StorePortalActor.OWNER ? StorePortalActor.STORE : StorePortalActor.OWNER;
+        Instant readAt = viewer == StorePortalActor.OWNER ? portal.getOwnerReadMessagesAt() : portal.getStoreReadMessagesAt();
+        return readAt == null ? messageRepository.countByPortalAndAuthor(portal, otherSide)
+                : messageRepository.countByPortalAndAuthorAndCreatedAtAfter(portal, otherSide, readAt);
+    }
+
+    private SummaryView summary(StorePortal portal) {
+        return new SummaryView(portal.getId(), portal.getStoreId(), portal.getStoreName(), portal.getToken(), portal.getTokenCreatedAt(),
+                portal.getLastSyncAt(), portal.getLastSyncError(), portal.getLastPortalAccessAt(),
+                unreadMessages(portal, StorePortalActor.OWNER), portal.getCreatedAt());
+    }
+
+    private static String newToken() {
+        return UUID.randomUUID().toString();
+    }
+
+    static boolean sameInstant(Instant left, Instant right) {
+        return Objects.equals(left, right);
+    }
+}

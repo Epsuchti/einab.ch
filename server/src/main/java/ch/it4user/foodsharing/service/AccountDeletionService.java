@@ -174,6 +174,7 @@ public class AccountDeletionService {
         user.setCanSeeUserPickupCountGrouping(false);
         user.setCanSeeAllAutomationDecisions(false);
         user.setCanManageSurveys(false);
+        user.setCanManageStorePortals(false);
         log.info("Account {} deleted (now {})", user.getId(), newId);
     }
 

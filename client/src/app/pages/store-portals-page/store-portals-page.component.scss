@@ -1,0 +1,119 @@
+.portals-intro {
+  margin: 0 0 1rem;
+  color: var(--app-text-muted);
+  line-height: 1.5;
+}
+
+.portals-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface-muted);
+
+  > p {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+
+    .pi {
+      color: var(--app-primary);
+    }
+  }
+}
+
+.portals-connect {
+  width: min(100%, 28rem);
+
+  p {
+    margin: 0;
+    color: var(--app-text-muted);
+  }
+}
+
+.portals-error {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+  color: var(--app-danger);
+  font-size: 0.9rem;
+}
+
+.portals-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portals-store {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+}
+
+.portals-store__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+
+  > div {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  small {
+    color: var(--app-text-muted);
+  }
+}
+
+.portals-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+
+  code {
+    flex: 1 1 16rem;
+    min-width: 0;
+    padding: 0.45rem 0.6rem;
+    overflow: hidden;
+    border-radius: var(--app-radius-sm);
+    background: var(--app-surface-strong);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.portals-link__revoked {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--app-text-muted);
+  font-size: 0.9rem;
+}
+
+.portals-store__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}

@@ -15,6 +15,7 @@ tags:
   - name: support
   - name: infoNote
   - name: account
+  - name: storePortal
 paths:
   /api/public/bezirke:
     get:
@@ -3365,6 +3366,440 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /api/store-portals:
+    get:
+      tags: [storePortal]
+      operationId: getStorePortalOverview
+      description: Stores the current user is responsible for on Foodsharing, with their company portals.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalOverview'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [storePortal]
+      operationId: createStorePortal
+      description: Opens a company portal for a store the user is responsible for; the weekly slots are read from Foodsharing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStorePortalRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/connection:
+    put:
+      tags: [storePortal]
+      operationId: connectStorePortalFoodsharing
+      description: Saves the Foodsharing account that sends the changes of the company portals (the same account as for automations).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalConnectRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalOverview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      tags: [storePortal]
+      operationId: disconnectStorePortalFoodsharing
+      description: Removes the saved Foodsharing account. Not possible while automations use it.
+      responses:
+        '204':
+          description: Done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/store-portals/{portalId}:
+    get:
+      tags: [storePortal]
+      operationId: getStorePortal
+      description: Calendar, activity log and chat of a portal, for the responsible person. Marks the chat as read.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [storePortal]
+      operationId: deleteStorePortal
+      description: Deletes the portal and its link. Pickups on Foodsharing stay as they are.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Done
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/token:
+    post:
+      tags: [storePortal]
+      operationId: renewStorePortalToken
+      description: Creates a new portal link; the previous link stops working.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalSummary'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [storePortal]
+      operationId: revokeStorePortalToken
+      description: Revokes the portal link; it stops working at once. The portal keeps its calendar.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalSummary'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/messages:
+    post:
+      tags: [storePortal]
+      operationId: sendStorePortalOwnerMessage
+      description: Writes a chat message to the store staff.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalMessageRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/sync:
+    post:
+      tags: [storePortal]
+      operationId: syncStorePortalAsOwner
+      description: Compares the portal with Foodsharing now and sends open changes.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}:
+    get:
+      tags: [storePortal]
+      operationId: getPublicStorePortal
+      description: The portal of a store, opened with the secret link. Marks the chat as read for the store.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/weekly-slots:
+    put:
+      tags: [storePortal]
+      operationId: saveStorePortalWeeklySlots
+      description: Replaces the weekly pickups (on Foodsharing too) and updates the calendar.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalWeeklySlotsRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/pickups:
+    post:
+      tags: [storePortal]
+      operationId: addStorePortalPickup
+      description: Adds a pickup to the calendar.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalPickupRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/pickups/{pickupId}:
+    put:
+      tags: [storePortal]
+      operationId: updateStorePortalPickup
+      description: Moves a pickup or changes its slots or description.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pickupId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalPickupRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/pickups/{pickupId}/remove:
+    post:
+      tags: [storePortal]
+      operationId: removeStorePortalPickup
+      description: Removes a pickup. The reason is required and sent to the foodsavers signed in.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pickupId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalRemovePickupRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/pickups/{pickupId}/restore:
+    post:
+      tags: [storePortal]
+      operationId: restoreStorePortalPickup
+      description: Takes back the removal of a pickup.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pickupId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/messages:
+    post:
+      tags: [storePortal]
+      operationId: sendStorePortalStoreMessage
+      description: Writes a chat message to the responsible person.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalMessageRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/sync:
+    post:
+      tags: [storePortal]
+      operationId: syncStorePortal
+      description: Compares the portal with Foodsharing now and sends open changes.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
 components:
   parameters:
     BezirkSlug:
@@ -3448,6 +3883,284 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   schemas:
+    StorePortalSyncStatus:
+      type: string
+      enum: [PENDING, SYNCED, WAITING_FOR_RELEASE, TIME_CHANGE_NOTIFIED, FAILED]
+    StorePortalActor:
+      type: string
+      enum: [STORE, OWNER, SYSTEM]
+    StorePortalAction:
+      type: string
+      enum: [PORTAL_CREATED, LINK_CREATED, LINK_REVOKED, WEEKLY_SLOTS_CHANGED, PICKUP_ADDED, PICKUP_CHANGED, PICKUP_REMOVED, PICKUP_RESTORED, FOODSAVERS_SIGNED_OUT, FOODSAVERS_NOTIFIED, SYNC_FAILED]
+    StorePortalConnectRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+    CreateStorePortalRequest:
+      type: object
+      required: [storeId]
+      properties:
+        storeId:
+          type: integer
+          format: int64
+    StorePortalOverview:
+      type: object
+      required: [connected, stores]
+      properties:
+        connected:
+          type: boolean
+        foodsharingEmail:
+          type: string
+        storesError:
+          type: string
+          description: Set when the stores could not be read from Foodsharing.
+        stores:
+          type: array
+          items:
+            $ref: '#/components/schemas/StorePortalStore'
+    StorePortalStore:
+      type: object
+      required: [storeId, storeName, managing]
+      properties:
+        storeId:
+          type: integer
+          format: int64
+        storeName:
+          type: string
+        managing:
+          type: boolean
+          description: The user is responsible for the store on Foodsharing (only then a portal can be opened).
+        portal:
+          $ref: '#/components/schemas/StorePortalSummary'
+    StorePortalSummary:
+      type: object
+      required: [id, storeId, storeName, unreadMessages, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        storeId:
+          type: integer
+          format: int64
+        storeName:
+          type: string
+        token:
+          type: string
+          description: Secret of the portal link; absent when the link was revoked.
+        tokenCreatedAt:
+          type: string
+          format: date-time
+        lastSyncAt:
+          type: string
+          format: date-time
+        lastSyncError:
+          type: string
+        lastPortalAccessAt:
+          type: string
+          format: date-time
+        unreadMessages:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+    StorePortalDetail:
+      type: object
+      required: [id, storeId, storeName, weeklySlots, pickups, activities, messages, unreadMessages]
+      properties:
+        id:
+          type: string
+          format: uuid
+        storeId:
+          type: integer
+          format: int64
+        storeName:
+          type: string
+        ownerName:
+          type: string
+          description: The responsible person, as contact for the store.
+        releaseDays:
+          type: integer
+          description: How many days ahead Foodsharing opens pickups for sign-ups.
+        lastSyncAt:
+          type: string
+          format: date-time
+        lastSyncError:
+          type: string
+        weeklySlots:
+          type: array
+          items:
+            $ref: '#/components/schemas/StorePortalWeeklySlot'
+        pickups:
+          type: array
+          items:
+            $ref: '#/components/schemas/StorePortalPickupItem'
+        activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/StorePortalActivityItem'
+        messages:
+          type: array
+          description: Oldest first.
+          items:
+            $ref: '#/components/schemas/StorePortalMessageItem'
+        unreadMessages:
+          type: integer
+          description: Messages of the other side that were new when the portal was opened.
+    StorePortalWeeklySlot:
+      type: object
+      required: [weekday, startTime, totalSlots]
+      properties:
+        weekday:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: 1 = Monday ... 7 = Sunday.
+        startTime:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: Swiss time, HH:mm.
+        totalSlots:
+          type: integer
+          minimum: 1
+          maximum: 50
+        description:
+          type: string
+          maxLength: 100
+    StorePortalWeeklySlotsRequest:
+      type: object
+      required: [slots]
+      properties:
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/StorePortalWeeklySlot'
+    StorePortalPickupItem:
+      type: object
+      required: [id, pickupDate, totalSlots, bookedSlots, removed, added, changed, syncStatus]
+      description: A pickup of the calendar. Only the number of sign-ups is shown, never who signed in.
+      properties:
+        id:
+          type: string
+          format: uuid
+        pickupDate:
+          type: string
+          format: date-time
+        scheduleDate:
+          type: string
+          format: date-time
+          description: The weekly pickup it came from; absent for added pickups.
+        foodsharingDate:
+          type: string
+          format: date-time
+          description: The time it has on Foodsharing, when that differs (time change of less than 2 hours).
+        totalSlots:
+          type: integer
+        bookedSlots:
+          type: integer
+        description:
+          type: string
+        removed:
+          type: boolean
+        added:
+          type: boolean
+        changed:
+          type: boolean
+        note:
+          type: string
+        syncStatus:
+          $ref: '#/components/schemas/StorePortalSyncStatus'
+        syncMessage:
+          type: string
+    StorePortalPickupRequest:
+      type: object
+      required: [pickupDate, totalSlots]
+      properties:
+        pickupDate:
+          type: string
+          format: date-time
+        totalSlots:
+          type: integer
+          minimum: 1
+          maximum: 50
+        description:
+          type: string
+          maxLength: 100
+        reason:
+          type: string
+          maxLength: 500
+          description: Optional for changes; passed on to the foodsavers who are affected.
+    StorePortalRemovePickupRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    StorePortalActivityItem:
+      type: object
+      required: [id, createdAt, actor, action]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        actor:
+          $ref: '#/components/schemas/StorePortalActor'
+        actorName:
+          type: string
+        action:
+          $ref: '#/components/schemas/StorePortalAction'
+        pickupDate:
+          type: string
+          format: date-time
+        newPickupDate:
+          type: string
+          format: date-time
+        totalSlots:
+          type: integer
+        affectedCount:
+          type: integer
+        reason:
+          type: string
+        details:
+          type: string
+    StorePortalMessageItem:
+      type: object
+      required: [id, createdAt, author, body]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        author:
+          $ref: '#/components/schemas/StorePortalActor'
+        authorName:
+          type: string
+        body:
+          type: string
+    StorePortalMessageRequest:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        authorName:
+          type: string
+          maxLength: 255
+          description: Name of the store employee (portal side only).
     AccountDeletionRequest:
       type: object
       required: [foodsharingId]
@@ -3486,7 +4199,7 @@ components:
             type: string
     ErrorCode:
       type: string
-      enum: [AUTHENTICATION_REQUIRED, ACCESS_DENIED, VALIDATION_FAILED, INVALID_FOODSHARING_CREDENTIALS, FOODSHARING_ACCOUNT_LOGIN_FAILED, RESOURCE_NOT_FOUND, UNEXPECTED_ERROR, CONFLICT, PAYLOAD_TOO_LARGE, EXTERNAL_SERVICE_UNAVAILABLE, TEACHER_EMAIL_ALREADY_EXISTS, TEACHERS_CANNOT_BOOK, BEZIRK_NOT_FOUND, CATEGORY_DISABLED, USER_BEZIRK_MISMATCH, NOTIFICATION_NOT_NEEDED_VERIFIED, INVALID_LOGIN_TOKEN, LOGIN_TOKEN_EXPIRED_OR_USED, ACCOUNT_NOT_FOUND, ACCOUNT_DISABLED, INVALID_UNSUBSCRIBE_TOKEN, TEACHER_ACCOUNT_REQUIRED, TEACHER_FOODSHARING_ID_ALREADY_EXISTS, TEACHER_NOT_FOUND, TEACHER_INACTIVE, BOOKING_USER_DISABLED, BOOKING_USER_NOT_FOUND, SLOT_NOT_FOUND, BOOKING_NOT_FOUND, SLOT_NOT_AVAILABLE, USER_ALREADY_BOOKED_IN_EINAB, USER_ALREADY_BOOKED_WITH_TEACHER, USER_ALREADY_BOOKED_IN_CATEGORY, USER_BOOKING_LIMIT_REACHED, MINIMUM_PICKUP_COUNT_NOT_REACHED, FAIRTEILER_VISIT_REQUIRED_FOR_THIRD_EINAB, ONLY_OWN_BOOKINGS_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_CANCELLABLE, PAST_BOOKING_NOT_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_ASSIGNABLE, ONLY_CANCELLED_APPOINTMENTS_COUNTABLE, ONLY_COUNTED_APPOINTMENTS_NOT_COUNTABLE, ONLY_PAST_APPOINTMENTS_COUNTABLE, ASSIGNABLE_TEACHER_NOT_FOUND, EINAB_NOT_FOUND, PAST_EINAB_NOT_EDITABLE, FAIRTEILER_VISIT_NOT_EDITABLE, PAST_EINAB_NOT_DELETABLE, PAST_EINAB_NOT_REASSIGNABLE, ONLY_OWN_EINABS_MANAGEABLE, SLOT_COUNT_OUT_OF_RANGE, SLOT_COUNT_REDUCTION_NOT_SUPPORTED, BOOKED_SLOTS_PREVENT_DELETE, LOCATION_REQUIRED, PUBLIC_LOCATION_REQUIRED, DEFAULT_ADMIN_CANNOT_BE_CHANGED, SURVEY_NOT_FOUND, SURVEY_ALREADY_SUBMITTED, TOO_MANY_LOGIN_REQUESTS, HISTORICAL_EINAB_MUST_BE_PAST, HISTORICAL_EINAB_TOO_OLD, HISTORICAL_EINAB_NOT_FOR_YOURSELF, TOO_MANY_SUPPORT_REQUESTS, ACCOUNT_DELETION_FUTURE_EINABS, ACCOUNT_DELETION_FOODSHARING_CONNECTED, ACCOUNT_DELETION_LINK_INVALID, BEZIRK_SLUG_TAKEN, LAST_ACTIVE_BEZIRK, ONBOARDING_REQUIRED]
+      enum: [AUTHENTICATION_REQUIRED, ACCESS_DENIED, VALIDATION_FAILED, INVALID_FOODSHARING_CREDENTIALS, FOODSHARING_ACCOUNT_LOGIN_FAILED, RESOURCE_NOT_FOUND, UNEXPECTED_ERROR, CONFLICT, PAYLOAD_TOO_LARGE, EXTERNAL_SERVICE_UNAVAILABLE, TEACHER_EMAIL_ALREADY_EXISTS, TEACHERS_CANNOT_BOOK, BEZIRK_NOT_FOUND, CATEGORY_DISABLED, USER_BEZIRK_MISMATCH, NOTIFICATION_NOT_NEEDED_VERIFIED, INVALID_LOGIN_TOKEN, LOGIN_TOKEN_EXPIRED_OR_USED, ACCOUNT_NOT_FOUND, ACCOUNT_DISABLED, INVALID_UNSUBSCRIBE_TOKEN, TEACHER_ACCOUNT_REQUIRED, TEACHER_FOODSHARING_ID_ALREADY_EXISTS, TEACHER_NOT_FOUND, TEACHER_INACTIVE, BOOKING_USER_DISABLED, BOOKING_USER_NOT_FOUND, SLOT_NOT_FOUND, BOOKING_NOT_FOUND, SLOT_NOT_AVAILABLE, USER_ALREADY_BOOKED_IN_EINAB, USER_ALREADY_BOOKED_WITH_TEACHER, USER_ALREADY_BOOKED_IN_CATEGORY, USER_BOOKING_LIMIT_REACHED, MINIMUM_PICKUP_COUNT_NOT_REACHED, FAIRTEILER_VISIT_REQUIRED_FOR_THIRD_EINAB, ONLY_OWN_BOOKINGS_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_CANCELLABLE, PAST_BOOKING_NOT_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_ASSIGNABLE, ONLY_CANCELLED_APPOINTMENTS_COUNTABLE, ONLY_COUNTED_APPOINTMENTS_NOT_COUNTABLE, ONLY_PAST_APPOINTMENTS_COUNTABLE, ASSIGNABLE_TEACHER_NOT_FOUND, EINAB_NOT_FOUND, PAST_EINAB_NOT_EDITABLE, FAIRTEILER_VISIT_NOT_EDITABLE, PAST_EINAB_NOT_DELETABLE, PAST_EINAB_NOT_REASSIGNABLE, ONLY_OWN_EINABS_MANAGEABLE, SLOT_COUNT_OUT_OF_RANGE, SLOT_COUNT_REDUCTION_NOT_SUPPORTED, BOOKED_SLOTS_PREVENT_DELETE, LOCATION_REQUIRED, PUBLIC_LOCATION_REQUIRED, DEFAULT_ADMIN_CANNOT_BE_CHANGED, SURVEY_NOT_FOUND, SURVEY_ALREADY_SUBMITTED, TOO_MANY_LOGIN_REQUESTS, HISTORICAL_EINAB_MUST_BE_PAST, HISTORICAL_EINAB_TOO_OLD, HISTORICAL_EINAB_NOT_FOR_YOURSELF, TOO_MANY_SUPPORT_REQUESTS, ACCOUNT_DELETION_FUTURE_EINABS, ACCOUNT_DELETION_FOODSHARING_CONNECTED, ACCOUNT_DELETION_LINK_INVALID, BEZIRK_SLUG_TAKEN, LAST_ACTIVE_BEZIRK, ONBOARDING_REQUIRED, STORE_PORTAL_LINK_INVALID, STORE_PORTAL_FOODSHARING_NOT_CONNECTED, STORE_PORTAL_STORE_NOT_MANAGED, STORE_PORTAL_ALREADY_EXISTS, STORE_PORTAL_PICKUP_IN_PAST, STORE_PORTAL_PICKUP_TIME_TAKEN, STORE_PORTAL_REASON_REQUIRED, STORE_PORTAL_INVALID_SCHEDULE]
     BezirkResponse:
       type: object
       required: [id, name, slug]
@@ -3816,7 +4529,7 @@ components:
       enum: [AVAILABLE, BOOKED, DONE, CANCELLED]
     UserPermission:
       type: string
-      enum: [CAN_GIVE_EIN_ABS, CAN_MANAGE_USERS, CAN_USE_AUTOMATIONS, CAN_SEE_USER_PICKUP_COUNT_GROUPING, CAN_SEE_ALL_AUTOMATION_DECISIONS, CAN_MANAGE_SURVEYS]
+      enum: [CAN_GIVE_EIN_ABS, CAN_MANAGE_USERS, CAN_USE_AUTOMATIONS, CAN_SEE_USER_PICKUP_COUNT_GROUPING, CAN_SEE_ALL_AUTOMATION_DECISIONS, CAN_MANAGE_SURVEYS, CAN_MANAGE_STORE_PORTALS]
     BookSlotRequest:
       type: object
       required: [language]
@@ -4206,6 +4919,8 @@ components:
         canSeeAllAutomationDecisions:
           type: boolean
         canManageSurveys:
+          type: boolean
+        canManageStorePortals:
           type: boolean
 
 
@@ -5292,7 +6007,7 @@ components:
             $ref: '#/components/schemas/FoodsharingFuturePickup'
     TeacherResponse:
       type: object
-      required: [id, foodsharingId, name, active, language, createdAt, updatedAt, canGiveEinAbs, canManageUsers, canUseAutomations, canSeeUserPickupCountGrouping, canSeeAllAutomationDecisions, canManageSurveys]
+      required: [id, foodsharingId, name, active, language, createdAt, updatedAt, canGiveEinAbs, canManageUsers, canUseAutomations, canSeeUserPickupCountGrouping, canSeeAllAutomationDecisions, canManageSurveys, canManageStorePortals]
       properties:
         id:
           type: string
@@ -5321,6 +6036,8 @@ components:
         canSeeAllAutomationDecisions:
           type: boolean
         canManageSurveys:
+          type: boolean
+        canManageStorePortals:
           type: boolean
         language:
           $ref: '#/components/schemas/Language'
@@ -5417,7 +6134,7 @@ components:
           type: string
     BookingUserResponse:
       type: object
-      required: [id, name, foodsharingId, language, active, verified, createdAt, updatedAt, canGiveEinAbs, canManageUsers, canUseAutomations, canSeeUserPickupCountGrouping, canSeeAllAutomationDecisions, canManageSurveys]
+      required: [id, name, foodsharingId, language, active, verified, createdAt, updatedAt, canGiveEinAbs, canManageUsers, canUseAutomations, canSeeUserPickupCountGrouping, canSeeAllAutomationDecisions, canManageSurveys, canManageStorePortals]
       properties:
         id:
           type: string
@@ -5458,6 +6175,8 @@ components:
         canSeeAllAutomationDecisions:
           type: boolean
         canManageSurveys:
+          type: boolean
+        canManageStorePortals:
           type: boolean
         createdAt:
           type: string

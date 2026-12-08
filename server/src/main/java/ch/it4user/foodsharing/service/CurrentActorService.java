@@ -88,6 +88,7 @@ public class CurrentActorService {
             case CAN_SEE_USER_PICKUP_COUNT_GROUPING -> user.isCanSeeUserPickupCountGrouping();
             case CAN_SEE_ALL_AUTOMATION_DECISIONS -> user.isCanSeeAllAutomationDecisions();
             case CAN_MANAGE_SURVEYS -> user.isCanManageSurveys();
+            case CAN_MANAGE_STORE_PORTALS -> user.isCanManageStorePortals();
         };
     }
 

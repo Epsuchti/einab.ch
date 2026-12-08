@@ -605,7 +605,8 @@ public class AdminController implements AdminApi {
                 Boolean.TRUE.equals(request.getCanUseAutomations()),
                 Boolean.TRUE.equals(request.getCanSeeUserPickupCountGrouping()),
                 Boolean.TRUE.equals(request.getCanSeeAllAutomationDecisions()),
-                Boolean.TRUE.equals(request.getCanManageSurveys()));
+                Boolean.TRUE.equals(request.getCanManageSurveys()),
+                Boolean.TRUE.equals(request.getCanManageStorePortals()));
         return ResponseEntity.ok(mapper.toTeacherResponse(adminService.setUserPermissions(userId, permissions)));
     }
 
