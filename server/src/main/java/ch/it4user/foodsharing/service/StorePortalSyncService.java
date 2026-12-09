@@ -342,7 +342,7 @@ public class StorePortalSyncService {
             List<String> signedIn = existing == null ? List.of() : existing.userIds();
             Duration shift = Duration.between(source, wanted).abs();
             if (!signedIn.isEmpty() && shift.compareTo(SMALL_TIME_CHANGE) < 0) {
-                notifySmallTimeChange(portal, connection, pickup, source, existing);
+                notifySmallTimeChange(portal, connection, pickup, source, existing, onFoodsharing);
                 return;
             }
             cancel(portal, connection, source, wanted, existing, pickup.getNote(), moveMessage(portal, source, wanted, pickup.getNote()));
@@ -391,7 +391,8 @@ public class StorePortalSyncService {
 
     /** Less than 2 hours: the pickup keeps its time on Foodsharing, gets a comment, and the foodsavers get a message. */
     private void notifySmallTimeChange(StorePortal portal, FoodsharingAdminConnection connection, StorePortalPickup pickup,
-                                       Instant source, FoodsharingPickupApiClient.StorePickup existing) {
+                                       Instant source, FoodsharingPickupApiClient.StorePickup existing,
+                                       Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing) {
         Instant wanted = pickup.getPickupDate();
         pickup.setFoodsharingDate(source);
         String comment = timeChangeComment(source, wanted, pickup.getDescription());
@@ -399,6 +400,17 @@ public class StorePortalSyncService {
         tellTime(portal, connection, pickup, existing, source, wanted, false, timeChangeMessage(portal, source, wanted, pickup.getNote()));
         pickup.setSyncStatus(StorePortalSyncStatus.TIME_CHANGE_NOTIFIED);
         pickup.setSyncMessage(null);
+        // When the weekly time changed, Foodsharing's regular pickups now open one at the new time too: the pickup at
+        // the old time stands for it, so an empty one is cancelled, else it would be a second pickup that day.
+        FoodsharingPickupApiClient.StorePickup atNewTime = onFoodsharing.get(wanted);
+        if (atNewTime != null) {
+            if (atNewTime.userIds().isEmpty()) {
+                client.editPickup(connection, portal.getStoreId(), wanted, 0, "");
+                onFoodsharing.remove(wanted);
+            } else {
+                pickup.setSyncMessage("Auf Foodsharing gibt es zur neuen Zeit eine zweite Abholung mit Eintragungen. Bitte prüfen.");
+            }
+        }
     }
 
     /**
