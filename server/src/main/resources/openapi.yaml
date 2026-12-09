@@ -3618,6 +3618,29 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/weekly-slots/planned:
+    delete:
+      tags: [storePortal]
+      operationId: discardStorePortalPlannedWeeklySlotsAsOwner
+      description: Drops the planned weekly plan; its days follow the current weekly plan again. Done by the responsible person.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/store-portals/{portalId}/pickups:
     post:
       tags: [storePortal]
@@ -3807,6 +3830,26 @@ paths:
                 $ref: '#/components/schemas/StorePortalDetail'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/weekly-slots/planned:
+    delete:
+      tags: [storePortal]
+      operationId: discardStorePortalPlannedWeeklySlots
+      description: Drops the planned weekly plan; its days follow the current weekly plan again.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
         '404':
           $ref: '#/components/responses/NotFound'
   /api/public/store-portal/{token}/pickups:
@@ -4072,7 +4115,7 @@ components:
       enum: [STORE, OWNER, SYSTEM]
     StorePortalAction:
       type: string
-      enum: [PORTAL_CREATED, LINK_CREATED, LINK_REVOKED, WEEKLY_SLOTS_CHANGED, PICKUP_ADDED, PICKUP_CHANGED, PICKUP_REMOVED, PICKUP_RESTORED, FOODSAVERS_SIGNED_OUT, FOODSAVERS_NOTIFIED, SYNC_FAILED]
+      enum: [PORTAL_CREATED, LINK_CREATED, LINK_REVOKED, WEEKLY_SLOTS_CHANGED, WEEKLY_SLOTS_PLANNED, WEEKLY_PLAN_DISCARDED, WEEKLY_PLAN_APPLIED, PICKUP_ADDED, PICKUP_CHANGED, PICKUP_REMOVED, PICKUP_RESTORED, FOODSAVERS_SIGNED_OUT, FOODSAVERS_NOTIFIED, SYNC_FAILED]
     StorePortalConnectRequest:
       type: object
       required: [email, password]
@@ -4180,6 +4223,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StorePortalWeeklySlot'
+        plannedWeeklySlotsFrom:
+          type: string
+          format: date
+          description: First day of the planned weekly plan; absent when none is planned.
+        plannedWeeklySlots:
+          type: array
+          description: The planned weekly plan (empty when none is planned, or when it has no pickups).
+          items:
+            $ref: '#/components/schemas/StorePortalWeeklySlot'
         pickups:
           type: array
           items:
@@ -4224,6 +4276,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StorePortalWeeklySlot'
+        validFrom:
+          type: string
+          format: date
+          description: >-
+            First day (Swiss time) the plan applies. Absent or today: at once. A later day (at most a year ahead) plans
+            it: Foodsharing keeps the current weekly pickups until then, the pickups from that day on are changed one by
+            one, and on that day the plan becomes Foodsharing's weekly pickups. Replaces a plan planned before.
     StorePortalPickupItem:
       type: object
       required: [id, pickupDate, totalSlots, bookedSlots, removed, added, changed, syncStatus]

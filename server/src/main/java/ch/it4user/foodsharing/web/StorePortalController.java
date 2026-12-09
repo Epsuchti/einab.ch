@@ -100,7 +100,7 @@ public class StorePortalController implements StorePortalApi {
         List<FoodsharingPickupApiClient.RegularPickupSlot> slots = request.getSlots().stream()
                 .map(slot -> new FoodsharingPickupApiClient.RegularPickupSlot(slot.getWeekday(), slot.getStartTime(), slot.getTotalSlots(), slot.getDescription()))
                 .toList();
-        return ResponseEntity.ok(toDetail(service.saveWeeklySlots(Editor.owner(portalId), slots)));
+        return ResponseEntity.ok(toDetail(service.saveWeeklySlots(Editor.owner(portalId), slots, request.getValidFrom())));
     }
 
     @Override
@@ -125,6 +125,11 @@ public class StorePortalController implements StorePortalApi {
         return ResponseEntity.ok(toDetail(service.restorePickup(Editor.owner(portalId), pickupId)));
     }
 
+    @Override
+    public ResponseEntity<StorePortalDetail> discardStorePortalPlannedWeeklySlotsAsOwner(UUID portalId) {
+        return ResponseEntity.ok(toDetail(service.discardPlannedWeeklySlots(Editor.owner(portalId))));
+    }
+
     // ---------------------------------------------------------------- store staff (secret link)
 
     @Override
@@ -137,7 +142,7 @@ public class StorePortalController implements StorePortalApi {
         List<FoodsharingPickupApiClient.RegularPickupSlot> slots = request.getSlots().stream()
                 .map(slot -> new FoodsharingPickupApiClient.RegularPickupSlot(slot.getWeekday(), slot.getStartTime(), slot.getTotalSlots(), slot.getDescription()))
                 .toList();
-        return ResponseEntity.ok(toDetail(service.saveWeeklySlots(Editor.store(token), slots)));
+        return ResponseEntity.ok(toDetail(service.saveWeeklySlots(Editor.store(token), slots, request.getValidFrom())));
     }
 
     @Override
@@ -160,6 +165,11 @@ public class StorePortalController implements StorePortalApi {
     @Override
     public ResponseEntity<StorePortalDetail> restoreStorePortalPickup(String token, UUID pickupId) {
         return ResponseEntity.ok(toDetail(service.restorePickup(Editor.store(token), pickupId)));
+    }
+
+    @Override
+    public ResponseEntity<StorePortalDetail> discardStorePortalPlannedWeeklySlots(String token) {
+        return ResponseEntity.ok(toDetail(service.discardPlannedWeeklySlots(Editor.store(token))));
     }
 
     @Override
@@ -216,6 +226,8 @@ public class StorePortalController implements StorePortalApi {
         response.setLastSyncAt(toOffsetDateTime(view.portal().getLastSyncAt()));
         response.setLastSyncError(view.portal().getLastSyncError());
         response.setWeeklySlots(view.weeklySlots().stream().map(StorePortalController::toWeeklySlot).toList());
+        response.setPlannedWeeklySlotsFrom(view.plannedWeeklySlotsFrom());
+        response.setPlannedWeeklySlots(view.plannedWeeklySlots().stream().map(StorePortalController::toWeeklySlot).toList());
         response.setPickups(view.pickups().stream().map(StorePortalController::toPickup).toList());
         response.setActivities(view.activities().stream().map(StorePortalController::toActivity).toList());
         response.setMessages(view.messages().stream().map(StorePortalController::toMessage).toList());

@@ -368,6 +368,59 @@
   }
 }
 
+.portal-weekly__from {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 16rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--app-text-muted);
+
+  small {
+    font-weight: 400;
+  }
+}
+
+.portal-planned {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0 0 0.9rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--app-border);
+  border-left: 4px solid var(--app-info);
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+
+  p {
+    margin: 0;
+  }
+}
+
+.portal-planned__title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+}
+
+.portal-planned__list {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.portal-planned__empty,
+.portal-planned__hint {
+  color: var(--app-text-muted);
+  font-size: 0.85rem;
+}
+
+.portal-planned__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .portal-weekly__actions {
   display: flex;
   flex-wrap: wrap;

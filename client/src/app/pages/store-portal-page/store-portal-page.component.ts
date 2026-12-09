@@ -93,6 +93,10 @@ export class StorePortalPageComponent implements OnInit {
   protected readonly removeReason = signal('');
   protected readonly weeklyRows = signal<WeeklyRow[]>([]);
   protected readonly weeklyDirty = signal(false);
+  /** First day the edited weekly plan applies (yyyy-mm-dd); empty: at once. */
+  protected readonly weeklyFrom = signal('');
+  protected readonly today = zurichDate(new Date());
+  protected readonly weeklyFromLater = computed(() => this.weeklyFrom() > this.today);
   protected readonly chatBody = signal('');
   protected readonly chatName = signal(localStorage.getItem('storePortal.chatName') ?? '');
 
@@ -341,7 +345,33 @@ export class StorePortalPageComponent implements OnInit {
 
   resetWeekly(): void {
     this.weeklyRows.set(this.toWeeklyRows(this.portal()?.weeklySlots ?? []));
+    this.weeklyFrom.set('');
     this.weeklyDirty.set(false);
+  }
+
+  /** Loads the planned weekly plan into the editor. */
+  editPlannedWeekly(): void {
+    const portal = this.portal();
+    if (!portal?.plannedWeeklySlotsFrom) {
+      return;
+    }
+    this.weeklyRows.set(this.toWeeklyRows(portal.plannedWeeklySlots ?? []));
+    this.weeklyFrom.set(portal.plannedWeeklySlotsFrom);
+    this.weeklyDirty.set(true);
+  }
+
+  discardPlannedWeekly(): void {
+    const token = this.token();
+    if (!this.canEdit()) {
+      return;
+    }
+    const call = token
+      ? this.api.discardStorePortalPlannedWeeklySlots({ token })
+      : this.api.discardStorePortalPlannedWeeklySlotsAsOwner({ portalId: this.portalId() ?? '' });
+    this.run(call, () => {
+      this.resetWeekly();
+      this.toast('storePortal.weeklyPlanDiscarded');
+    });
   }
 
   saveWeekly(): void {
@@ -355,12 +385,16 @@ export class StorePortalPageComponent implements OnInit {
       totalSlots: Number(row.totalSlots),
       description: row.description.trim() || undefined
     }));
+    const planned = this.weeklyFromLater();
+    const request = { slots, validFrom: planned ? this.weeklyFrom() : undefined };
     const call = token
-      ? this.api.saveStorePortalWeeklySlots({ token, storePortalWeeklySlotsRequest: { slots } })
-      : this.api.saveStorePortalWeeklySlotsAsOwner({ portalId: this.portalId() ?? '', storePortalWeeklySlotsRequest: { slots } });
+      ? this.api.saveStorePortalWeeklySlots({ token, storePortalWeeklySlotsRequest: request })
+      : this.api.saveStorePortalWeeklySlotsAsOwner({ portalId: this.portalId() ?? '', storePortalWeeklySlotsRequest: request });
     this.run(call, () => {
       this.weeklyDirty.set(false);
-      this.toast('storePortal.weeklySaved');
+      this.weeklyFrom.set('');
+      this.weeklyRows.set(this.toWeeklyRows(this.portal()?.weeklySlots ?? []));
+      this.toast(planned ? 'storePortal.weeklyPlanned' : 'storePortal.weeklySaved');
     });
   }
 
@@ -398,7 +432,12 @@ export class StorePortalPageComponent implements OnInit {
       case 'PICKUP_CHANGED':
         return 'pi-pencil';
       case 'WEEKLY_SLOTS_CHANGED':
+      case 'WEEKLY_PLAN_APPLIED':
         return 'pi-sync';
+      case 'WEEKLY_SLOTS_PLANNED':
+        return 'pi-calendar-clock';
+      case 'WEEKLY_PLAN_DISCARDED':
+        return 'pi-times-circle';
       case 'FOODSAVERS_SIGNED_OUT':
         return 'pi-user-minus';
       case 'FOODSAVERS_NOTIFIED':

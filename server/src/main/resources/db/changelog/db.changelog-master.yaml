@@ -197,3 +197,6 @@ databaseChangeLog:
   - include:
       file: db.changelog-067-store-portals.yaml
       relativeToChangelogFile: true
+  - include:
+      file: db.changelog-068-store-portal-planned-weekly-slots.yaml
+      relativeToChangelogFile: true

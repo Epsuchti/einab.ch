@@ -6,6 +6,12 @@ public enum StorePortalAction {
     LINK_CREATED,
     LINK_REVOKED,
     WEEKLY_SLOTS_CHANGED,
+    /** A weekly plan was planned from a later day. */
+    WEEKLY_SLOTS_PLANNED,
+    /** The planned weekly plan was dropped. */
+    WEEKLY_PLAN_DISCARDED,
+    /** Sync: the planned weekly plan's first day came; it is now Foodsharing's regular pickups. */
+    WEEKLY_PLAN_APPLIED,
     PICKUP_ADDED,
     PICKUP_CHANGED,
     PICKUP_REMOVED,

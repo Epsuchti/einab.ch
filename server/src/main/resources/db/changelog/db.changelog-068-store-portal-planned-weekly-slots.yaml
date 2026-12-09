@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: 068-store-portal-planned-weekly-slots
+      author: claude
+      changes:
+        # Weekly slots with a date are a planned weekly plan that applies from that day (Swiss time); NULL is the
+        # current plan.
+        - addColumn:
+            tableName: store_portal_weekly_slots
+            columns:
+              - column: {name: valid_from, type: DATE}
+        # The first day of the planned weekly plan (also when it has no pickups at all); NULL: none planned.
+        - addColumn:
+            tableName: store_portals
+            columns:
+              - column: {name: planned_weekly_slots_from, type: DATE}

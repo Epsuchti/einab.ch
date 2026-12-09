@@ -284,15 +284,44 @@ public class StorePortalService {
         });
     }
 
-    public DetailView saveWeeklySlots(Editor editor, List<FoodsharingPickupApiClient.RegularPickupSlot> slots) {
+    /**
+     * Saves the weekly plan: at once, or with {@code validFrom} after today as a planned plan that applies from that
+     * day on (replacing one planned before).
+     */
+    public DetailView saveWeeklySlots(Editor editor, List<FoodsharingPickupApiClient.RegularPickupSlot> slots, LocalDate validFrom) {
         List<FoodsharingPickupApiClient.RegularPickupSlot> normalized = validateWeeklySlots(slots);
+        LocalDate today = LocalDate.now(StorePortalSyncService.ZONE);
+        if (validFrom != null && validFrom.isAfter(today.plusYears(1))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_INVALID_SCHEDULE);
+        }
+        boolean planned = validFrom != null && validFrom.isAfter(today);
         return calendarChange(editor, (portal, by) -> {
-            syncService.replaceWeeklySlots(portal, normalized);
-            activityLog.entry(portal, by.actor(), StorePortalAction.WEEKLY_SLOTS_CHANGED).actorName(by.name())
-                    .details(describeWeeklySlots(normalized)).save();
+            if (planned) {
+                syncService.planWeeklySlots(portal, validFrom, normalized);
+                activityLog.entry(portal, by.actor(), StorePortalAction.WEEKLY_SLOTS_PLANNED).actorName(by.name())
+                        .details("Ab " + PLAN_DAY.format(validFrom) + ": " + describeWeeklySlots(normalized)).save();
+            } else {
+                syncService.replaceWeeklySlots(portal, normalized);
+                activityLog.entry(portal, by.actor(), StorePortalAction.WEEKLY_SLOTS_CHANGED).actorName(by.name())
+                        .details(describeWeeklySlots(normalized)).save();
+            }
             return null;
         });
     }
+
+    /** Drops the planned weekly plan; its days follow the current plan again. */
+    public DetailView discardPlannedWeeklySlots(Editor editor) {
+        return calendarChange(editor, (portal, by) -> {
+            LocalDate from = portal.getPlannedWeeklySlotsFrom();
+            if (syncService.discardPlannedPlan(portal)) {
+                activityLog.entry(portal, by.actor(), StorePortalAction.WEEKLY_PLAN_DISCARDED).actorName(by.name())
+                        .details(PLAN_DAY.format(from)).save();
+            }
+            return null;
+        });
+    }
+
+    private static final java.time.format.DateTimeFormatter PLAN_DAY = java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy");
 
     public DetailView addPickup(Editor editor, Instant date, int totalSlots, String description, String reason) {
         Instant pickupDate = validatePickup(date, totalSlots, description);
@@ -379,6 +408,8 @@ public class StorePortalService {
             requireFreeTime(portal, pickup.getPickupDate(), pickup.getId());
             pickup.setRemoved(false);
             pickup.setNote(null);
+            // Kept by hand, also when the weekly plan had removed it.
+            pickup.setManuallyChanged(true);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
             activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_RESTORED).actorName(by.name())
                     .pickupDate(pickup.getPickupDate()).totalSlots(pickup.getTotalSlots()).save();
@@ -539,6 +570,7 @@ public class StorePortalService {
     // ---------------------------------------------------------------- views
 
     public record DetailView(StorePortal portal, String ownerName, Integer releaseDays, List<StorePortalWeeklySlot> weeklySlots,
+                             LocalDate plannedWeeklySlotsFrom, List<StorePortalWeeklySlot> plannedWeeklySlots,
                              List<StorePortalPickup> pickups, List<StorePortalActivity> activities, List<StorePortalMessage> messages,
                              long unreadMessages) {}
 
@@ -557,7 +589,10 @@ public class StorePortalService {
         Long interval = portal.getCalendarIntervalSeconds();
         return new DetailView(portal, portal.getOwner().getName(),
                 interval == null || interval <= 0 ? null : (int) Duration.ofSeconds(interval).toDays(),
-                weeklySlotRepository.findAllByPortalOrderByWeekdayAscStartTimeAsc(portal),
+                weeklySlotRepository.findAllByPortalAndValidFromIsNullOrderByWeekdayAscStartTimeAsc(portal),
+                portal.getPlannedWeeklySlotsFrom(),
+                portal.getPlannedWeeklySlotsFrom() == null ? List.of()
+                        : weeklySlotRepository.findAllByPortalAndValidFromIsNotNullOrderByWeekdayAscStartTimeAsc(portal),
                 pickupRepository.findAllByPortalAndPickupDateAfterOrderByPickupDateAsc(portal, startOfToday.minusSeconds(1)),
                 activityRepository.findTop200ByPortalOrderByCreatedAtDesc(portal),
                 messages, unread);

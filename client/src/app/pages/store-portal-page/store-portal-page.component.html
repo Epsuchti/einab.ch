@@ -195,6 +195,27 @@
 
         @case ('weekly') {
           <p class="portal-hint">{{ i18n.t('storePortal.weeklyHint') }}</p>
+          @if (p.plannedWeeklySlotsFrom) {
+            <section class="portal-planned">
+              <p class="portal-planned__title"><i class="pi pi-calendar-clock" aria-hidden="true"></i>{{ i18n.t('storePortal.weeklyPlannedTitle').replace('{0}', (p.plannedWeeklySlotsFrom | zurichDateTime: 'date')) }}</p>
+              @if ((p.plannedWeeklySlots ?? []).length === 0) {
+                <p class="portal-planned__empty">{{ i18n.t('storePortal.weeklyPlannedEmpty') }}</p>
+              } @else {
+                <ul class="portal-planned__list">
+                  @for (slot of p.plannedWeeklySlots; track $index) {
+                    <li>{{ weekdayLabel(slot.weekday) }} {{ slot.startTime }} · {{ slot.totalSlots }} {{ i18n.t('storePortal.slots') }}@if (slot.description) { · {{ slot.description }}}</li>
+                  }
+                </ul>
+              }
+              <p class="portal-planned__hint">{{ i18n.t('storePortal.weeklyPlannedHint') }}</p>
+              @if (canEdit()) {
+                <div class="portal-planned__actions">
+                  <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="i18n.t('common.edit')" (click)="editPlannedWeekly()"></button>
+                  <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-times" [label]="i18n.t('storePortal.weeklyPlanDiscard')" [loading]="busy()" (click)="discardPlannedWeekly()"></button>
+                </div>
+              }
+            </section>
+          }
           @if (weeklyRows().length === 0) {
             <div class="empty-state">
               <i class="pi pi-replay" aria-hidden="true"></i>
@@ -231,6 +252,13 @@
             }
           </ul>
           @if (canEdit()) {
+            @if (weeklyDirty()) {
+                <label class="portal-weekly__from">
+                  <span>{{ i18n.t('storePortal.weeklyFrom') }}</span>
+                  <input pInputText type="date" [min]="today" [ngModel]="weeklyFrom()" (ngModelChange)="weeklyFrom.set($event ?? '')" />
+                  <small>{{ i18n.t('storePortal.weeklyFromHint') }}</small>
+                </label>
+            }
             <div class="portal-weekly__actions">
               <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="i18n.t('storePortal.addWeekly')" (click)="addWeeklyRow()"></button>
               @if (weeklyDirty()) {
@@ -239,7 +267,7 @@
               }
             </div>
             @if (weeklyDirty()) {
-              <p class="portal-alert portal-alert--info"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ i18n.t('storePortal.weeklySaveHint') }}</p>
+              <p class="portal-alert portal-alert--info"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ i18n.t(weeklyFromLater() ? 'storePortal.weeklyPlanSaveHint' : 'storePortal.weeklySaveHint') }}</p>
             }
           }
         }

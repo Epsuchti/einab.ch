@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '85',
+    createdAt: '2026-12-09T15:10:00+01:00',
+    changes: {
+      de: [
+        'Im Firmenportal kann ein neuer Wochenplan jetzt auch ab einem bestimmten Datum gelten, z. B. wenn ab Januar zu einer anderen Zeit abgeholt wird.',
+        'Bis dahin bleibt alles, wie es ist. Ab dem Datum werden die Abholungen einzeln umgestellt und eingetragene Foodsaver*innen informiert; am Stichtag wird der neue Wochenplan auf Foodsharing übernommen. Ein geplanter Wochenplan lässt sich bis dahin noch ändern oder verwerfen.'
+      ],
+      en: [
+        'In company portals a new weekly plan can now start on a chosen date, e.g. when pickups move to another time from January.',
+        'Until then everything stays as it is. From that date the pickups are changed one by one and foodsavers who booked are told; on that day the new weekly plan is applied on Foodsharing. A planned weekly plan can still be changed or discarded until then.'
+      ],
+      gws: [
+        'Im Firmeportal cha en neue Wochenplan jetzt au ab emne bestimmte Datum gälte, z. B. wänn ab Januar zu nere andere Ziit abgholt wird.',
+        'Bis dänn bliibt alles, wie\'s isch. Ab em Datum werded d Abholige einzeln umgstellt und iitreiti Foodsaver*inne informiert; am Stichtag wird de neu Wochenplan uf Foodsharing übernoh. En planete Wochenplan cha mer bis dänn no ändere oder verwerfe.'
+      ]
+    }
+  },
+  {
     version: '84',
     createdAt: '2026-12-09T14:15:00+01:00',
     changes: {

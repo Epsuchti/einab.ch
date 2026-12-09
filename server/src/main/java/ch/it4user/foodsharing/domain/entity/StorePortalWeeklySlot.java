@@ -6,6 +6,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -34,4 +35,8 @@ public class StorePortalWeeklySlot extends BaseEntity {
 
     @Column(name = "description", length = 100)
     private String description;
+
+    /** Set on the slots of a planned weekly plan: it replaces the current one from this day on. Null: current plan. */
+    @Column(name = "valid_from")
+    private LocalDate validFrom;
 }
