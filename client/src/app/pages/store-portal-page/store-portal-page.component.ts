@@ -54,8 +54,8 @@ interface WeeklyRow {
 
 /**
  * The company portal of a store. Opened with the secret link (/firmenportal/:token) the store staff manage the
- * pickups; opened by the responsible person (/bezirke/:slug/store-portals/:portalId) the calendar is read-only and
- * only the chat is used. Bookings are shown as numbers only, never who booked.
+ * pickups; opened by the responsible person (/bezirke/:slug/store-portals/:portalId) they can change the same things,
+ * logged under their name. Bookings are shown as numbers only, never who booked.
  */
 @Component({
   selector: 'app-store-portal-page',
@@ -75,7 +75,10 @@ export class StorePortalPageComponent implements OnInit {
   protected readonly token = signal<string | null>(null);
   protected readonly portalId = signal<string | null>(null);
   /** The store staff may change the calendar; the responsible person only reads it and chats. */
-  protected readonly canEdit = computed(() => this.token() !== null);
+  /** Opened by the store staff through the link (otherwise by the responsible person, signed in). */
+  protected readonly isStore = computed(() => this.token() !== null);
+  /** Both the store staff and the responsible person can change the calendar. */
+  protected readonly canEdit = computed(() => this.token() !== null || this.portalId() !== null);
 
   protected readonly portal = signal<StorePortalDetail | null>(null);
   protected readonly loading = signal(true);
@@ -90,6 +93,10 @@ export class StorePortalPageComponent implements OnInit {
   protected readonly removeReason = signal('');
   protected readonly weeklyRows = signal<WeeklyRow[]>([]);
   protected readonly weeklyDirty = signal(false);
+  /** First day the edited weekly plan applies (yyyy-mm-dd); empty: at once. */
+  protected readonly weeklyFrom = signal('');
+  protected readonly today = zurichDate(new Date());
+  protected readonly weeklyFromLater = computed(() => this.weeklyFrom() > this.today);
   protected readonly chatBody = signal('');
   protected readonly chatName = signal(localStorage.getItem('storePortal.chatName') ?? '');
 
@@ -221,7 +228,8 @@ export class StorePortalPageComponent implements OnInit {
   savePickup(): void {
     const form = this.pickupForm();
     const token = this.token();
-    if (!form || !token || !this.pickupFormValid()) {
+    const portalId = this.portalId() ?? '';
+    if (!form || !this.canEdit() || !this.pickupFormValid()) {
       return;
     }
     const body = {
@@ -232,8 +240,12 @@ export class StorePortalPageComponent implements OnInit {
     };
     this.run(
       form.id
-        ? this.api.updateStorePortalPickup({ token, pickupId: form.id, storePortalPickupRequest: body })
-        : this.api.addStorePortalPickup({ token, storePortalPickupRequest: body }),
+        ? token
+          ? this.api.updateStorePortalPickup({ token, pickupId: form.id, storePortalPickupRequest: body })
+          : this.api.updateStorePortalPickupAsOwner({ portalId, pickupId: form.id, storePortalPickupRequest: body })
+        : token
+          ? this.api.addStorePortalPickup({ token, storePortalPickupRequest: body })
+          : this.api.addStorePortalPickupAsOwner({ portalId, storePortalPickupRequest: body }),
       () => {
         this.pickupForm.set(null);
         this.toast(form.id ? 'storePortal.pickupSaved' : 'storePortal.pickupAdded');
@@ -250,10 +262,14 @@ export class StorePortalPageComponent implements OnInit {
     const pickup = this.removeTarget();
     const token = this.token();
     const reason = this.removeReason().trim();
-    if (!pickup || !token || !reason) {
+    if (!pickup || !this.canEdit() || !reason) {
       return;
     }
-    this.run(this.api.removeStorePortalPickup({ token, pickupId: pickup.id, storePortalRemovePickupRequest: { reason } }), () => {
+    const request = { reason };
+    const call = token
+      ? this.api.removeStorePortalPickup({ token, pickupId: pickup.id, storePortalRemovePickupRequest: request })
+      : this.api.removeStorePortalPickupAsOwner({ portalId: this.portalId() ?? '', pickupId: pickup.id, storePortalRemovePickupRequest: request });
+    this.run(call, () => {
       this.removeTarget.set(null);
       this.toast('storePortal.pickupRemoved');
     });
@@ -261,9 +277,13 @@ export class StorePortalPageComponent implements OnInit {
 
   restore(pickup: StorePortalPickupItem): void {
     const token = this.token();
-    if (token) {
-      this.run(this.api.restoreStorePortalPickup({ token, pickupId: pickup.id }), () => this.toast('storePortal.pickupRestored'));
+    if (!this.canEdit()) {
+      return;
     }
+    const call = token
+      ? this.api.restoreStorePortalPickup({ token, pickupId: pickup.id })
+      : this.api.restoreStorePortalPickupAsOwner({ portalId: this.portalId() ?? '', pickupId: pickup.id });
+    this.run(call, () => this.toast('storePortal.pickupRestored'));
   }
 
   isPast(pickup: StorePortalPickupItem): boolean {
@@ -325,12 +345,38 @@ export class StorePortalPageComponent implements OnInit {
 
   resetWeekly(): void {
     this.weeklyRows.set(this.toWeeklyRows(this.portal()?.weeklySlots ?? []));
+    this.weeklyFrom.set('');
     this.weeklyDirty.set(false);
+  }
+
+  /** Loads the planned weekly plan into the editor. */
+  editPlannedWeekly(): void {
+    const portal = this.portal();
+    if (!portal?.plannedWeeklySlotsFrom) {
+      return;
+    }
+    this.weeklyRows.set(this.toWeeklyRows(portal.plannedWeeklySlots ?? []));
+    this.weeklyFrom.set(portal.plannedWeeklySlotsFrom);
+    this.weeklyDirty.set(true);
+  }
+
+  discardPlannedWeekly(): void {
+    const token = this.token();
+    if (!this.canEdit()) {
+      return;
+    }
+    const call = token
+      ? this.api.discardStorePortalPlannedWeeklySlots({ token })
+      : this.api.discardStorePortalPlannedWeeklySlotsAsOwner({ portalId: this.portalId() ?? '' });
+    this.run(call, () => {
+      this.resetWeekly();
+      this.toast('storePortal.weeklyPlanDiscarded');
+    });
   }
 
   saveWeekly(): void {
     const token = this.token();
-    if (!token) {
+    if (!this.canEdit()) {
       return;
     }
     const slots: StorePortalWeeklySlot[] = this.weeklyRows().map((row) => ({
@@ -339,9 +385,16 @@ export class StorePortalPageComponent implements OnInit {
       totalSlots: Number(row.totalSlots),
       description: row.description.trim() || undefined
     }));
-    this.run(this.api.saveStorePortalWeeklySlots({ token, storePortalWeeklySlotsRequest: { slots } }), () => {
+    const planned = this.weeklyFromLater();
+    const request = { slots, validFrom: planned ? this.weeklyFrom() : undefined };
+    const call = token
+      ? this.api.saveStorePortalWeeklySlots({ token, storePortalWeeklySlotsRequest: request })
+      : this.api.saveStorePortalWeeklySlotsAsOwner({ portalId: this.portalId() ?? '', storePortalWeeklySlotsRequest: request });
+    this.run(call, () => {
       this.weeklyDirty.set(false);
-      this.toast('storePortal.weeklySaved');
+      this.weeklyFrom.set('');
+      this.weeklyRows.set(this.toWeeklyRows(this.portal()?.weeklySlots ?? []));
+      this.toast(planned ? 'storePortal.weeklyPlanned' : 'storePortal.weeklySaved');
     });
   }
 
@@ -379,7 +432,12 @@ export class StorePortalPageComponent implements OnInit {
       case 'PICKUP_CHANGED':
         return 'pi-pencil';
       case 'WEEKLY_SLOTS_CHANGED':
+      case 'WEEKLY_PLAN_APPLIED':
         return 'pi-sync';
+      case 'WEEKLY_SLOTS_PLANNED':
+        return 'pi-calendar-clock';
+      case 'WEEKLY_PLAN_DISCARDED':
+        return 'pi-times-circle';
       case 'FOODSAVERS_SIGNED_OUT':
         return 'pi-user-minus';
       case 'FOODSAVERS_NOTIFIED':
@@ -413,7 +471,7 @@ export class StorePortalPageComponent implements OnInit {
   }
 
   isOwnMessage(author: string): boolean {
-    return this.canEdit() ? author === 'STORE' : author === 'OWNER';
+    return this.isStore() ? author === 'STORE' : author === 'OWNER';
   }
 
   messageAuthor(author: string, authorName?: string | null): string {

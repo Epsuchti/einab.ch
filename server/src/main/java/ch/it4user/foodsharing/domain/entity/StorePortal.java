@@ -55,6 +55,10 @@ public class StorePortal extends BaseEntity {
     private Instant lastSyncAt;
 
     /** When the portal next has work on Foodsharing (a date opens, a retry, the daily check); null means now. */
+    /** First day (Swiss time) of the planned weekly plan, whose slots have this {@code validFrom}; null: none planned. */
+    @Column(name = "planned_weekly_slots_from")
+    private java.time.LocalDate plannedWeeklySlotsFrom;
+
     @Column(name = "next_sync_at")
     private Instant nextSyncAt;
 

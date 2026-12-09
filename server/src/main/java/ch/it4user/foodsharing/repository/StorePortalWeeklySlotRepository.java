@@ -7,6 +7,10 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface StorePortalWeeklySlotRepository extends JpaRepository<StorePortalWeeklySlot, UUID> {
-    List<StorePortalWeeklySlot> findAllByPortalOrderByWeekdayAscStartTimeAsc(StorePortal portal);
-    void deleteAllByPortal(StorePortal portal);
+    /** The current weekly plan. */
+    List<StorePortalWeeklySlot> findAllByPortalAndValidFromIsNullOrderByWeekdayAscStartTimeAsc(StorePortal portal);
+    /** The planned weekly plan (all with the same {@code validFrom}), if any. */
+    List<StorePortalWeeklySlot> findAllByPortalAndValidFromIsNotNullOrderByWeekdayAscStartTimeAsc(StorePortal portal);
+    void deleteAllByPortalAndValidFromIsNull(StorePortal portal);
+    void deleteAllByPortalAndValidFromIsNotNull(StorePortal portal);
 }

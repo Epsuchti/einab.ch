@@ -69,11 +69,11 @@
       <ng-template pTemplate="title">
         <div class="portal-header">
           <div class="portal-header__title">
-            @if (!canEdit()) {
+            @if (!isStore()) {
               <a class="portal-back" [routerLink]="bezirkContext.route('store-portals')"><i class="pi pi-arrow-left" aria-hidden="true"></i>{{ i18n.t('storePortal.backToPortals') }}</a>
             }
             <span><i class="pi pi-building title-icon" aria-hidden="true"></i>{{ p.storeName }}</span>
-            <small>{{ i18n.t(canEdit() ? 'storePortal.subtitleStore' : 'storePortal.subtitleOwner') }}</small>
+            <small>{{ i18n.t(isStore() ? 'storePortal.subtitleStore' : 'storePortal.subtitleOwner') }}</small>
           </div>
           <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-refresh"
                   [label]="i18n.t('storePortal.syncNow')" [loading]="busy()" (click)="syncNow()"></button>
@@ -93,7 +93,7 @@
           <span class="portal-fact__value">{{ p.releaseDays ?? '–' }}</span>
           <span class="portal-fact__label">{{ i18n.t('storePortal.factReleaseDays') }}</span>
         </div>
-        @if (p.ownerName && canEdit()) {
+        @if (p.ownerName && isStore()) {
           <div class="portal-fact">
             <span class="portal-fact__value portal-fact__value--text">{{ p.ownerName }}</span>
             <span class="portal-fact__label">{{ i18n.t('storePortal.factContact') }}</span>
@@ -123,7 +123,7 @@
       @switch (tab()) {
         @case ('calendar') {
           <div class="portal-toolbar">
-            <p class="portal-hint">{{ i18n.t(canEdit() ? 'storePortal.calendarHint' : 'storePortal.calendarHintOwner') }}</p>
+            <p class="portal-hint">{{ i18n.t(isStore() ? 'storePortal.calendarHint' : 'storePortal.calendarHintOwner') }}</p>
             <div class="portal-toolbar__actions">
               <label class="portal-switch"><input type="checkbox" [ngModel]="showRemoved()" (ngModelChange)="showRemoved.set($event)" />{{ i18n.t('storePortal.showRemoved') }}</label>
               @if (canEdit()) {
@@ -195,6 +195,27 @@
 
         @case ('weekly') {
           <p class="portal-hint">{{ i18n.t('storePortal.weeklyHint') }}</p>
+          @if (p.plannedWeeklySlotsFrom) {
+            <section class="portal-planned">
+              <p class="portal-planned__title"><i class="pi pi-calendar-clock" aria-hidden="true"></i>{{ i18n.t('storePortal.weeklyPlannedTitle').replace('{0}', (p.plannedWeeklySlotsFrom | zurichDateTime: 'date')) }}</p>
+              @if ((p.plannedWeeklySlots ?? []).length === 0) {
+                <p class="portal-planned__empty">{{ i18n.t('storePortal.weeklyPlannedEmpty') }}</p>
+              } @else {
+                <ul class="portal-planned__list">
+                  @for (slot of p.plannedWeeklySlots; track $index) {
+                    <li>{{ weekdayLabel(slot.weekday) }} {{ slot.startTime }} · {{ slot.totalSlots }} {{ i18n.t('storePortal.slots') }}@if (slot.description) { · {{ slot.description }}}</li>
+                  }
+                </ul>
+              }
+              <p class="portal-planned__hint">{{ i18n.t('storePortal.weeklyPlannedHint') }}</p>
+              @if (canEdit()) {
+                <div class="portal-planned__actions">
+                  <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="i18n.t('common.edit')" (click)="editPlannedWeekly()"></button>
+                  <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-times" [label]="i18n.t('storePortal.weeklyPlanDiscard')" [loading]="busy()" (click)="discardPlannedWeekly()"></button>
+                </div>
+              }
+            </section>
+          }
           @if (weeklyRows().length === 0) {
             <div class="empty-state">
               <i class="pi pi-replay" aria-hidden="true"></i>
@@ -231,6 +252,13 @@
             }
           </ul>
           @if (canEdit()) {
+            @if (weeklyDirty()) {
+                <label class="portal-weekly__from">
+                  <span>{{ i18n.t('storePortal.weeklyFrom') }}</span>
+                  <input pInputText type="date" [min]="today" [ngModel]="weeklyFrom()" (ngModelChange)="weeklyFrom.set($event ?? '')" />
+                  <small>{{ i18n.t('storePortal.weeklyFromHint') }}</small>
+                </label>
+            }
             <div class="portal-weekly__actions">
               <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="i18n.t('storePortal.addWeekly')" (click)="addWeeklyRow()"></button>
               @if (weeklyDirty()) {
@@ -239,7 +267,7 @@
               }
             </div>
             @if (weeklyDirty()) {
-              <p class="portal-alert portal-alert--info"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ i18n.t('storePortal.weeklySaveHint') }}</p>
+              <p class="portal-alert portal-alert--info"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ i18n.t(weeklyFromLater() ? 'storePortal.weeklyPlanSaveHint' : 'storePortal.weeklySaveHint') }}</p>
             }
           }
         }
@@ -274,7 +302,7 @@
         }
 
         @case ('chat') {
-          <p class="portal-hint">{{ i18n.t(canEdit() ? 'storePortal.chatHintStore' : 'storePortal.chatHintOwner') }}</p>
+          <p class="portal-hint">{{ i18n.t(isStore() ? 'storePortal.chatHintStore' : 'storePortal.chatHintOwner') }}</p>
           <div class="portal-chat">
             @if (p.messages.length === 0) {
               <div class="empty-state"><i class="pi pi-comments" aria-hidden="true"></i><p>{{ i18n.t('storePortal.chatEmpty') }}</p></div>
@@ -289,7 +317,7 @@
             }
           </div>
           <form class="portal-chat__form stack-form" (ngSubmit)="sendMessage()">
-            @if (canEdit()) {
+            @if (isStore()) {
               <label>
                 <span>{{ i18n.t('storePortal.chatName') }}</span>
                 <input pInputText type="text" name="chatName" maxlength="255" [ngModel]="chatName()" (ngModelChange)="chatName.set($event)" />
