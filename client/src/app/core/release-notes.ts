@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '84',
+    createdAt: '2026-12-09T14:15:00+01:00',
+    changes: {
+      de: [
+        'Wer ein Firmenportal erstellt hat, kann die Abholungen jetzt auch selbst verschieben, hinzufügen oder entfernen und die wöchentlichen Abholungen anpassen, ohne den Link des Betriebs zu öffnen.',
+        'Diese Änderungen stehen mit dem eigenen Namen im Verlauf, damit der Betrieb sieht, wer was geändert hat.'
+      ],
+      en: [
+        'Whoever created a company portal can now move, add or remove pickups and change the weekly pickups themselves, without opening the store\'s link.',
+        'These changes appear under their own name in the activity log, so the store sees who changed what.'
+      ],
+      gws: [
+        'Wer es Firmeportal erstellt het, cha d Abholige jetzt au sälber verschiebe, hinzuefüege oder entferne und di wöchentliche Abholige aapasse, ohni de Link vom Betrieb z öffne.',
+        'Die Änderige stönd mit em eigete Name im Verlauf, damit de Betrieb gseht, wer was gänderet het.'
+      ]
+    }
+  },
+  {
     version: '83',
     createdAt: '2026-12-08T16:10:00+01:00',
     changes: {

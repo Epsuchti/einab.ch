@@ -284,19 +284,19 @@ public class StorePortalService {
         });
     }
 
-    public DetailView saveWeeklySlots(String token, List<FoodsharingPickupApiClient.RegularPickupSlot> slots) {
+    public DetailView saveWeeklySlots(Editor editor, List<FoodsharingPickupApiClient.RegularPickupSlot> slots) {
         List<FoodsharingPickupApiClient.RegularPickupSlot> normalized = validateWeeklySlots(slots);
-        return storeChange(token, portal -> {
+        return calendarChange(editor, (portal, by) -> {
             syncService.replaceWeeklySlots(portal, normalized);
-            activityLog.entry(portal, StorePortalActor.STORE, StorePortalAction.WEEKLY_SLOTS_CHANGED)
+            activityLog.entry(portal, by.actor(), StorePortalAction.WEEKLY_SLOTS_CHANGED).actorName(by.name())
                     .details(describeWeeklySlots(normalized)).save();
             return null;
-        }, true);
+        });
     }
 
-    public DetailView addPickup(String token, Instant date, int totalSlots, String description, String reason) {
+    public DetailView addPickup(Editor editor, Instant date, int totalSlots, String description, String reason) {
         Instant pickupDate = validatePickup(date, totalSlots, description);
-        return storeChange(token, portal -> {
+        return calendarChange(editor, (portal, by) -> {
             requireFreeTime(portal, pickupDate, null);
             StorePortalPickup pickup = new StorePortalPickup();
             pickup.setPortal(portal);
@@ -307,15 +307,15 @@ public class StorePortalService {
             pickup.setManuallyChanged(true);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
             pickupRepository.save(pickup);
-            activityLog.entry(portal, StorePortalActor.STORE, StorePortalAction.PICKUP_ADDED)
+            activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_ADDED).actorName(by.name())
                     .pickupDate(pickupDate).totalSlots(totalSlots).reason(reason).details(StorePortalSyncService.emptyToNull(description)).save();
             return null;
-        }, true);
+        });
     }
 
-    public DetailView updatePickup(String token, UUID pickupId, Instant date, int totalSlots, String description, String reason) {
+    public DetailView updatePickup(Editor editor, UUID pickupId, Instant date, int totalSlots, String description, String reason) {
         Instant pickupDate = validatePickup(date, totalSlots, description);
-        return storeChange(token, portal -> {
+        return calendarChange(editor, (portal, by) -> {
             StorePortalPickup pickup = requirePickup(portal, pickupId);
             if (pickup.isRemoved()) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Restore the pickup before changing it."));
@@ -339,20 +339,20 @@ public class StorePortalService {
             pickup.setNote(StorePortalSyncService.emptyToNull(reason));
             pickup.setManuallyChanged(true);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
-            activityLog.entry(portal, StorePortalActor.STORE, StorePortalAction.PICKUP_CHANGED)
+            activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_CHANGED).actorName(by.name())
                     .pickupDate(oldDate).newPickupDate(oldDate.equals(pickupDate) ? null : pickupDate)
                     .totalSlots(totalSlots).affectedCount(pickup.getBookedSlots()).reason(reason)
                     .details(changes.isEmpty() ? null : String.join(", ", changes)).save();
             return null;
-        }, true);
+        });
     }
 
-    public DetailView removePickup(String token, UUID pickupId, String reason) {
+    public DetailView removePickup(Editor editor, UUID pickupId, String reason) {
         String trimmedReason = StorePortalSyncService.emptyToNull(reason);
         if (trimmedReason == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_REASON_REQUIRED);
         }
-        return storeChange(token, portal -> {
+        return calendarChange(editor, (portal, by) -> {
             StorePortalPickup pickup = requirePickup(portal, pickupId);
             if (pickup.isRemoved()) return null;
             if (!pickup.getPickupDate().isAfter(Instant.now())) {
@@ -362,15 +362,15 @@ public class StorePortalService {
             pickup.setNote(StorePortalSyncService.truncate(trimmedReason, 500));
             pickup.setManuallyChanged(true);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
-            activityLog.entry(portal, StorePortalActor.STORE, StorePortalAction.PICKUP_REMOVED)
+            activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_REMOVED).actorName(by.name())
                     .pickupDate(pickup.getPickupDate()).totalSlots(pickup.getTotalSlots()).affectedCount(pickup.getBookedSlots())
                     .reason(trimmedReason).save();
             return null;
-        }, true);
+        });
     }
 
-    public DetailView restorePickup(String token, UUID pickupId) {
-        return storeChange(token, portal -> {
+    public DetailView restorePickup(Editor editor, UUID pickupId) {
+        return calendarChange(editor, (portal, by) -> {
             StorePortalPickup pickup = requirePickup(portal, pickupId);
             if (!pickup.isRemoved()) return null;
             if (!pickup.getPickupDate().isAfter(Instant.now())) {
@@ -380,10 +380,10 @@ public class StorePortalService {
             pickup.setRemoved(false);
             pickup.setNote(null);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
-            activityLog.entry(portal, StorePortalActor.STORE, StorePortalAction.PICKUP_RESTORED)
+            activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_RESTORED).actorName(by.name())
                     .pickupDate(pickup.getPickupDate()).totalSlots(pickup.getTotalSlots()).save();
             return null;
-        }, true);
+        });
     }
 
     public DetailView storeMessage(String token, String body, String authorName) {
@@ -399,11 +399,42 @@ public class StorePortalService {
         return storeDetail(token, false);
     }
 
-    /** Applies a change of the store staff while no sync runs, then starts a sync if the calendar changed. */
-    private DetailView storeChange(String token, Function<StorePortal, Void> change, boolean calendarChanged) {
-        return storeChange(token, change, calendarChanged, false);
+    /** Who changes the calendar: the store staff through the link, or the responsible person signed in. */
+    public record Editor(String token, UUID portalId) {
+        public static Editor store(String token) { return new Editor(token, null); }
+        public static Editor owner(UUID portalId) { return new Editor(null, portalId); }
     }
 
+    private record ChangedBy(StorePortalActor actor, String name) {}
+
+    /** Applies a calendar change while no sync runs, then starts a sync to bring it to Foodsharing. */
+    private DetailView calendarChange(Editor editor, java.util.function.BiFunction<StorePortal, ChangedBy, Void> change) {
+        UUID portalId;
+        ChangedBy by;
+        if (editor.token() != null) {
+            portalId = requirePortalIdByToken(editor.token());
+            by = new ChangedBy(StorePortalActor.STORE, null);
+        } else {
+            User owner = requireOwner();
+            requireOwnedPortalId(editor.portalId());
+            portalId = editor.portalId();
+            by = new ChangedBy(StorePortalActor.OWNER, owner.getName());
+        }
+        DetailView view = syncService.withPortalLock(portalId, () -> transaction.execute(status -> {
+            StorePortal portal = (editor.token() != null ? portalRepository.findByToken(editor.token()) : portalRepository.findById(portalId))
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
+                            editor.token() != null ? ApiErrorCode.STORE_PORTAL_LINK_INVALID : ApiErrorCode.RESOURCE_NOT_FOUND));
+            change.apply(portal, by);
+            // Due on the database too: the background sync below is only in memory (lost on a restart).
+            portal.setNextSyncAt(null);
+            pickupRepository.flush();
+            return detail(portal, by.actor(), false);
+        }));
+        syncService.syncSoon(portalId);
+        return view;
+    }
+
+    /** Applies a change of the store staff (a chat message) while no sync runs. */
     private DetailView storeChange(String token, Function<StorePortal, Void> change, boolean calendarChanged, boolean markRead) {
         UUID portalId = requirePortalIdByToken(token);
         DetailView view = syncService.withPortalLock(portalId, () -> transaction.execute(status -> {

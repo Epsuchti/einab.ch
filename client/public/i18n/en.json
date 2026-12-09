@@ -1743,7 +1743,7 @@
   "storePortal.tabActivity": "Activity",
   "storePortal.tabChat": "Chat",
   "storePortal.calendarHint": "Move or remove pickups, e.g. for holidays or special opening hours. You see how many slots are booked, but not by whom.",
-  "storePortal.calendarHintOwner": "This is how the staff see the calendar. The store makes changes through the link.",
+  "storePortal.calendarHintOwner": "You can move, add or remove pickups just like the store. Your changes appear under your name in the activity log.",
   "storePortal.showRemoved": "Show removed",
   "storePortal.addPickup": "Add pickup",
   "storePortal.editPickup": "Change pickup",

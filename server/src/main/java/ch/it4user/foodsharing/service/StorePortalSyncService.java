@@ -643,13 +643,13 @@ public class StorePortalSyncService {
 
     static String moveMessage(StorePortal portal, Instant oldDate, Instant newDate, String note) {
         return "Die Abholung bei " + storeName(portal) + " am " + MESSAGE_DATE.format(oldDate)
-                + " wurde vom Betrieb auf " + MESSAGE_DATE.format(newDate) + " verschoben. Du wurdest deshalb ausgetragen; "
+                + " wurde auf " + MESSAGE_DATE.format(newDate) + " verschoben. Du wurdest deshalb ausgetragen; "
                 + "bitte trage dich für den neuen Termin ein, falls er dir passt." + reason(note);
     }
 
     static String removalMessage(StorePortal portal, Instant date, String note) {
         return "Die Abholung bei " + storeName(portal) + " am " + MESSAGE_DATE.format(date)
-                + " findet nicht statt: der Betrieb hat sie abgesagt. Du wurdest deshalb ausgetragen." + reason(note);
+                + " findet nicht statt, sie wurde abgesagt. Du wurdest deshalb ausgetragen." + reason(note);
     }
 
     private static String reason(String note) {

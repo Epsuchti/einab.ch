@@ -1743,7 +1743,7 @@
   "storePortal.tabActivity": "Aktivität",
   "storePortal.tabChat": "Chat",
   "storePortal.calendarHint": "Verschiebe oder entferne Abholungen, z. B. wegen Feiertagen oder Sonderöffnungszeiten. Du siehst, wie viele Plätze gebucht sind, aber nicht von wem.",
-  "storePortal.calendarHintOwner": "So sieht das Personal den Kalender. Änderungen macht der Betrieb über den Link.",
+  "storePortal.calendarHintOwner": "Du kannst Abholungen wie der Betrieb verschieben, hinzufügen oder entfernen. Deine Änderungen stehen mit deinem Namen im Verlauf.",
   "storePortal.showRemoved": "Entfernte zeigen",
   "storePortal.addPickup": "Abholung hinzufügen",
   "storePortal.editPickup": "Abholung ändern",

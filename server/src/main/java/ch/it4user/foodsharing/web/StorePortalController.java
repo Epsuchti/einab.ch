@@ -23,6 +23,7 @@ import ch.it4user.foodsharing.openapi.model.StorePortalWeeklySlot;
 import ch.it4user.foodsharing.openapi.model.StorePortalWeeklySlotsRequest;
 import ch.it4user.foodsharing.service.FoodsharingPickupApiClient;
 import ch.it4user.foodsharing.service.StorePortalService;
+import ch.it4user.foodsharing.service.StorePortalService.Editor;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -94,6 +95,36 @@ public class StorePortalController implements StorePortalApi {
         return ResponseEntity.ok(toDetail(service.ownerSync(portalId)));
     }
 
+    @Override
+    public ResponseEntity<StorePortalDetail> saveStorePortalWeeklySlotsAsOwner(UUID portalId, StorePortalWeeklySlotsRequest request) {
+        List<FoodsharingPickupApiClient.RegularPickupSlot> slots = request.getSlots().stream()
+                .map(slot -> new FoodsharingPickupApiClient.RegularPickupSlot(slot.getWeekday(), slot.getStartTime(), slot.getTotalSlots(), slot.getDescription()))
+                .toList();
+        return ResponseEntity.ok(toDetail(service.saveWeeklySlots(Editor.owner(portalId), slots)));
+    }
+
+    @Override
+    public ResponseEntity<StorePortalDetail> addStorePortalPickupAsOwner(UUID portalId, StorePortalPickupRequest request) {
+        return ResponseEntity.ok(toDetail(service.addPickup(Editor.owner(portalId), toInstant(request.getPickupDate()), request.getTotalSlots(),
+                request.getDescription(), request.getReason())));
+    }
+
+    @Override
+    public ResponseEntity<StorePortalDetail> updateStorePortalPickupAsOwner(UUID portalId, UUID pickupId, StorePortalPickupRequest request) {
+        return ResponseEntity.ok(toDetail(service.updatePickup(Editor.owner(portalId), pickupId, toInstant(request.getPickupDate()), request.getTotalSlots(),
+                request.getDescription(), request.getReason())));
+    }
+
+    @Override
+    public ResponseEntity<StorePortalDetail> removeStorePortalPickupAsOwner(UUID portalId, UUID pickupId, StorePortalRemovePickupRequest request) {
+        return ResponseEntity.ok(toDetail(service.removePickup(Editor.owner(portalId), pickupId, request.getReason())));
+    }
+
+    @Override
+    public ResponseEntity<StorePortalDetail> restoreStorePortalPickupAsOwner(UUID portalId, UUID pickupId) {
+        return ResponseEntity.ok(toDetail(service.restorePickup(Editor.owner(portalId), pickupId)));
+    }
+
     // ---------------------------------------------------------------- store staff (secret link)
 
     @Override
@@ -106,29 +137,29 @@ public class StorePortalController implements StorePortalApi {
         List<FoodsharingPickupApiClient.RegularPickupSlot> slots = request.getSlots().stream()
                 .map(slot -> new FoodsharingPickupApiClient.RegularPickupSlot(slot.getWeekday(), slot.getStartTime(), slot.getTotalSlots(), slot.getDescription()))
                 .toList();
-        return ResponseEntity.ok(toDetail(service.saveWeeklySlots(token, slots)));
+        return ResponseEntity.ok(toDetail(service.saveWeeklySlots(Editor.store(token), slots)));
     }
 
     @Override
     public ResponseEntity<StorePortalDetail> addStorePortalPickup(String token, StorePortalPickupRequest request) {
-        return ResponseEntity.ok(toDetail(service.addPickup(token, toInstant(request.getPickupDate()), request.getTotalSlots(),
+        return ResponseEntity.ok(toDetail(service.addPickup(Editor.store(token), toInstant(request.getPickupDate()), request.getTotalSlots(),
                 request.getDescription(), request.getReason())));
     }
 
     @Override
     public ResponseEntity<StorePortalDetail> updateStorePortalPickup(String token, UUID pickupId, StorePortalPickupRequest request) {
-        return ResponseEntity.ok(toDetail(service.updatePickup(token, pickupId, toInstant(request.getPickupDate()), request.getTotalSlots(),
+        return ResponseEntity.ok(toDetail(service.updatePickup(Editor.store(token), pickupId, toInstant(request.getPickupDate()), request.getTotalSlots(),
                 request.getDescription(), request.getReason())));
     }
 
     @Override
     public ResponseEntity<StorePortalDetail> removeStorePortalPickup(String token, UUID pickupId, StorePortalRemovePickupRequest request) {
-        return ResponseEntity.ok(toDetail(service.removePickup(token, pickupId, request.getReason())));
+        return ResponseEntity.ok(toDetail(service.removePickup(Editor.store(token), pickupId, request.getReason())));
     }
 
     @Override
     public ResponseEntity<StorePortalDetail> restoreStorePortalPickup(String token, UUID pickupId) {
-        return ResponseEntity.ok(toDetail(service.restorePickup(token, pickupId)));
+        return ResponseEntity.ok(toDetail(service.restorePickup(Editor.store(token), pickupId)));
     }
 
     @Override

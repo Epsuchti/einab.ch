@@ -3587,6 +3587,173 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/weekly-slots:
+    put:
+      tags: [storePortal]
+      operationId: saveStorePortalWeeklySlotsAsOwner
+      description: Replaces the weekly pickups (on Foodsharing too) and updates the calendar. Done by the responsible person; logged under their name.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalWeeklySlotsRequest'
+      responses:
+        '200':
+          description: OK Done by the responsible person; logged under their name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/pickups:
+    post:
+      tags: [storePortal]
+      operationId: addStorePortalPickupAsOwner
+      description: Adds a pickup to the calendar. Done by the responsible person; logged under their name.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalPickupRequest'
+      responses:
+        '200':
+          description: OK Done by the responsible person; logged under their name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/pickups/{pickupId}:
+    put:
+      tags: [storePortal]
+      operationId: updateStorePortalPickupAsOwner
+      description: Moves a pickup or changes its slots or description. Done by the responsible person; logged under their name.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: pickupId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalPickupRequest'
+      responses:
+        '200':
+          description: OK Done by the responsible person; logged under their name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/pickups/{pickupId}/remove:
+    post:
+      tags: [storePortal]
+      operationId: removeStorePortalPickupAsOwner
+      description: Removes a pickup. The reason is required and sent to the foodsavers signed in. Done by the responsible person; logged under their name.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: pickupId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalRemovePickupRequest'
+      responses:
+        '200':
+          description: OK Done by the responsible person; logged under their name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/pickups/{pickupId}/restore:
+    post:
+      tags: [storePortal]
+      operationId: restoreStorePortalPickupAsOwner
+      description: Takes back the removal of a pickup. Done by the responsible person; logged under their name.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: pickupId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK Done by the responsible person; logged under their name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/public/store-portal/{token}:
     get:
       tags: [storePortal]
