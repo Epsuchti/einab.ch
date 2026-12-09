@@ -357,7 +357,8 @@ public class StorePortalService {
             List<String> changes = new ArrayList<>();
             if (pickup.getTotalSlots() != totalSlots) changes.add("Plätze " + pickup.getTotalSlots() + " → " + totalSlots);
             if (!StorePortalSyncService.nullToEmpty(pickup.getDescription()).equals(StorePortalSyncService.nullToEmpty(StorePortalSyncService.emptyToNull(description)))) {
-                changes.add("Beschreibung: " + StorePortalSyncService.nullToEmpty(StorePortalSyncService.emptyToNull(description)));
+                String newDescription = StorePortalSyncService.emptyToNull(description);
+                changes.add(newDescription == null ? "Beschreibung entfernt" : "Beschreibung: " + newDescription);
             }
             if (oldDate.equals(pickupDate) && changes.isEmpty()) {
                 return null;
