@@ -313,13 +313,16 @@ public class TeacherController implements TeacherApi {
     }
 
     @Override
-    public ResponseEntity<SlotResponse> cancelTeacherSlotBooking(String bezirkSlug, UUID slotId) {
+    public ResponseEntity<SlotResponse> cancelTeacherSlotBooking(
+            String bezirkSlug, UUID slotId,
+            ch.it4user.foodsharing.openapi.model.CancelTeacherSlotBookingRequest request) {
         return ResponseEntity.ok(mapper.toSlotResponse(
                 teacherService.cancelBookedSlot(
                         bezirkSlug,
                         currentActorService.requireTeacher(),
                         slotId,
-                        currentActorService.canManageUsers())));
+                        currentActorService.canManageUsers(),
+                        request == null ? null : request.getReason())));
     }
 
     @Override

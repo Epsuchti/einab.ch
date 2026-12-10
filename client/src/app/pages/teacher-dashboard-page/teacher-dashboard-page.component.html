@@ -352,6 +352,28 @@
   }
 </p-dialog>
 
+<p-dialog [(visible)]="cancelDialogVisible" [modal]="true" [draggable]="false" [style]="{ width: 'min(32rem, 96vw)' }" [header]="i18n.t('confirmDialog.cancelBooking.title')">
+  <div class="stack-form">
+    @if (cancelTarget(); as target) {
+      <dl class="kv-list">
+        <dt>{{ i18n.t('common.name') }}</dt>
+        <dd>{{ target.slot.bookingUser?.name }}</dd>
+        <dt>{{ i18n.t('common.date') }}</dt>
+        <dd>{{ target.startDateTime | zurichDateTime }}</dd>
+      </dl>
+    }
+    <p>{{ i18n.t('teacher.cancelReasonHint') }}</p>
+    <label>
+      <span>{{ i18n.t('teacher.cancelReason') }} *</span>
+      <textarea pTextarea rows="3" maxlength="1000" name="teacherCancelReason" [invalid]="cancelReasonMissing() && !cancelReason().trim()" [placeholder]="i18n.t('teacher.cancelReasonPlaceholder')" [ngModel]="cancelReason()" (ngModelChange)="cancelReason.set($event)"></textarea>
+    </label>
+    @if (cancelReasonMissing() && !cancelReason().trim()) {
+      <small class="field-error" role="alert">{{ i18n.t('bookings.cancelReasonRequired') }}</small>
+    }
+    <div class="dialog-actions"><button pButton type="button" severity="secondary" [label]="i18n.t('common.keep')" (click)="cancelDialogVisible.set(false)"></button><button pButton type="button" severity="danger" icon="pi pi-times" [label]="i18n.t('confirmDialog.cancelBooking.accept')" [loading]="cancelLoading()" (click)="saveCancellation()"></button></div>
+  </div>
+</p-dialog>
+
 <p-dialog [(visible)]="commentDialogVisible" [modal]="true" [draggable]="false" [style]="{ width: 'min(36rem, 96vw)' }" [header]="i18n.t(editingComment() ? 'admin.editComment' : 'teacherBookings.addComment')">
   <form class="stack-form" [formGroup]="commentForm">
     <dl class="kv-list">

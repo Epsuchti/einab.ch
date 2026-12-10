@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '88',
+    createdAt: '2026-12-10T17:09:00+01:00',
+    changes: {
+      de: [
+        'Wenn EinAb-Geber:innen eine gebuchte EinAb absagen, müssen sie jetzt einen Grund angeben.',
+        'Die gebuchte Person bekommt eine kurze Nachricht mit dem Datum und dem Grund – ohne Adresse und weitere Details der EinAb.'
+      ],
+      en: [
+        'When EinAb givers cancel a booked EinAb, they now have to give a reason.',
+        'The booked person gets a short message with the date and the reason, without the address or other details of the EinAb.'
+      ],
+      gws: [
+        'Wänn EinAb-Geber:inne e buechti EinAb absäged, müend si jetzt en Grund aagäh.',
+        'D buechti Person überchunnt e churzi Nachricht mit em Datum und em Grund – ohni Adrässe und wiiteri Details vo de EinAb.'
+      ]
+    }
+  },
+  {
     version: '87',
     createdAt: '2026-12-10T11:20:00+01:00',
     changes: {

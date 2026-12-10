@@ -1334,6 +1334,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/BezirkSlug'
         - $ref: '#/components/parameters/SlotId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelTeacherSlotBookingRequest'
       responses:
         '200':
           description: Slot booking cancelled by teacher
@@ -6527,6 +6533,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BookingUserResponse'
+    CancelTeacherSlotBookingRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+          description: Why the EinAb giver cancels an upcoming booking; sent to the booked person. Required for upcoming EinAbs.
     CancelMyBookingRequest:
       type: object
       required: [reason]
