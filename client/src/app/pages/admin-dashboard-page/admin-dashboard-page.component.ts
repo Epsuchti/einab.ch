@@ -686,6 +686,10 @@ export class AdminDashboardPageComponent implements OnInit {
     return this.sessionService.session()?.displayName ?? '';
   }
 
+  protected currentAdminFoodsharingId(): string {
+    return this.sessionService.session()?.foodsharingId ?? '';
+  }
+
   protected currentBezirkSlug(): string {
     return this.bezirkContext.currentSlug();
   }

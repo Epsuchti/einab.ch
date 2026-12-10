@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '87',
+    createdAt: '2026-12-10T11:20:00+01:00',
+    changes: {
+      de: [
+        'Wenn Admins im Admin eine vergangene EinAb erfassen, können sie jetzt wählen, wer sie gegeben hat. Ohne Auswahl bist wie bisher du die EinAb-Geber:in.',
+        'Zur Auswahl stehen alle aktiven EinAb-Geber:innen des Bezirks. Die Wahl bleibt nach dem Erfassen stehen, damit du mehrere Personen derselben EinAb nacheinander eintragen kannst.'
+      ],
+      en: [
+        'When admins record a past EinAb in the admin area, they can now choose who gave it. If you choose no one, you are the giver, as before.',
+        'You can choose any active EinAb giver of the region. The choice stays after saving, so you can enter several people of the same EinAb one after the other.'
+      ],
+      gws: [
+        'Wänn Admins im Admin e vergangni EinAb erfassed, chönd si jetzt uswähle, wer si gäh het. Ohni Uswahl bisch wie bis jetzt du d EinAb-Geber:in.',
+        'Zur Uswahl stönd alli aktive EinAb-Geber:inne vom Bezirk. D Wahl bliibt nach em Erfasse stah, damit du mehreri Persone vo de gliiche EinAb nachenand iitrage chasch.'
+      ]
+    }
+  },
+  {
     version: '86',
     createdAt: '2026-12-10T08:00:00+01:00',
     changes: {

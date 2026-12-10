@@ -1444,6 +1444,7 @@
   "pastEinAb.noResults": "Nobody found. The person must already be registered in the app in this district.",
   "pastEinAb.change": "Change",
   "pastEinAb.giver": "EinAb giver:",
+  "pastEinAb.giverLabel": "EinAb giver",
   "pastEinAb.giverYou": "you ({name})",
   "pastEinAb.giverYouPlain": "you",
   "pastEinAb.today": "Today",
