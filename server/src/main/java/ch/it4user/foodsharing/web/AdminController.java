@@ -947,8 +947,11 @@ public class AdminController implements AdminApi {
     }
 
     @Override
-    public ResponseEntity<FoodsharingMetricsOverview> getFoodsharingMetrics(String bezirkSlug, Integer days) {
+    public ResponseEntity<FoodsharingMetricsOverview> getFoodsharingMetrics(String bezirkSlug, Integer days, Boolean forceRefresh) {
         requireAuditAccess(UserPermission.CAN_SEE_USER_PICKUP_COUNT_GROUPING);
+        if (Boolean.TRUE.equals(forceRefresh)) {
+            metricsService.refreshCoverage(bezirkSlug);
+        }
         FoodsharingMetricsService.MetricsView view = metricsService.metrics(bezirkSlug, days);
         FoodsharingMetricsOverview response = new FoodsharingMetricsOverview();
         response.setPeriodDays(view.periodDays());
