@@ -60,6 +60,7 @@ public class StorePortalService {
     private final CurrentActorService currentActorService;
     private final StorePortalSyncService syncService;
     private final StorePortalActivityLog activityLog;
+    private final FoodsharingStoreAccessService storeAccessService;
     private final TransactionTemplate transaction;
     private final TransactionTemplate readOnlyTransaction;
 
@@ -67,7 +68,8 @@ public class StorePortalService {
                               StorePortalPickupRepository pickupRepository, StorePortalActivityRepository activityRepository,
                               StorePortalMessageRepository messageRepository, FoodsharingAdminConnectionRepository connectionRepository,
                               FoodsharingPickupApiClient client, CryptoService cryptoService, CurrentActorService currentActorService,
-                              StorePortalSyncService syncService, StorePortalActivityLog activityLog, PlatformTransactionManager transactionManager) {
+                              StorePortalSyncService syncService, StorePortalActivityLog activityLog,
+                              FoodsharingStoreAccessService storeAccessService, PlatformTransactionManager transactionManager) {
         this.portalRepository = portalRepository;
         this.weeklySlotRepository = weeklySlotRepository;
         this.pickupRepository = pickupRepository;
@@ -79,6 +81,7 @@ public class StorePortalService {
         this.currentActorService = currentActorService;
         this.syncService = syncService;
         this.activityLog = activityLog;
+        this.storeAccessService = storeAccessService;
         this.transaction = new TransactionTemplate(transactionManager);
         this.readOnlyTransaction = new TransactionTemplate(transactionManager);
         this.readOnlyTransaction.setReadOnly(true);
@@ -89,7 +92,8 @@ public class StorePortalService {
     public record StoreView(long storeId, String storeName, boolean managing, SummaryView portal) {}
     public record OverviewView(boolean connected, String foodsharingEmail, String storesError, List<StoreView> stores) {}
     public record SummaryView(UUID id, long storeId, String storeName, String token, Instant tokenCreatedAt, Instant lastSyncAt,
-                              String lastSyncError, Instant lastPortalAccessAt, long unreadMessages, long pendingChanges, Instant createdAt) {}
+                              String lastSyncError, Instant lastPortalAccessAt, long unreadMessages, long pendingChanges, Instant createdAt,
+                              String ownerName, boolean ownedByMe) {}
 
     public OverviewView overview() {
         User owner = requireOwner();
@@ -99,8 +103,10 @@ public class StorePortalService {
             String storesError = null;
             if (connection != null) {
                 try {
-                    client.stores(connection).stream().filter(FoodsharingPickupModels.Store::isManaging)
-                            .forEach(store -> stores.put(store.id(), new StoreView(store.id(), store.name(), true, null)));
+                    List<FoodsharingPickupModels.Store> managed = storeAccessService.loadManagedStores(connection);
+                    // A portal another store manager created is shared: every store manager with the permission sees it.
+                    managed.forEach(store -> stores.put(store.id(), new StoreView(store.id(), store.name(), true,
+                            portalRepository.findByStoreId(store.id()).map(portal -> summary(portal, owner)).orElse(null))));
                 } catch (RuntimeException exception) {
                     storesError = StorePortalSyncService.describe(exception);
                     log.warn("Stores of {} could not be read for the company portals: {}", connection.getFoodsharingEmail(), storesError);
@@ -109,7 +115,7 @@ public class StorePortalService {
             for (StorePortal portal : portalRepository.findAllByOwnerOrderByStoreNameAsc(owner)) {
                 StoreView store = stores.get(portal.getStoreId());
                 stores.put(portal.getStoreId(), new StoreView(portal.getStoreId(),
-                        store != null ? store.storeName() : portal.getStoreName(), store != null, summary(portal)));
+                        store != null ? store.storeName() : portal.getStoreName(), store != null, summary(portal, owner)));
             }
             return new OverviewView(connection != null, connection == null ? null : connection.getFoodsharingEmail(), storesError, List.copyOf(stores.values()));
         });
@@ -149,8 +155,8 @@ public class StorePortalService {
         SummaryView created = transaction.execute(status -> {
             FoodsharingAdminConnection connection = connectionRepository.findByAdminUser(owner)
                     .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_FOODSHARING_NOT_CONNECTED));
-            FoodsharingPickupModels.Store store = client.stores(connection).stream()
-                    .filter(candidate -> candidate.id() == storeId && candidate.isManaging())
+            FoodsharingPickupModels.Store store = storeAccessService.loadManagedStores(connection).stream()
+                    .filter(candidate -> candidate.id() == storeId)
                     .findFirst()
                     .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_STORE_NOT_MANAGED));
             if (portalRepository.findByStoreId(storeId).isPresent()) {
@@ -179,7 +185,7 @@ public class StorePortalService {
                     .details(regular.size() + " wöchentliche Abholungen von Foodsharing übernommen").save();
             activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.LINK_CREATED).actorName(owner.getName()).save();
             log.info("Company portal created store={} owner={}", storeId, owner.getId());
-            return summary(portal);
+            return summary(portal, owner);
         });
         syncService.syncSoon(created.id());
         return created;
@@ -191,7 +197,7 @@ public class StorePortalService {
             portal.setTokenCreatedAt(Instant.now());
             activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.LINK_CREATED).actorName(owner.getName())
                     .details("Der bisherige Link funktioniert nicht mehr.").save();
-            return summary(portal);
+            return summary(portal, owner);
         });
     }
 
@@ -200,7 +206,7 @@ public class StorePortalService {
             portal.setToken(null);
             portal.setTokenCreatedAt(null);
             activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.LINK_REVOKED).actorName(owner.getName()).save();
-            return summary(portal);
+            return summary(portal, owner);
         });
     }
 
@@ -209,7 +215,7 @@ public class StorePortalService {
         // Brings Foodsharing up to date first, so only changes waiting for their date to open are lost.
         syncService.sync(portalId);
         ownerChange(portalId, (portal, owner) -> {
-            log.info("Company portal deleted store={} owner={}", portal.getStoreId(), owner.getId());
+            log.info("Company portal deleted store={} owner={} by={}", portal.getStoreId(), portal.getOwner().getId(), owner.getId());
             portalRepository.delete(portal);
             return null;
         });
@@ -244,13 +250,27 @@ public class StorePortalService {
         }));
     }
 
+    /**
+     * The person who created the portal, or another store manager of the store on Foodsharing (read with their own
+     * Foodsharing account): both see the portal and can do the same.
+     */
     private void requireOwnedPortalId(UUID portalId) {
-        User owner = requireOwner();
-        boolean owned = transaction.execute(status -> portalRepository.findById(portalId)
-                .map(portal -> portal.getOwner().getId().equals(owner.getId())).orElse(false));
-        if (!owned) {
+        User user = requireOwner();
+        record Access(boolean owner, long storeId) {}
+        Access access = transaction.execute(status -> portalRepository.findById(portalId)
+                .map(portal -> new Access(portal.getOwner().getId().equals(user.getId()), portal.getStoreId())).orElse(null));
+        if (access == null || (!access.owner() && !managedStoreIds(user).contains(access.storeId()))) {
             throw new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND);
         }
+    }
+
+    /**
+     * Stores the user manages on Foodsharing, from the shared store cache (the portal overview refreshes it); empty
+     * without a saved Foodsharing account. Only asked for people who did not create the portal.
+     */
+    private Set<Long> managedStoreIds(User user) {
+        FoodsharingAdminConnection connection = transaction.execute(status -> connectionRepository.findByAdminUser(user).orElse(null));
+        return connection == null ? Set.of() : storeAccessService.cachedManagedStoreIds(connection);
     }
 
     private User requireOwner() {
@@ -607,13 +627,13 @@ public class StorePortalService {
                 : messageRepository.countByPortalAndAuthorAndCreatedAtAfter(portal, otherSide, readAt);
     }
 
-    private SummaryView summary(StorePortal portal) {
+    private SummaryView summary(StorePortal portal, User viewer) {
         return new SummaryView(portal.getId(), portal.getStoreId(), portal.getStoreName(), portal.getToken(), portal.getTokenCreatedAt(),
                 portal.getLastSyncAt(), portal.getLastSyncError(), portal.getLastPortalAccessAt(),
                 unreadMessages(portal, StorePortalActor.OWNER),
                 pickupRepository.countPendingChanges(portal, Instant.now(), java.util.EnumSet.of(StorePortalSyncStatus.WAITING_FOR_RELEASE,
                         StorePortalSyncStatus.PENDING, StorePortalSyncStatus.FAILED)),
-                portal.getCreatedAt());
+                portal.getCreatedAt(), portal.getOwner().getName(), portal.getOwner().getId().equals(viewer.getId()));
     }
 
     private static String newToken() {

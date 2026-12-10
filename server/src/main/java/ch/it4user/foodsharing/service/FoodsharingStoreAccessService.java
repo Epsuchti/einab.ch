@@ -24,9 +24,11 @@ import org.springframework.stereotype.Service;
 public class FoodsharingStoreAccessService {
     private static final Logger log = LoggerFactory.getLogger(FoodsharingStoreAccessService.class);
     private static final Duration AMBASSADOR_STORES_TTL = Duration.ofMinutes(10);
+    private static final Duration MANAGED_STORES_TTL = Duration.ofMinutes(10);
 
     private final FoodsharingPickupApiClient client;
     private final Map<UUID, AmbassadorStores> ambassadorStoresByConnection = new ConcurrentHashMap<>();
+    private final Map<UUID, AmbassadorStores> managedStoresByConnection = new ConcurrentHashMap<>();
 
     public FoodsharingStoreAccessService(FoodsharingPickupApiClient client) {
         this.client = client;
@@ -35,9 +37,7 @@ public class FoodsharingStoreAccessService {
     /** Stores the account manages, followed by the Botschafter region stores it does not manage. */
     public List<FoodsharingPickupModels.Store> accessibleStores(FoodsharingAdminConnection connection) {
         Map<Long, FoodsharingPickupModels.Store> stores = new LinkedHashMap<>();
-        client.stores(connection).stream()
-                .filter(FoodsharingPickupModels.Store::isManaging)
-                .forEach(store -> stores.put(store.id(), store));
+        loadManagedStores(connection).forEach(store -> stores.put(store.id(), store));
         ambassadorStores(connection).forEach(store -> stores.putIfAbsent(store.id(), store));
         return List.copyOf(stores.values());
     }
@@ -61,10 +61,46 @@ public class FoodsharingStoreAccessService {
         }
     }
 
-    /** Drops the cached Botschafter stores, e.g. after the account was (re)connected. */
+    /**
+     * Stores the account manages, read from Foodsharing now. Pages that list stores use it, so what they show is
+     * current; the result also refreshes the cache that {@link #cachedManagedStoreIds} reads.
+     */
+    public List<FoodsharingPickupModels.Store> loadManagedStores(FoodsharingAdminConnection connection) {
+        List<FoodsharingPickupModels.Store> stores = client.stores(connection).stream()
+                .filter(FoodsharingPickupModels.Store::isManaging)
+                .toList();
+        if (connection.getId() != null) {
+            managedStoresByConnection.put(connection.getId(), new AmbassadorStores(Instant.now(), stores));
+        }
+        return stores;
+    }
+
+    /**
+     * IDs of the stores the account manages, from the last read when it is younger than {@link #MANAGED_STORES_TTL};
+     * asks Foodsharing only otherwise. For permission checks on every request. Empty when Foodsharing fails and
+     * nothing is cached.
+     */
+    public java.util.Set<Long> cachedManagedStoreIds(FoodsharingAdminConnection connection) {
+        AmbassadorStores cached = connection.getId() == null ? null : managedStoresByConnection.get(connection.getId());
+        List<FoodsharingPickupModels.Store> stores;
+        if (cached != null && cached.loadedAt().isAfter(Instant.now().minus(MANAGED_STORES_TTL))) {
+            stores = cached.stores();
+        } else {
+            try {
+                stores = loadManagedStores(connection);
+            } catch (RuntimeException exception) {
+                log.warn("Could not read the stores of account {}: {}", connection.getFoodsharingEmail(), exception.getMessage());
+                stores = cached == null ? List.of() : cached.stores();
+            }
+        }
+        return stores.stream().map(FoodsharingPickupModels.Store::id).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    /** Drops the cached stores, e.g. after the account was (re)connected. */
     public void forget(FoodsharingAdminConnection connection) {
         if (connection.getId() != null) {
             ambassadorStoresByConnection.remove(connection.getId());
+            managedStoresByConnection.remove(connection.getId());
         }
     }
 

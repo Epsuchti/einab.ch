@@ -225,6 +225,8 @@ export class AdminDashboardPageComponent implements OnInit {
   /** "Probleme": people who are stuck (Fairteiler visit or an EinAb-Geber:in comment missing). */
   protected readonly problemsOnly = signal(false);
   protected readonly activeOnly = signal(true);
+  /** "Aktiv in den letzten 30 Tagen": logged in, booked or had an EinAb in the last 30 days. */
+  protected readonly recentlyActiveOnly = signal(true);
   /** "Nicht verifiziert" / "Verifiziert" / "Alle". */
   protected readonly verificationFilter = signal<VerificationFilter>('unverified');
   protected readonly verificationFilterOptions: readonly { value: VerificationFilter; labelKey: string }[] = [
@@ -336,6 +338,7 @@ export class AdminDashboardPageComponent implements OnInit {
       openTodosOnly: this.onlyThreePickups() && this.openTodosOnly(),
       problemsOnly: this.problemsOnly(),
       activeOnly: this.activeOnly(),
+      recentlyActiveOnly: this.recentlyActiveOnly(),
       unverifiedOnly: this.verificationFilter() === 'unverified',
       verifiedOnly: this.verificationFilter() === 'verified',
       unassigned: selectedBezirkFilter === AdminDashboardPageComponent.UNASSIGNED_BEZIRK,
@@ -536,6 +539,11 @@ export class AdminDashboardPageComponent implements OnInit {
 
   setOpenTodosOnly(checked: boolean): void {
     this.openTodosOnly.set(checked);
+    this.loadUsersPage(0);
+  }
+
+  setRecentlyActiveOnly(checked: boolean): void {
+    this.recentlyActiveOnly.set(checked);
     this.loadUsersPage(0);
   }
 

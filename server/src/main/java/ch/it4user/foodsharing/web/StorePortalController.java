@@ -213,6 +213,8 @@ public class StorePortalController implements StorePortalApi {
         response.setUnreadMessages((int) view.unreadMessages());
         response.setPendingChanges((int) view.pendingChanges());
         response.setCreatedAt(toOffsetDateTime(view.createdAt()));
+        response.setOwnerName(view.ownerName());
+        response.setOwnedByMe(view.ownedByMe());
         return response;
     }
 

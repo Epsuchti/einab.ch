@@ -119,6 +119,14 @@
           ></p-checkbox>
           <span>{{ i18n.t('admin.problemsOnly') }}</span>
         </label>
+        <label class="filter-toggle admin-filter-chip" [attr.title]="i18n.t('admin.recentlyActiveOnlyHelp')">
+          <p-checkbox
+            [binary]="true"
+            [ngModel]="recentlyActiveOnly()"
+            (onChange)="setRecentlyActiveOnly($event.checked)"
+          ></p-checkbox>
+          <span>{{ i18n.t('admin.recentlyActiveOnly') }}</span>
+        </label>
         <!-- Phones: a checkbox chip like the other filters; desktop: the quiet text toggle at the row end. -->
         <label class="filter-toggle admin-filter-chip admin-filter-inactive-chip" [attr.title]="i18n.t('admin.showInactiveUsersHelp')">
           <p-checkbox

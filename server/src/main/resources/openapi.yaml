@@ -1778,6 +1778,13 @@ paths:
           schema:
             type: boolean
             default: true
+        - name: recentlyActiveOnly
+          in: query
+          required: false
+          description: Only people who logged in, booked an EinAb or had an EinAb in the last 30 days.
+          schema:
+            type: boolean
+            default: true
         - name: unverifiedOnly
           in: query
           required: false
@@ -4164,7 +4171,7 @@ components:
           $ref: '#/components/schemas/StorePortalSummary'
     StorePortalSummary:
       type: object
-      required: [id, storeId, storeName, unreadMessages, pendingChanges, createdAt]
+      required: [id, storeId, storeName, unreadMessages, pendingChanges, createdAt, ownerName, ownedByMe]
       properties:
         id:
           type: string
@@ -4196,6 +4203,12 @@ components:
         createdAt:
           type: string
           format: date-time
+        ownerName:
+          type: string
+          description: Who created the portal; its changes reach Foodsharing with that person's Foodsharing account.
+        ownedByMe:
+          type: boolean
+          description: False when another store manager of the store created the portal; it is shared with every store manager.
     StorePortalDetail:
       type: object
       required: [id, storeId, storeName, weeklySlots, pickups, activities, messages, unreadMessages]
