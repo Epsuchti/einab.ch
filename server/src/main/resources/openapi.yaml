@@ -3156,7 +3156,7 @@ paths:
             maximum: 366
         - name: forceRefresh
           in: query
-          description: Read the upcoming pickups of the Bezirk's stores from Foodsharing again first (fill rates); otherwise they come from the caches the automations keep.
+          description: Read the upcoming pickups of the Bezirk's stores from Foodsharing again first (fill rates), except stores whose cache is younger than the pickup cache lifetime; otherwise they come from the caches the automations keep.
           schema:
             type: boolean
             default: false

@@ -1442,8 +1442,9 @@ public class FoodsharingPickupAutomationService {
 
     /**
      * Reads the upcoming pickups of every store in the Bezirk's pickup caches from Foodsharing again (the store's most
-     * recent cache row, with that row's account), for the "Neu laden" button of the Metrics tab. Rows refreshed in the
-     * last minute are kept. Failures are logged; the store then keeps its older data.
+     * recent cache row, with that row's account), for the "Neu laden" button of the Metrics tab. Stores whose cache is
+     * younger than the pickup cache lifetime ({@code store-pickup-cache-ttl}) are not fetched. Failures are logged; the
+     * store then keeps its older data.
      *
      * @return how many stores were read again
      */
@@ -1460,7 +1461,7 @@ public class FoodsharingPickupAutomationService {
                     .map(cache -> new Target(cache.getAdminConnection().getId(), cache.getStoreId(), cache.getRefreshedAt()))
                     .toList();
         });
-        Instant freshAfter = Instant.now().minus(Duration.ofMinutes(1));
+        Instant freshAfter = Instant.now().minus(Duration.parse(appProperties.getFoodsharing().getAutomation().getStorePickupCacheTtl()));
         int refreshed = 0;
         for (Target target : targets) {
             if (target.refreshedAt() != null && target.refreshedAt().isAfter(freshAfter)) continue;
