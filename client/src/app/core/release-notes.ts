@@ -19,6 +19,27 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '86',
+    createdAt: '2026-12-10T08:00:00+01:00',
+    changes: {
+      de: [
+        'In der Nutzer:innen-Liste im Admin zeigt der neue Filter «Aktiv in den letzten 30 Tagen» nur Personen, die sich in den letzten 30 Tagen angemeldet, eine EinAb gebucht oder eine EinAb gemacht haben. Er ist von Anfang an eingeschaltet.',
+        'Ein Firmenportal sehen jetzt alle Betriebsverantwortlichen des Betriebs mit Firmenportal-Berechtigung, ebenso Botschafter:innen des Bezirks, die den Betrieb auf Foodsharing bearbeiten dürfen. Alle können damit dasselbe tun wie die Person, die es erstellt hat.',
+        'Bei den Metriken holt «Daten aktualisieren» die Abholungen jetzt wirklich neu von Foodsharing, ausser sie wurden erst vor wenigen Minuten geladen.'
+      ],
+      en: [
+        'In the admin user list, the new "Active in the last 30 days" filter shows only people who logged in, booked an EinAb or did an EinAb in the last 30 days. It is on by default.',
+        'A company portal is now visible to every store manager of the store who has the company portal permission, and to Botschafter:innen of the region who may edit the store on Foodsharing. They can all do the same as the person who created it.',
+        'In the metrics, "Refresh data" now really fetches the pickups from Foodsharing again, unless they were loaded only a few minutes ago.'
+      ],
+      gws: [
+        'I de Nutzer:inne-Lischte im Admin zeigt de neu Filter «Aktiv i de letschte 30 Täg» nur Persone, wo sich i de letschte 30 Täg aagmeldet, e EinAb buecht oder e EinAb gmacht händ. Er isch vo Aafang aa iigschaltet.',
+        'Es Firmeportal gsehnd jetzt alli Betriebsverantwortliche vom Betrieb mit Firmeportal-Berächtigung, und au Botschafter:inne vom Bezirk, wo de Betrieb uf Foodsharing bearbeite dörfed. Alli chönd demit s Gliiche mache wie d Person, wo\'s erstellt het.',
+        'Bi de Metrike holt «Daten aktualisieren» d Abholige jetzt würkli neu vo Foodsharing, usser si sind erst vor es paar Minute glade worde.'
+      ]
+    }
+  },
+  {
     version: '85',
     createdAt: '2026-12-09T15:10:00+01:00',
     changes: {
