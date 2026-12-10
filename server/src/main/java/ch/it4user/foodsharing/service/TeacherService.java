@@ -140,6 +140,13 @@ public class TeacherService {
         return bookingCommentRepository.findAllBySlotAndBookingUserOrderByCreatedAtAsc(slot, slot.getBookingUser());
     }
 
+    /** Comments other EinAbs left on the person booked in this slot, so EinAb givers know their history. */
+    public List<BookingComment> findEarlierSlotComments(String bezirkSlug, User teacher, UUID slotId) {
+        Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
+        Slot slot = requireTeacherBookedSlot(slotId, teacher, bezirk);
+        return bookingCommentRepository.findEarlierEinAbComments(slot.getBookingUser(), slot);
+    }
+
     @Transactional
     public BookingComment addSlotComment(String bezirkSlug, User teacher, UUID slotId, String comment) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
@@ -515,8 +522,12 @@ public class TeacherService {
         return teacher;
     }
 
+    /**
+     * Cancels a booking. For an upcoming EinAb the place becomes free again and the person gets a message with the
+     * date and the {@code reason}, which is required then; a past one is marked as "did not show up" without a message.
+     */
     @Transactional
-    public Slot cancelBookedSlot(String bezirkSlug, User teacher, UUID slotId, boolean admin) {
+    public Slot cancelBookedSlot(String bezirkSlug, User teacher, UUID slotId, boolean admin, String reason) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         Slot slot = slotRepository.findForUpdateByIdAndBezirk(slotId, bezirk)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.SLOT_NOT_FOUND));
@@ -527,7 +538,11 @@ public class TeacherService {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.ONLY_BOOKED_APPOINTMENTS_CANCELLABLE);
         }
         if (slot.getEinAb().getStartDateTime().isAfter(Instant.now())) {
-            sendTeacherCancellationMessage(slot);
+            String trimmedReason = normalizeInfo(reason);
+            if (trimmedReason == null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("reason"));
+            }
+            sendTeacherCancellationMessage(slot, trimmedReason);
             slot.setStatus(SlotStatus.AVAILABLE);
             slot.setBookingUser(null);
             slot.setFairteilerVisited(null);
@@ -713,7 +728,7 @@ public class TeacherService {
         return normalized;
     }
 
-    private void sendTeacherCancellationMessage(Slot slot) {
+    private void sendTeacherCancellationMessage(Slot slot, String reason) {
         User bookingUser = slot.getBookingUser();
         LanguageCode language = bookingUser.getPreferredLanguage() == null ? LanguageCode.DE : bookingUser.getPreferredLanguage();
         String manageUrl = appProperties.getFrontend().getBaseUrl()
@@ -722,7 +737,7 @@ public class TeacherService {
         foodsharingMessageService.send(
                 bookingUser.getFoodsharingId(),
                 messageTemplateService.teacherCancellationSubject(language),
-                messageTemplateService.teacherCancellationBody(language, slot, manageUrl));
+                messageTemplateService.teacherCancellationBody(language, slot, reason, manageUrl));
     }
 
     private void sendAdminBookingRemovalMessage(Slot slot, User admin, boolean einAbDeleted) {

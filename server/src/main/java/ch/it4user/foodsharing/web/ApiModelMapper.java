@@ -461,6 +461,11 @@ public class ApiModelMapper {
         response.setCheckAgainOn(comment.getCheckAgainOn());
         response.setCreatedAt(toOffsetDateTime(comment.getCreatedAt()));
         response.setUpdatedAt(toOffsetDateTime(comment.getUpdatedAt()));
+        if (comment.getSlot() != null && org.hibernate.Hibernate.isInitialized(comment.getSlot())
+                && org.hibernate.Hibernate.isInitialized(comment.getSlot().getEinAb())) {
+            response.setEinAbStartDateTime(toOffsetDateTime(comment.getSlot().getEinAb().getStartDateTime()));
+            response.setEinAbCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(comment.getSlot().getEinAb().getCategory().name()));
+        }
         return response;
     }
 

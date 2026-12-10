@@ -266,6 +266,15 @@ public class TeacherController implements TeacherApi {
     }
 
     @Override
+    public ResponseEntity<BookingCommentListResponse> getTeacherSlotEarlierComments(String bezirkSlug, UUID slotId) {
+        return ResponseEntity.ok(mapper.toBookingCommentListResponse(
+                teacherService.findEarlierSlotComments(
+                        bezirkSlug,
+                        currentActorService.requireTeacher(),
+                        slotId)));
+    }
+
+    @Override
     public ResponseEntity<BookingCommentListResponse> getTeacherSlotComments(String bezirkSlug, UUID slotId) {
         return ResponseEntity.ok(mapper.toBookingCommentListResponse(
                 teacherService.findSlotComments(
@@ -313,13 +322,16 @@ public class TeacherController implements TeacherApi {
     }
 
     @Override
-    public ResponseEntity<SlotResponse> cancelTeacherSlotBooking(String bezirkSlug, UUID slotId) {
+    public ResponseEntity<SlotResponse> cancelTeacherSlotBooking(
+            String bezirkSlug, UUID slotId,
+            ch.it4user.foodsharing.openapi.model.CancelTeacherSlotBookingRequest request) {
         return ResponseEntity.ok(mapper.toSlotResponse(
                 teacherService.cancelBookedSlot(
                         bezirkSlug,
                         currentActorService.requireTeacher(),
                         slotId,
-                        currentActorService.canManageUsers())));
+                        currentActorService.canManageUsers(),
+                        request == null ? null : request.getReason())));
     }
 
     @Override

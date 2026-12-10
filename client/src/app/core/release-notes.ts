@@ -19,6 +19,27 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '88',
+    createdAt: '2026-12-10T17:09:00+01:00',
+    changes: {
+      de: [
+        'Wenn EinAb-Geber:innen eine gebuchte EinAb absagen, müssen sie jetzt einen Grund angeben.',
+        'Die gebuchte Person bekommt eine kurze Nachricht mit dem Datum und dem Grund – ohne Adresse und weitere Details der EinAb.',
+        'EinAb-Geber:innen sehen bei einer Buchung unter «Frühere Kommentare», was andere EinAb-Geber:innen bei früheren EinAbs über diese Person geschrieben haben. Die Kommentare erscheinen auch beim Schreiben eines neuen Kommentars.'
+      ],
+      en: [
+        'When EinAb givers cancel a booked EinAb, they now have to give a reason.',
+        'The booked person gets a short message with the date and the reason, without the address or other details of the EinAb.',
+        'EinAb givers can open «Earlier comments» on a booking to see what other EinAb givers wrote about this person at earlier EinAbs. The comments also show up when writing a new comment.'
+      ],
+      gws: [
+        'Wänn EinAb-Geber:inne e buechti EinAb absäged, müend si jetzt en Grund aagäh.',
+        'D buechti Person überchunnt e churzi Nachricht mit em Datum und em Grund – ohni Adrässe und wiiteri Details vo de EinAb.',
+        'EinAb-Geber:inne gsehnd bi ere Buechig under «Früeneri Kommentär», was anderi EinAb-Geber:inne bi früenere EinAbs über die Person gschribe händ. D Kommentär chömed au, wänn du en neue Kommentar schriibsch.'
+      ]
+    }
+  },
+  {
     version: '87',
     createdAt: '2026-12-10T11:20:00+01:00',
     changes: {
