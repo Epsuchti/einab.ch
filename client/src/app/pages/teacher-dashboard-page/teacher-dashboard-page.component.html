@@ -1,4 +1,15 @@
 <section class="page-shell teacher-page">
+<ng-template #earlierCommentList let-comments>
+  @if (comments.length) {
+    <ul class="slot-entry__comments slot-entry__comments--earlier">
+      @for (comment of comments; track comment.id) {
+        <li><i class="pi pi-history" aria-hidden="true"></i><div class="slot-entry__comment-body"><p>{{ comment.comment }}</p><small>{{ comment.teacherName }}@if (comment.einAbStartDateTime) { · {{ i18n.t('teacher.earlierCommentEinAb') }} {{ comment.einAbStartDateTime | zurichDateTime: 'short' }}@if (comment.einAbCategory) { ({{ i18n.categoryLabel(comment.einAbCategory) }})}} @else { · {{ comment.createdAt | zurichDateTime: 'short' }}}</small></div></li>
+      }
+    </ul>
+  } @else {
+    <p class="slot-entry__earlier-empty">{{ i18n.t('teacher.earlierCommentsNone') }}</p>
+  }
+</ng-template>
 <ng-template #slotList let-einab>
   <div class="einab-slots">
     <ul class="slot-list">
@@ -47,6 +58,14 @@
                   </li>
                 }
               </ul>
+            }
+            @if (slot.bookingUser.active) {
+              <div class="slot-entry__earlier">
+                <button pButton type="button" size="small" severity="secondary" [text]="true" [icon]="earlierCommentsOpen()[slot.id] ? 'pi pi-chevron-up' : 'pi pi-history'" [label]="i18n.t('teacher.earlierComments')" [loading]="!!earlierCommentsLoading()[slot.id]" [attr.aria-expanded]="!!earlierCommentsOpen()[slot.id]" (click)="toggleEarlierComments(slot, einab.bezirk.slug)"></button>
+                @if (earlierCommentsOpen()[slot.id] && earlierCommentsForSlot(slot.id); as earlier) {
+                  <ng-container *ngTemplateOutlet="earlierCommentList; context: { $implicit: earlier }"></ng-container>
+                }
+              </div>
             }
           </li>
         } @else {
@@ -390,6 +409,12 @@
           <li><i class="pi pi-comment" aria-hidden="true"></i><div><p>{{ comment.comment }}</p><small>{{ comment.teacherName }} · {{ comment.createdAt | zurichDateTime: 'short' }}</small></div></li>
         }
       </ul>
+    }
+    @if (!editingComment() && earlierCommentsForSlot(commentTarget()?.id ?? ''); as earlier) {
+      <section class="comment-dialog__earlier">
+        <h3>{{ i18n.t('teacher.earlierCommentsTitle') }}</h3>
+        <ng-container *ngTemplateOutlet="earlierCommentList; context: { $implicit: earlier }"></ng-container>
+      </section>
     }
     <label><span>{{ i18n.t('common.comment') }}</span><textarea pTextarea rows="5" formControlName="comment" [placeholder]="i18n.t('teacherBookings.commentPlaceholder')"></textarea></label>
     <div class="dialog-actions"><button pButton type="button" severity="secondary" [label]="i18n.t('common.cancel')" (click)="commentDialogVisible.set(false)"></button><button pButton type="button" icon="pi pi-save" [label]="i18n.t('common.save')" [loading]="commentLoading()" [disabled]="commentForm.invalid" (click)="saveComment()"></button></div>

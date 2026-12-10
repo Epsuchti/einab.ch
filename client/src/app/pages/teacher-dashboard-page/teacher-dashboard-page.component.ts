@@ -141,6 +141,10 @@ export class TeacherDashboardPageComponent implements OnInit {
   protected readonly cancelReason = signal('');
   protected readonly cancelLoading = signal(false);
   protected readonly cancelReasonMissing = signal(false);
+  /** Comments from earlier EinAbs on the booked person, loaded on demand per slot. */
+  protected readonly earlierCommentsBySlotId = signal<Record<string, BookingCommentResponse[]>>({});
+  protected readonly earlierCommentsOpen = signal<Record<string, boolean>>({});
+  protected readonly earlierCommentsLoading = signal<Record<string, boolean>>({});
   protected readonly commentTarget = signal<SlotResponse | null>(null);
   protected readonly commentTargetBezirkSlug = signal<string | null>(null);
   /** EinAb of the booking being commented, shown in the comment dialog. */
@@ -759,6 +763,27 @@ export class TeacherDashboardPageComponent implements OnInit {
     return this.commentsBySlotId()[slotId] ?? [];
   }
 
+  earlierCommentsForSlot(slotId: string): BookingCommentResponse[] | undefined {
+    return this.earlierCommentsBySlotId()[slotId];
+  }
+
+  toggleEarlierComments(slot: SlotResponse, bezirkSlug: string): void {
+    const open = !this.earlierCommentsOpen()[slot.id];
+    this.earlierCommentsOpen.update((state) => ({ ...state, [slot.id]: open }));
+    if (open) this.loadEarlierComments(slot, bezirkSlug);
+  }
+
+  private loadEarlierComments(slot: SlotResponse, bezirkSlug: string): void {
+    if (!slot.bookingUser?.active || this.earlierCommentsForSlot(slot.id) || this.earlierCommentsLoading()[slot.id]) return;
+    this.earlierCommentsLoading.update((state) => ({ ...state, [slot.id]: true }));
+    this.teacherApi.getTeacherSlotEarlierComments({ bezirkSlug, slotId: slot.id })
+      .pipe(finalize(() => this.earlierCommentsLoading.update((state) => ({ ...state, [slot.id]: false }))))
+      .subscribe({
+        next: (response) => this.earlierCommentsBySlotId.update((state) => ({ ...state, [slot.id]: response.comments })),
+        error: (error) => this.toastError(resolveApiError(error, this.i18n))
+      });
+  }
+
   openEinAbActions(event: Event, einab: TeacherEinAbResponse): void {
     const upcoming = !this.isPast(einab.startDateTime);
     const items: MenuItem[] = [];
@@ -785,6 +810,7 @@ export class TeacherDashboardPageComponent implements OnInit {
     this.editingComment.set(null);
     this.commentForm.reset({ comment: '' });
     this.commentDialogVisible.set(true);
+    this.loadEarlierComments(slot, bezirkSlug);
   }
 
   /** Everyone may edit and delete the comments they wrote themselves. */

@@ -23,6 +23,12 @@ public interface BookingCommentRepository extends JpaRepository<BookingComment, 
     @EntityGraph(attributePaths = {"teacher", "teacher.bezirk", "bookingUser", "bookingUser.bezirk", "slot"})
     List<BookingComment> findAllBySlotAndBookingUserOrderByCreatedAtAsc(Slot slot, User bookingUser);
 
+    /** EinAb comments on a person from other EinAbs, newest first; admin notes are left out. */
+    @EntityGraph(attributePaths = {"teacher", "bookingUser", "slot", "slot.einAb"})
+    @Query("select c from BookingComment c where c.bookingUser = :bookingUser and c.slot is not null and c.slot <> :slot"
+            + " and c.adminComment = false and c.notCountedReason = false order by c.createdAt desc")
+    List<BookingComment> findEarlierEinAbComments(@Param("bookingUser") User bookingUser, @Param("slot") Slot slot);
+
     @EntityGraph(attributePaths = {"teacher", "bookingUser", "slot"})
     java.util.Optional<BookingComment> findWithDetailsById(UUID id);
 

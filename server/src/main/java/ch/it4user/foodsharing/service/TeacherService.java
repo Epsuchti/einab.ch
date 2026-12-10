@@ -140,6 +140,13 @@ public class TeacherService {
         return bookingCommentRepository.findAllBySlotAndBookingUserOrderByCreatedAtAsc(slot, slot.getBookingUser());
     }
 
+    /** Comments other EinAbs left on the person booked in this slot, so EinAb givers know their history. */
+    public List<BookingComment> findEarlierSlotComments(String bezirkSlug, User teacher, UUID slotId) {
+        Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
+        Slot slot = requireTeacherBookedSlot(slotId, teacher, bezirk);
+        return bookingCommentRepository.findEarlierEinAbComments(slot.getBookingUser(), slot);
+    }
+
     @Transactional
     public BookingComment addSlotComment(String bezirkSlug, User teacher, UUID slotId, String comment) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);

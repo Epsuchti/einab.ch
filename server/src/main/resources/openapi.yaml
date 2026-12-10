@@ -1286,6 +1286,31 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/teacher/bezirke/{bezirkSlug}/slots/{slotId}/earlier-comments:
+    get:
+      tags: [teacher]
+      operationId: getTeacherSlotEarlierComments
+      summary: EinAb comments other EinAbs left on the booked person, newest first
+      description: Comments EinAb givers wrote on the booked person at earlier EinAbs. Admin notes are not included.
+      parameters:
+        - $ref: '#/components/parameters/BezirkSlug'
+        - name: slotId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Earlier comments on the booked person
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingCommentListResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/teacher/ical-candidates:
     get:
       tags: [teacher]
@@ -7333,6 +7358,12 @@ components:
         teacherFoodsharingId:
           type: string
           description: Foodsharing ID of the author, so the app can offer edit and delete on one's own comments.
+        einAbStartDateTime:
+          type: string
+          format: date-time
+          description: Start of the EinAb the comment belongs to; set for earlier comments.
+        einAbCategory:
+          $ref: '#/components/schemas/EinAbCategory'
         comment:
           type: string
         createdAt:

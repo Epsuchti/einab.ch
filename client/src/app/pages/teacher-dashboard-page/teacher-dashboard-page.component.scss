@@ -1499,3 +1499,40 @@
   align-items: flex-start;
   margin: -0.35rem -0.5rem -0.35rem 0;
 }
+
+.slot-entry__earlier {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
+.slot-entry__earlier .slot-entry__comments {
+  justify-self: stretch;
+}
+
+.slot-entry__comments--earlier li {
+  background: transparent;
+  border: 1px dashed var(--app-border, var(--p-content-border-color));
+}
+
+.slot-entry__earlier-empty {
+  margin: 0;
+  color: var(--app-text-muted);
+  font-size: 0.85rem;
+}
+
+.comment-dialog__earlier {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.comment-dialog__earlier h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--app-text-muted);
+}
+
+.comment-dialog__earlier .slot-entry__comments {
+  max-height: 14rem;
+  overflow-y: auto;
+}
