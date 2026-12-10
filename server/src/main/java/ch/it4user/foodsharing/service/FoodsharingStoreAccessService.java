@@ -29,6 +29,8 @@ public class FoodsharingStoreAccessService {
     private final FoodsharingPickupApiClient client;
     private final Map<UUID, AmbassadorStores> ambassadorStoresByConnection = new ConcurrentHashMap<>();
     private final Map<UUID, AmbassadorStores> managedStoresByConnection = new ConcurrentHashMap<>();
+    private record EditPermission(Instant loadedAt, boolean mayEdit) {}
+    private final Map<String, EditPermission> mayEditByConnectionAndStore = new ConcurrentHashMap<>();
 
     public FoodsharingStoreAccessService(FoodsharingPickupApiClient client) {
         this.client = client;
@@ -96,11 +98,50 @@ public class FoodsharingStoreAccessService {
         return stores.stream().map(FoodsharingPickupModels.Store::id).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
+    /** IDs of the Botschafter region stores of the account, cached like {@link #accessibleStores}. */
+    public java.util.Set<Long> cachedAmbassadorStoreIds(FoodsharingAdminConnection connection) {
+        return ambassadorStores(connection).stream().map(FoodsharingPickupModels.Store::id)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    /**
+     * Whether the account may manage the store: it is a store manager, or Botschafter of the store's region and
+     * Foodsharing lets it edit the store (not where a store coordination group is responsible). Answers from the
+     * caches; asks Foodsharing only for what is missing or older than 10 minutes.
+     */
+    public boolean cachedCanManageStore(FoodsharingAdminConnection connection, long storeId) {
+        if (cachedManagedStoreIds(connection).contains(storeId)) {
+            return true;
+        }
+        return cachedAmbassadorStoreIds(connection).contains(storeId) && cachedMayEditStore(connection, storeId);
+    }
+
+    /** Foodsharing's {@code mayEditStore} for the account, cached; false (and not cached) when Foodsharing fails. */
+    public boolean cachedMayEditStore(FoodsharingAdminConnection connection, long storeId) {
+        String key = connection.getId() + ":" + storeId;
+        EditPermission cached = connection.getId() == null ? null : mayEditByConnectionAndStore.get(key);
+        if (cached != null && cached.loadedAt().isAfter(Instant.now().minus(AMBASSADOR_STORES_TTL))) {
+            return cached.mayEdit();
+        }
+        try {
+            boolean mayEdit = client.mayEditStore(connection, storeId);
+            if (connection.getId() != null) {
+                mayEditByConnectionAndStore.put(key, new EditPermission(Instant.now(), mayEdit));
+            }
+            return mayEdit;
+        } catch (RuntimeException exception) {
+            log.warn("Could not read the store permissions of account {} for store {}: {}", connection.getFoodsharingEmail(), storeId, exception.getMessage());
+            return cached != null && cached.mayEdit();
+        }
+    }
+
     /** Drops the cached stores, e.g. after the account was (re)connected. */
     public void forget(FoodsharingAdminConnection connection) {
         if (connection.getId() != null) {
             ambassadorStoresByConnection.remove(connection.getId());
             managedStoresByConnection.remove(connection.getId());
+            String prefix = connection.getId() + ":";
+            mayEditByConnectionAndStore.keySet().removeIf(key -> key.startsWith(prefix));
         }
     }
 

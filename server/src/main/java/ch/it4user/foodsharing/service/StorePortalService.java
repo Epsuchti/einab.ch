@@ -107,6 +107,16 @@ public class StorePortalService {
                     // A portal another store manager created is shared: every store manager with the permission sees it.
                     managed.forEach(store -> stores.put(store.id(), new StoreView(store.id(), store.name(), true,
                             portalRepository.findByStoreId(store.id()).map(portal -> summary(portal, owner)).orElse(null))));
+                    // Botschafter:innen see the portals of their region's stores (only those that exist; they do not create them here).
+                    Set<Long> regionStoreIds = new HashSet<>(storeAccessService.cachedAmbassadorStoreIds(connection));
+                    regionStoreIds.removeAll(stores.keySet());
+                    if (!regionStoreIds.isEmpty()) {
+                        for (StorePortal portal : portalRepository.findAllByStoreIdIn(regionStoreIds)) {
+                            if (storeAccessService.cachedMayEditStore(connection, portal.getStoreId())) {
+                                stores.put(portal.getStoreId(), new StoreView(portal.getStoreId(), portal.getStoreName(), false, summary(portal, owner)));
+                            }
+                        }
+                    }
                 } catch (RuntimeException exception) {
                     storesError = StorePortalSyncService.describe(exception);
                     log.warn("Stores of {} could not be read for the company portals: {}", connection.getFoodsharingEmail(), storesError);
@@ -251,26 +261,27 @@ public class StorePortalService {
     }
 
     /**
-     * The person who created the portal, or another store manager of the store on Foodsharing (read with their own
-     * Foodsharing account): both see the portal and can do the same.
+     * The person who created the portal, another store manager of the store on Foodsharing, or a Botschafter:in of the
+     * store's region whom Foodsharing lets edit the store (read with their own Foodsharing account): all see the portal
+     * and can do the same.
      */
     private void requireOwnedPortalId(UUID portalId) {
         User user = requireOwner();
         record Access(boolean owner, long storeId) {}
         Access access = transaction.execute(status -> portalRepository.findById(portalId)
                 .map(portal -> new Access(portal.getOwner().getId().equals(user.getId()), portal.getStoreId())).orElse(null));
-        if (access == null || (!access.owner() && !managedStoreIds(user).contains(access.storeId()))) {
+        if (access == null || (!access.owner() && !canManageStore(user, access.storeId()))) {
             throw new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND);
         }
     }
 
     /**
-     * Stores the user manages on Foodsharing, from the shared store cache (the portal overview refreshes it); empty
-     * without a saved Foodsharing account. Only asked for people who did not create the portal.
+     * Store manager or Botschafter:in with edit rights, from the shared store caches (the portal overview refreshes
+     * them); false without a saved Foodsharing account. Only asked for people who did not create the portal.
      */
-    private Set<Long> managedStoreIds(User user) {
+    private boolean canManageStore(User user, long storeId) {
         FoodsharingAdminConnection connection = transaction.execute(status -> connectionRepository.findByAdminUser(user).orElse(null));
-        return connection == null ? Set.of() : storeAccessService.cachedManagedStoreIds(connection);
+        return connection != null && storeAccessService.cachedCanManageStore(connection, storeId);
     }
 
     private User requireOwner() {
