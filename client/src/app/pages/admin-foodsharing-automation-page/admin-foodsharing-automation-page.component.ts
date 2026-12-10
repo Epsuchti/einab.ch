@@ -1393,7 +1393,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
   }
 
   refreshMetrics(): void {
-    this.loadMetrics();
+    this.loadMetrics(true);
     this.loadPickupExtraSlotAudit();
   }
 
@@ -1425,9 +1425,9 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     return rows.map((row) => ({ ...row, width: Math.round((row.value / max) * 100) }));
   }
 
-  private loadMetrics(): void {
+  private loadMetrics(forceRefresh = false): void {
     this.metricsLoading.set(true);
-    this.adminApi.getFoodsharingMetrics({ bezirkSlug: this.bezirkContext.currentSlug(), days: this.metricsDays() })
+    this.adminApi.getFoodsharingMetrics({ bezirkSlug: this.bezirkContext.currentSlug(), days: this.metricsDays(), forceRefresh: forceRefresh || undefined })
       .pipe(finalize(() => this.metricsLoading.set(false)))
       .pipe(this.loadTracker.track(), takeUntil(this.bezirkChanged)).subscribe({
         next: (metrics) => this.metrics.set(metrics),

@@ -192,6 +192,7 @@ public class AdminController implements AdminApi {
             Boolean openTodosOnly,
             Boolean problemsOnly,
             Boolean activeOnly,
+            Boolean recentlyActiveOnly,
             Boolean unverifiedOnly,
             Boolean verifiedOnly,
             Boolean unassigned,
@@ -213,6 +214,7 @@ public class AdminController implements AdminApi {
                         resolvedSize,
                         resolvedThreePickupsOnly,
                         resolvedActiveOnly,
+                        recentlyActiveOnly == null || recentlyActiveOnly,
                         unverifiedOnly == null || unverifiedOnly,
                         Boolean.TRUE.equals(verifiedOnly),
                         Boolean.TRUE.equals(openTodosOnly),
@@ -945,8 +947,11 @@ public class AdminController implements AdminApi {
     }
 
     @Override
-    public ResponseEntity<FoodsharingMetricsOverview> getFoodsharingMetrics(String bezirkSlug, Integer days) {
+    public ResponseEntity<FoodsharingMetricsOverview> getFoodsharingMetrics(String bezirkSlug, Integer days, Boolean forceRefresh) {
         requireAuditAccess(UserPermission.CAN_SEE_USER_PICKUP_COUNT_GROUPING);
+        if (Boolean.TRUE.equals(forceRefresh)) {
+            metricsService.refreshCoverage(bezirkSlug);
+        }
         FoodsharingMetricsService.MetricsView view = metricsService.metrics(bezirkSlug, days);
         FoodsharingMetricsOverview response = new FoodsharingMetricsOverview();
         response.setPeriodDays(view.periodDays());

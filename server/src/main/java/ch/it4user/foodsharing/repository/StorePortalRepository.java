@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 public interface StorePortalRepository extends JpaRepository<StorePortal, UUID> {
     Optional<StorePortal> findByToken(String token);
     Optional<StorePortal> findByStoreId(long storeId);
+    List<StorePortal> findAllByStoreIdIn(java.util.Collection<Long> storeIds);
     List<StorePortal> findAllByOwnerOrderByStoreNameAsc(User owner);
 
     /** Portals with work due on Foodsharing. */

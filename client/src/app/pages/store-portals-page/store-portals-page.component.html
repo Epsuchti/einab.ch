@@ -91,6 +91,9 @@
                     @if (portal.lastSyncAt) {
                       · {{ i18n.t('storePortal.lastSync') }} {{ portal.lastSyncAt | zurichDateTime: 'short' }}
                     }
+                    @if (!portal.ownedByMe) {
+                      · <span [attr.title]="i18n.t('storePortals.createdByHelp')">{{ i18n.t('storePortals.createdBy') }} {{ portal.ownerName }}</span>
+                    }
                   </small>
                 } @else {
                   <small>{{ i18n.t(store.managing ? 'storePortals.noPortal' : 'storePortals.notManaging') }}</small>

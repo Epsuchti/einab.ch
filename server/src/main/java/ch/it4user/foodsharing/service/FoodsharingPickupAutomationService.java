@@ -1440,6 +1440,44 @@ public class FoodsharingPickupAutomationService {
         return result;
     }
 
+    /**
+     * Reads the upcoming pickups of every store in the Bezirk's pickup caches from Foodsharing again (the store's most
+     * recent cache row, with that row's account), for the "Neu laden" button of the Metrics tab. Stores whose cache is
+     * younger than the pickup cache lifetime ({@code store-pickup-cache-ttl}) are not fetched. Failures are logged; the
+     * store then keeps its older data.
+     *
+     * @return how many stores were read again
+     */
+    public int refreshUpcomingStorePickups(Bezirk bezirk) {
+        record Target(UUID connectionId, long storeId, Instant refreshedAt) {}
+        List<Target> targets = scheduledPhaseTransaction.execute(status -> {
+            Map<Long, FoodsharingStorePickupsCache> latestByStore = new HashMap<>();
+            for (FoodsharingStorePickupsCache cache : storePickupsCacheRepository.findAllByAdminConnectionAdminUserBezirk(bezirk)) {
+                if (bezirk.getCleaningStoreId() != null && bezirk.getCleaningStoreId() == cache.getStoreId()) continue;
+                latestByStore.merge(cache.getStoreId(), cache, (left, right) -> right.getRefreshedAt() != null
+                        && (left.getRefreshedAt() == null || right.getRefreshedAt().isAfter(left.getRefreshedAt())) ? right : left);
+            }
+            return latestByStore.values().stream()
+                    .map(cache -> new Target(cache.getAdminConnection().getId(), cache.getStoreId(), cache.getRefreshedAt()))
+                    .toList();
+        });
+        Instant freshAfter = Instant.now().minus(Duration.parse(appProperties.getFoodsharing().getAutomation().getStorePickupCacheTtl()));
+        int refreshed = 0;
+        for (Target target : targets) {
+            if (target.refreshedAt() != null && target.refreshedAt().isAfter(freshAfter)) continue;
+            FoodsharingAdminConnection connection = connectionRepository.findById(target.connectionId()).orElse(null);
+            if (connection == null) continue;
+            try {
+                storePickups(connection, target.storeId(), true);
+                refreshed++;
+            } catch (RuntimeException exception) {
+                log.warn("Could not refresh the pickups of store {} for the metrics: {}", target.storeId(), exception.getMessage());
+            }
+        }
+        log.info("Metrics refresh read {} of {} stores of Bezirk {} from Foodsharing", refreshed, targets.size(), bezirk.getSlug());
+        return refreshed;
+    }
+
     private static void putStoreName(Map<Long, String> storeNames, long storeId, String storeName) {
         if (storeName != null && !storeName.isBlank()) storeNames.putIfAbsent(storeId, storeName);
     }

@@ -72,13 +72,26 @@ public class FoodsharingMetricsService {
         this.myPickupsService = myPickupsService;
     }
 
-    @Transactional(readOnly = true)
-    public MetricsView metrics(String bezirkSlug, Integer requestedDays) {
+    /**
+     * Reads the upcoming pickups of the Bezirk's stores from Foodsharing again, so the fill rates are current. Runs
+     * outside a transaction: every store is saved on its own.
+     */
+    public void refreshCoverage(String bezirkSlug) {
+        automationService.refreshUpcomingStorePickups(requireMetricsBezirk(bezirkSlug));
+    }
+
+    private Bezirk requireMetricsBezirk(String bezirkSlug) {
         User user = currentActorService.requireAutomationUser();
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         if (!user.isCanManageUsers() && (user.getBezirk() == null || !user.getBezirk().getId().equals(bezirk.getId()))) {
             throw new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.BEZIRK_NOT_FOUND);
         }
+        return bezirk;
+    }
+
+    @Transactional(readOnly = true)
+    public MetricsView metrics(String bezirkSlug, Integer requestedDays) {
+        Bezirk bezirk = requireMetricsBezirk(bezirkSlug);
         int days = requestedDays == null ? DEFAULT_DAYS : Math.max(1, Math.min(MAX_DAYS, requestedDays));
         Instant now = Instant.now();
         LocalDate toDay = FoodsharingMetricArchiveService.day(now);

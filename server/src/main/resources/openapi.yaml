@@ -1778,6 +1778,13 @@ paths:
           schema:
             type: boolean
             default: true
+        - name: recentlyActiveOnly
+          in: query
+          required: false
+          description: Only people who logged in, booked an EinAb or had an EinAb in the last 30 days.
+          schema:
+            type: boolean
+            default: true
         - name: unverifiedOnly
           in: query
           required: false
@@ -3147,6 +3154,12 @@ paths:
             format: int32
             minimum: 1
             maximum: 366
+        - name: forceRefresh
+          in: query
+          description: Read the upcoming pickups of the Bezirk's stores from Foodsharing again first (fill rates), except stores whose cache is younger than the pickup cache lifetime; otherwise they come from the caches the automations keep.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Metrics of the automations, notifications and pickups of the Bezirk
@@ -4164,7 +4177,7 @@ components:
           $ref: '#/components/schemas/StorePortalSummary'
     StorePortalSummary:
       type: object
-      required: [id, storeId, storeName, unreadMessages, pendingChanges, createdAt]
+      required: [id, storeId, storeName, unreadMessages, pendingChanges, createdAt, ownerName, ownedByMe]
       properties:
         id:
           type: string
@@ -4196,6 +4209,12 @@ components:
         createdAt:
           type: string
           format: date-time
+        ownerName:
+          type: string
+          description: Who created the portal; its changes reach Foodsharing with that person's Foodsharing account.
+        ownedByMe:
+          type: boolean
+          description: False when another store manager of the store created the portal; it is shared with every store manager.
     StorePortalDetail:
       type: object
       required: [id, storeId, storeName, weeklySlots, pickups, activities, messages, unreadMessages]

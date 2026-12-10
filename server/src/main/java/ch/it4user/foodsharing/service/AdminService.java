@@ -36,6 +36,7 @@ public class AdminService {
     private static final List<SlotStatus> ACTIVE_BOOKING_STATUSES = List.of(SlotStatus.BOOKED, SlotStatus.DONE);
     private static final List<SlotStatus> USER_BOOKING_DISPLAY_STATUSES = List.of(SlotStatus.BOOKED, SlotStatus.DONE, SlotStatus.CANCELLED);
     private static final int MAX_DELETE_REASON_LENGTH = 1000;
+    private static final int RECENT_ACTIVITY_DAYS = 30;
     private static final int MAX_COMMENT_LENGTH = 4000;
     private static final ZoneId ZURICH = ZoneId.of("Europe/Zurich");
 
@@ -327,6 +328,7 @@ public class AdminService {
                                    int size,
                                    boolean threePickupsOnly,
                                    boolean activeOnly,
+                                   boolean recentlyActiveOnly,
                                    boolean unverifiedOnly,
                                    boolean verifiedOnly,
                                    boolean openTodosOnly,
@@ -345,9 +347,12 @@ public class AdminService {
         Map<UUID, List<Slot>> bookingsByUser = groupBookings(users, bezirk, allBezirke);
         Map<UUID, List<BookingComment>> commentsByUser = groupComments(users);
         LocalDate today = LocalDate.now(ZURICH);
+        Instant recentSince = Instant.now().minus(RECENT_ACTIVITY_DAYS, java.time.temporal.ChronoUnit.DAYS);
         List<User> sortedUsers = users.stream()
                 .filter(user -> matchesSearch(user, normalizedSearch))
                 .filter(user -> !activeOnly || user.isActive())
+                .filter(user -> !recentlyActiveOnly
+                        || isRecentlyActive(user, bookingsByUser.getOrDefault(user.getId(), List.of()), recentSince))
                 .filter(user -> !unverifiedOnly || !user.isVerified())
                 .filter(user -> !verifiedOnly || user.isVerified())
                 .filter(user -> !threePickupsOnly || isReadyToVerify(user, bezirk, bookingsByUser, commentsByUser))
@@ -704,6 +709,20 @@ public class AdminService {
                 .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
                 .filter(slot -> slot.getEinAb().getStartDateTime().isBefore(now))
                 .anyMatch(Slot::visitsFairteiler);
+    }
+
+    /** Logged in, booked an EinAb or had a booked or done EinAb since the given moment. */
+    private boolean isRecentlyActive(User user, List<Slot> bookings, Instant since) {
+        if (user.getLastLoginAt() != null && !user.getLastLoginAt().isBefore(since)) {
+            return true;
+        }
+        Instant now = Instant.now();
+        return bookings.stream().anyMatch(slot ->
+                (slot.getBookedAt() != null && !slot.getBookedAt().isBefore(since))
+                        || (slot.getDoneAt() != null && !slot.getDoneAt().isBefore(since))
+                        || (ACTIVE_BOOKING_STATUSES.contains(slot.getStatus())
+                        && !slot.getEinAb().getStartDateTime().isBefore(since)
+                        && slot.getEinAb().getStartDateTime().isBefore(now)));
     }
 
     private java.time.Instant latestPickupAt(List<Slot> bookings) {
