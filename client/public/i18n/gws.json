@@ -1444,6 +1444,7 @@
   "pastEinAb.noResults": "Niemert gfunde. D Person mues i dem Bezirk scho i de App registriert sii.",
   "pastEinAb.change": "Ändere",
   "pastEinAb.giver": "EinAb-Geber:in:",
+  "pastEinAb.giverLabel": "EinAb-Geber:in",
   "pastEinAb.giverYou": "du ({name})",
   "pastEinAb.giverYouPlain": "du",
   "pastEinAb.today": "Hüt",

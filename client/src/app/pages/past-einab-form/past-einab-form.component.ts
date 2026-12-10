@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Observable, Subject, catchError, debounceTime, finalize, of, switchMap, tap } from 'rxjs';
 
-import { AdminService, EinAbCategory, TeacherEinAbResponse, TeacherService } from '../../api';
+import { AdminService, EinAbCategory, TeacherAssignmentOption, TeacherEinAbResponse, TeacherService } from '../../api';
 import { ErrorNotifierService } from '../../core/error-notifier.service';
 import { I18nService } from '../../core/i18n.service';
 import { scrollToFirstInvalidField } from '../../core/reveal-invalid-controls';
@@ -31,8 +31,8 @@ const MIN_SEARCH_LENGTH = 2;
 
 /**
  * Records an EinAb that already took place and was not booked through the app.
- * Admins use it in the admin area, teachers at the bottom of their EinAb page; the
- * signed-in person is always the giver.
+ * Admins use it in the admin area, teachers at the bottom of their EinAb page. Teachers are always
+ * the giver; admins are by default, but may pick another EinAb-Geber:in of the Bezirk.
  */
 @Component({
   selector: 'app-past-einab-form',
@@ -49,6 +49,8 @@ export class PastEinAbFormComponent {
   /** True while the list the search runs on is still loading (admin). */
   readonly usersLoading = input(false);
   readonly giverName = input('');
+  /** Foodsharing ID of the signed-in person, so they are not listed twice among the givers (admin). */
+  readonly giverFoodsharingId = input('');
   readonly recorded = output<TeacherEinAbResponse>();
 
   readonly i18n = inject(I18nService);
@@ -63,6 +65,15 @@ export class PastEinAbFormComponent {
   protected readonly businessName = signal('');
   protected readonly visitFairteiler = signal(false);
   protected readonly comment = signal('');
+  /** Chosen giver (admin only); null means the signed-in admin. */
+  protected readonly giverId = signal<string | null>(null);
+  protected readonly otherGivers = signal<TeacherAssignmentOption[]>([]);
+  protected readonly giverOptions = computed(() => [
+    { label: this.giverName() ? this.i18n.t('pastEinAb.giverYou').replace('{name}', this.giverName()) : this.i18n.t('pastEinAb.giverYouPlain'), value: null as string | null },
+    ...this.otherGivers()
+      .filter((giver) => !this.giverFoodsharingId() || giver.foodsharingId !== this.giverFoodsharingId())
+      .map((giver) => ({ label: giver.foodsharingId ? `${giver.name} (ID ${giver.foodsharingId})` : giver.name, value: giver.id as string | null }))
+  ]);
   protected readonly saving = signal(false);
   /** Set once the person pressed submit with missing fields; from then on the missing fields show red. */
   protected readonly showErrors = signal(false);
@@ -132,6 +143,20 @@ export class PastEinAbFormComponent {
       this.results.set(results);
       this.searching.set(false);
     });
+    // Admins may record the EinAb for another giver of the Bezirk; the list follows the chosen Bezirk.
+    effect((onCleanup) => {
+      if (this.mode() !== 'admin') {
+        return;
+      }
+      const bezirkSlug = this.bezirkSlug();
+      this.giverId.set(null);
+      this.otherGivers.set([]);
+      const subscription = this.adminApi.getAdminAssignableTeachers({ bezirkSlug }).subscribe({
+        next: (response) => this.otherGivers.set(response.teachers ?? []),
+        error: (error) => this.errorNotifier.notify(error)
+      });
+      onCleanup(() => subscription.unsubscribe());
+    });
     // The category starts empty and must be chosen. A category the Bezirk has switched off is cleared again.
     effect(() => {
       const enabled = this.categories().map((option) => option.value);
@@ -198,7 +223,7 @@ export class PastEinAbFormComponent {
       }
     };
     const request$: Observable<TeacherEinAbResponse> = this.mode() === 'admin'
-      ? this.adminApi.createAdminHistoricalEinAb(params)
+      ? this.adminApi.createAdminHistoricalEinAb({ ...params, teacherId: this.giverId() ?? undefined })
       : this.teacherApi.createTeacherHistoricalEinAb(params);
     request$.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (einAb) => {

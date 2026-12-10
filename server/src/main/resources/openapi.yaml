@@ -1920,6 +1920,13 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: teacherId
+          in: query
+          required: false
+          description: Who gave the EinAb. Must be an active EinAb-Geber:in of the Bezirk. Omitted, the signed-in admin is the giver.
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -1935,6 +1942,23 @@ paths:
                 $ref: '#/components/schemas/TeacherEinAbResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/bezirke/{bezirkSlug}/teachers/assignable:
+    get:
+      tags: [admin]
+      operationId: getAdminAssignableTeachers
+      parameters:
+        - $ref: '#/components/parameters/BezirkSlug'
+      responses:
+        '200':
+          description: Active EinAb-Geber:innen of the Bezirk who can be recorded as giver
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherAssignmentOptionListResponse'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -6353,6 +6377,8 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+        foodsharingId:
           type: string
         phoneNumber:
           type: string

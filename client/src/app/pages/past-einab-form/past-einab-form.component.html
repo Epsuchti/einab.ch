@@ -64,10 +64,27 @@
         }
       }
     }
-    <p class="past-einab__giver">
-      {{ i18n.t('pastEinAb.giver') }}
-      <strong>{{ giverName() ? i18n.t('pastEinAb.giverYou').replace('{name}', giverName()) : i18n.t('pastEinAb.giverYouPlain') }}</strong>
-    </p>
+    @if (mode() === 'admin') {
+      <label class="past-einab__field">
+        <span class="past-einab__label">{{ i18n.t('pastEinAb.giverLabel') }}</span>
+        <p-select
+          appendTo="body"
+          name="pastEinAbGiver"
+          [options]="giverOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [filter]="giverOptions().length > 8"
+          filterBy="label"
+          [ngModel]="giverId()"
+          (ngModelChange)="giverId.set($event)"
+        ></p-select>
+      </label>
+    } @else {
+      <p class="past-einab__giver">
+        {{ i18n.t('pastEinAb.giver') }}
+        <strong>{{ giverName() ? i18n.t('pastEinAb.giverYou').replace('{name}', giverName()) : i18n.t('pastEinAb.giverYouPlain') }}</strong>
+      </p>
+    }
 
     <h3 class="past-einab__section">{{ i18n.t('pastEinAb.sectionWhen') }}</h3>
     <div class="past-einab__chips" role="group" [attr.aria-label]="i18n.t('common.date')">

@@ -1444,6 +1444,7 @@
   "pastEinAb.noResults": "Niemand gefunden. Die Person muss in diesem Bezirk bereits in der App registriert sein.",
   "pastEinAb.change": "Ändern",
   "pastEinAb.giver": "EinAb-Geber:in:",
+  "pastEinAb.giverLabel": "EinAb-Geber:in",
   "pastEinAb.giverYou": "du ({name})",
   "pastEinAb.giverYouPlain": "du",
   "pastEinAb.today": "Heute",

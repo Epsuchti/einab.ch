@@ -183,10 +183,26 @@ public class AdminService {
                 messageTemplateService.adminEinAbDeletedBody(language, einAb, admin.getName(), reason));
     }
 
+    public List<User> findAssignableTeachers(String bezirkSlug) {
+        return userRepository.findAllAssignableTeachersByBezirk(bezirkService.requireActive(bezirkSlug));
+    }
+
+    /**
+     * Records a past EinAb for a person. The giver is the admin, or, when {@code teacherId} is given, an active
+     * EinAb-Geber:in of the Bezirk. The admin stays the author of the comment.
+     */
     @Transactional
-    public EinAb createHistoricalEinAb(String bezirkSlug, User admin, UUID bookingUserId,
+    public EinAb createHistoricalEinAb(String bezirkSlug, User admin, UUID bookingUserId, UUID teacherId,
                                        ch.it4user.foodsharing.openapi.model.CreateHistoricalEinAbRequest request) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
+        User giver = admin;
+        if (teacherId != null && !teacherId.equals(admin.getId())) {
+            giver = userRepository.findWithBezirkById(teacherId)
+                    .filter(User::isActive)
+                    .filter(User::isCanGiveEinAbs)
+                    .filter(user -> user.getBezirk() != null && user.getBezirk().getId().equals(bezirk.getId()))
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.ASSIGNABLE_TEACHER_NOT_FOUND));
+        }
         User bookingUser = userRepository.findWithBezirkById(bookingUserId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.BOOKING_USER_NOT_FOUND));
         if (bookingUser.getBezirk() != null && bookingUser.getBezirk().isActive()
@@ -194,7 +210,7 @@ public class AdminService {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.USER_BEZIRK_MISMATCH);
         }
         EinAb einAb = teacherService.createHistoricalEinAb(
-                bezirkSlug, admin,
+                bezirkSlug, giver,
                 ch.it4user.foodsharing.domain.enumtype.EinAbCategory.valueOf(request.getCategory().getValue()),
                 request.getStartDateTime().toInstant(), request.getBusinessName(),
                 Boolean.TRUE.equals(request.getVisitFairteiler()));

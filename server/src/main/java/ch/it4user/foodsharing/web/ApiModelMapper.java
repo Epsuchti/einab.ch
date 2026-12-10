@@ -198,6 +198,7 @@ public class ApiModelMapper {
         TeacherAssignmentOption response = new TeacherAssignmentOption();
         response.setId(teacher.getId());
         response.setName(teacher.getName());
+        response.setFoodsharingId(teacher.getFoodsharingId());
         response.setPhoneNumber(teacher.getPhoneNumber());
         return response;
     }

@@ -287,12 +287,24 @@ public class AdminController implements AdminApi {
 
     @Override
     public ResponseEntity<TeacherEinAbResponse> createAdminHistoricalEinAb(
-            String bezirkSlug, UUID bookingUserId, CreateHistoricalEinAbRequest request) {
+            String bezirkSlug, UUID bookingUserId, CreateHistoricalEinAbRequest request, UUID teacherId) {
         User admin = currentActorService.requireAdmin();
         ch.it4user.foodsharing.domain.entity.EinAb einAb = adminService.createHistoricalEinAb(
-                bezirkSlug, admin, bookingUserId, request);
+                bezirkSlug, admin, bookingUserId, teacherId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toTeacherEinAbResponse(
                 einAb, slotRepository.findAllByEinAbOrderByCreatedAtAsc(einAb)));
+    }
+
+    @Override
+    public ResponseEntity<ch.it4user.foodsharing.openapi.model.TeacherAssignmentOptionListResponse> getAdminAssignableTeachers(
+            String bezirkSlug) {
+        currentActorService.requireAdmin();
+        ch.it4user.foodsharing.openapi.model.TeacherAssignmentOptionListResponse response =
+                new ch.it4user.foodsharing.openapi.model.TeacherAssignmentOptionListResponse();
+        response.setTeachers(adminService.findAssignableTeachers(bezirkSlug).stream()
+                .map(mapper::toTeacherAssignmentOption)
+                .toList());
+        return ResponseEntity.ok(response);
     }
 
     @Override
