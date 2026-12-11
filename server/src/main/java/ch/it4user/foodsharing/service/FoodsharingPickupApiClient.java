@@ -363,6 +363,96 @@ public class FoodsharingPickupApiClient {
         });
     }
 
+    /** A regular (weekly) pickup of a store: ISO weekday (1 = Monday), local Swiss time "HH:mm". */
+    public record RegularPickupSlot(int isoWeekday, String startTime, int totalSlots, String description) {}
+
+    /** An upcoming pickup with its description and the ids of the foodsavers signed in. */
+    public record StorePickup(Instant date, int totalSlots, List<String> userIds, String description) {}
+
+    /** {@code GET /api/stores/{storeId}/regular-pickups}. Foodsharing counts weekdays from 0 = Sunday and stores local times. */
+    public List<RegularPickupSlot> regularPickups(FoodsharingAdminConnection connection, long storeId) {
+        Object body = get(connection, "GET", "/api/stores/{storeId}/regular-pickups", Object.class, false, storeId);
+        return parseRegularPickups(body);
+    }
+
+    static List<RegularPickupSlot> parseRegularPickups(Object body) {
+        List<RegularPickupSlot> result = new ArrayList<>();
+        for (Object item : asList(body)) {
+            if (!(item instanceof Map<?, ?> pickup)) continue;
+            int foodsharingWeekday = intValue(first(pickup, "weekday", "dow"));
+            String time = string(first(pickup, "startTimeOfPickup", "time")).trim();
+            if (time.length() >= 5) time = time.substring(0, 5);
+            Object description = first(pickup, "description");
+            result.add(new RegularPickupSlot(foodsharingWeekday == 0 ? 7 : foodsharingWeekday, time,
+                    intValue(first(pickup, "maxCountOfSlots", "fetcher")), description == null ? null : string(description)));
+        }
+        return result;
+    }
+
+    /** {@code PUT /api/stores/{storeId}/regular-pickups}: replaces all regular pickups of the store. */
+    public void replaceRegularPickups(FoodsharingAdminConnection connection, long storeId, List<RegularPickupSlot> slots) {
+        List<Map<String, Object>> regularPickups = slots.stream().map(slot -> {
+            Map<String, Object> pickup = new LinkedHashMap<>();
+            pickup.put("weekday", slot.isoWeekday() % 7);
+            pickup.put("startTimeOfPickup", slot.startTime() + ":00");
+            pickup.put("maxCountOfSlots", slot.totalSlots());
+            pickup.put("description", slot.description() == null ? "" : slot.description());
+            return pickup;
+        }).toList();
+        runWithSessionRetry(connection, false, () -> {
+            log.debug("Foodsharing request: PUT /api/stores/{}/regular-pickups user={} count={}", storeId, connection.getFoodsharingEmail(), regularPickups.size());
+            restClient.put().uri("/api/stores/{storeId}/regular-pickups", storeId)
+                    .contentType(MediaType.APPLICATION_JSON).headers(h -> apply(h, connection))
+                    .body(Map.of("regularPickups", regularPickups)).retrieve().toBodilessEntity();
+            return null;
+        });
+    }
+
+    /**
+     * {@code PUT /api/stores/{storeId}/pickups/{pickupDate}}: creates a manual pickup or changes it. A manual pickup at the
+     * time of a regular one replaces it; 0 slots cancels it. Foodsharing refuses fewer slots than foodsavers signed in.
+     */
+    public void editPickup(FoodsharingAdminConnection connection, long storeId, Instant pickupDate, int totalSlots, String description) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("totalSlots", totalSlots);
+        body.put("description", description == null ? "" : description);
+        runWithSessionRetry(connection, false, () -> {
+            log.debug("Foodsharing request: PUT /api/stores/{}/pickups/{} totalSlots={} user={}", storeId, format(pickupDate), totalSlots, connection.getFoodsharingEmail());
+            restClient.put().uri("/api/stores/{storeId}/pickups/{pickupDate}", storeId, format(pickupDate))
+                    .contentType(MediaType.APPLICATION_JSON).headers(h -> apply(h, connection))
+                    .body(body).retrieve().toBodilessEntity();
+            return null;
+        });
+    }
+
+    /** Upcoming pickups with descriptions, from {@code GET /api/stores/{storeId}/pickups}. */
+    public List<StorePickup> storePickups(FoodsharingAdminConnection connection, long storeId) {
+        Object body = get(connection, "GET", "/api/stores/{storeId}/pickups", Object.class, false, storeId);
+        List<StorePickup> result = new ArrayList<>();
+        for (Object item : asList(body)) {
+            if (!(item instanceof Map<?, ?> pickup)) continue;
+            List<String> userIds = new ArrayList<>();
+            for (Object userSlot : asList(first(pickup, "occupiedSlots", "users"))) {
+                if (!(userSlot instanceof Map<?, ?> slot)) continue;
+                Map<?, ?> profile = first(slot, "profile") instanceof Map<?, ?> p ? p : slot;
+                String id = string(first(profile, "id", "userId"));
+                if (!id.isBlank()) userIds.add(id);
+            }
+            Object description = first(pickup, "description");
+            result.add(new StorePickup(instant(first(pickup, "date", "pickupDate")), intValue(first(pickup, "totalSlots", "slots")),
+                    userIds, description == null ? null : string(description)));
+        }
+        return result;
+    }
+
+    /** How long before a pickup the store opens it for sign-ups ({@code calendarInterval}, seconds; 0 = not set). */
+    public long calendarIntervalSeconds(FoodsharingAdminConnection connection, long storeId) {
+        Object body = get(connection, "GET", "/api/stores/{storeId}/details", Object.class, false, storeId);
+        if (!(body instanceof Map<?, ?> details)) return 0;
+        Object interval = first(details, "calendarInterval", "prefetchtime");
+        return interval == null || string(interval).isBlank() ? 0 : longValue(interval);
+    }
+
     private <T> T get(FoodsharingAdminConnection c, String method, String uri, Class<T> type, boolean retried, Object... vars) {
         for (int attempt = 1; attempt <= MAX_GET_ATTEMPTS; attempt++) {
             try {

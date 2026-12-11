@@ -163,7 +163,7 @@ export class App {
       .subscribe((event) => {
         this.onPickupsPage.set(/^\/bezirke\/[^/]+\/pickups(?:[?#]|$)/.test(event.urlAfterRedirects));
         this.onProfilePage.set(/^\/bezirke\/[^/]+\/profile(?:[?#]|$)/.test(event.urlAfterRedirects));
-        this.onMenuPage.set(/^\/(?:bezirke\/[^/]+\/)?(?:profile|help|bezirk-info|pickups|privacy|konto-loeschen)(?:[?#/]|$)/.test(event.urlAfterRedirects));
+        this.onMenuPage.set(/^\/(?:bezirke\/[^/]+\/)?(?:profile|help|releases|bezirk-info|pickups|privacy|konto-loeschen)(?:[?#/]|$)/.test(event.urlAfterRedirects));
         this.closeMobileMenu();
         this.surveyMode.set(isSurveyUrl(event.urlAfterRedirects));
         this.closeUserMenu();

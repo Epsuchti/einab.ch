@@ -68,6 +68,7 @@ type PermissionKey =
   | 'canGiveEinAbs'
   | 'canManageUsers'
   | 'canManageSurveys'
+  | 'canManageStorePortals'
   | 'canSeeUserPickupCountGrouping'
   | 'canUseAutomations'
   | 'canSeeAllAutomationDecisions';
@@ -179,6 +180,9 @@ export class AdminDashboardPageComponent implements OnInit {
   );
   protected readonly selectedUserBezirki = signal<Record<string, string | null>>({});
   protected readonly cleaningStoreId = signal<number | null>(null);
+  protected readonly cleaningPeriodMonths = signal<number | null>(12);
+  protected readonly cleaningMinFreeSlots = signal<number | null>(4);
+  protected readonly cleaningNewMemberReminderMonths = signal<number | null>(6);
   protected readonly preventDuplicateTeacherBookings = signal(true);
   protected readonly preventDuplicateCategoryBookings = signal(true);
   protected readonly maxActiveBookingsPerUser = signal(3);
@@ -221,6 +225,8 @@ export class AdminDashboardPageComponent implements OnInit {
   /** "Probleme": people who are stuck (Fairteiler visit or an EinAb-Geber:in comment missing). */
   protected readonly problemsOnly = signal(false);
   protected readonly activeOnly = signal(true);
+  /** "Aktiv in den letzten 30 Tagen": logged in, booked or had an EinAb in the last 30 days. */
+  protected readonly recentlyActiveOnly = signal(true);
   /** "Nicht verifiziert" / "Verifiziert" / "Alle". */
   protected readonly verificationFilter = signal<VerificationFilter>('unverified');
   protected readonly verificationFilterOptions: readonly { value: VerificationFilter; labelKey: string }[] = [
@@ -332,6 +338,7 @@ export class AdminDashboardPageComponent implements OnInit {
       openTodosOnly: this.onlyThreePickups() && this.openTodosOnly(),
       problemsOnly: this.problemsOnly(),
       activeOnly: this.activeOnly(),
+      recentlyActiveOnly: this.recentlyActiveOnly(),
       unverifiedOnly: this.verificationFilter() === 'unverified',
       verifiedOnly: this.verificationFilter() === 'verified',
       unassigned: selectedBezirkFilter === AdminDashboardPageComponent.UNASSIGNED_BEZIRK,
@@ -535,6 +542,11 @@ export class AdminDashboardPageComponent implements OnInit {
     this.loadUsersPage(0);
   }
 
+  setRecentlyActiveOnly(checked: boolean): void {
+    this.recentlyActiveOnly.set(checked);
+    this.loadUsersPage(0);
+  }
+
   setActiveOnly(checked: boolean): void {
     this.activeOnly.set(checked);
     this.loadUsersPage(0);
@@ -656,8 +668,26 @@ export class AdminDashboardPageComponent implements OnInit {
     return specific !== specificKey ? specific : this.i18n.errorLabel(result.errorCode);
   }
 
+  /** Returns the i18n key of the problem with the cleaning rule fields, or null when they can be saved. */
+  private cleaningSettingsError(): string | null {
+    const period = this.cleaningPeriodMonths();
+    const minFreeSlots = this.cleaningMinFreeSlots();
+    const reminder = this.cleaningNewMemberReminderMonths();
+    if (period == null || minFreeSlots == null || reminder == null) {
+      return 'admin.cleaningSettingsRequired';
+    }
+    if (reminder >= period) {
+      return 'admin.cleaningReminderNotShorterThanPeriod';
+    }
+    return null;
+  }
+
   protected currentAdminName(): string {
     return this.sessionService.session()?.displayName ?? '';
+  }
+
+  protected currentAdminFoodsharingId(): string {
+    return this.sessionService.session()?.foodsharingId ?? '';
   }
 
   protected currentBezirkSlug(): string {
@@ -665,11 +695,19 @@ export class AdminDashboardPageComponent implements OnInit {
   }
 
   saveBezirkSettings(): void {
+    const cleaningSettingsError = this.cleaningSettingsError();
+    if (cleaningSettingsError) {
+      this.messageService.add({ severity: 'error', summary: this.i18n.t('common.error'), detail: this.i18n.t(cleaningSettingsError), life: 10000 });
+      return;
+    }
     this.settingsSaving.set(true);
     this.adminApi.updateAdminBezirk({
       bezirkSlug: this.bezirkContext.currentSlug(),
       updateBezirkRequest: {
         cleaningStoreId: this.cleaningStoreId(),
+        cleaningPeriodMonths: this.cleaningPeriodMonths()!,
+        cleaningMinFreeSlots: this.cleaningMinFreeSlots()!,
+        cleaningNewMemberReminderMonths: this.cleaningNewMemberReminderMonths()!,
         preventDuplicateTeacherBookings: this.preventDuplicateTeacherBookings(),
         preventDuplicateCategoryBookings: this.preventDuplicateCategoryBookings(),
         maxActiveBookingsPerUser: this.maxActiveBookingsPerUser(),
@@ -690,6 +728,9 @@ export class AdminDashboardPageComponent implements OnInit {
       next: (response) => {
         this.bezirkSettings.set(response);
         this.cleaningStoreId.set(response.cleaningStoreId ?? null);
+        this.cleaningPeriodMonths.set(response.cleaningPeriodMonths ?? 12);
+        this.cleaningMinFreeSlots.set(response.cleaningMinFreeSlots ?? 4);
+        this.cleaningNewMemberReminderMonths.set(response.cleaningNewMemberReminderMonths ?? 6);
         this.preventDuplicateTeacherBookings.set(response.preventDuplicateTeacherBookings ?? true);
         this.preventDuplicateCategoryBookings.set(response.preventDuplicateCategoryBookings ?? true);
         this.maxActiveBookingsPerUser.set(response.maxActiveBookingsPerUser ?? 3);
@@ -836,7 +877,8 @@ export class AdminDashboardPageComponent implements OnInit {
         canUseAutomations: user.user.canUseAutomations,
         canSeeUserPickupCountGrouping: user.user.canSeeUserPickupCountGrouping,
         canSeeAllAutomationDecisions: user.user.canSeeAllAutomationDecisions,
-        canManageSurveys: user.user.canManageSurveys
+        canManageSurveys: user.user.canManageSurveys,
+        canManageStorePortals: user.user.canManageStorePortals
       }
     }).subscribe({
       // Keep the list as it is so the user stays open; the checkboxes already hold the saved values.
@@ -1253,6 +1295,7 @@ export class AdminDashboardPageComponent implements OnInit {
       'canGiveEinAbs',
       'canManageUsers',
       'canManageSurveys',
+      'canManageStorePortals',
       'canSeeUserPickupCountGrouping',
       'canUseAutomations',
       'canSeeAllAutomationDecisions'
@@ -1377,6 +1420,9 @@ export class AdminDashboardPageComponent implements OnInit {
       next: (response) => {
         this.bezirkSettings.set(response);
         this.cleaningStoreId.set(response.cleaningStoreId ?? null);
+        this.cleaningPeriodMonths.set(response.cleaningPeriodMonths ?? 12);
+        this.cleaningMinFreeSlots.set(response.cleaningMinFreeSlots ?? 4);
+        this.cleaningNewMemberReminderMonths.set(response.cleaningNewMemberReminderMonths ?? 6);
         this.preventDuplicateTeacherBookings.set(response.preventDuplicateTeacherBookings ?? true);
         this.preventDuplicateCategoryBookings.set(response.preventDuplicateCategoryBookings ?? true);
         this.maxActiveBookingsPerUser.set(response.maxActiveBookingsPerUser ?? 3);

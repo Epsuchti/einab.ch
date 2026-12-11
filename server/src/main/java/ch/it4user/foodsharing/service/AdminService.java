@@ -36,6 +36,7 @@ public class AdminService {
     private static final List<SlotStatus> ACTIVE_BOOKING_STATUSES = List.of(SlotStatus.BOOKED, SlotStatus.DONE);
     private static final List<SlotStatus> USER_BOOKING_DISPLAY_STATUSES = List.of(SlotStatus.BOOKED, SlotStatus.DONE, SlotStatus.CANCELLED);
     private static final int MAX_DELETE_REASON_LENGTH = 1000;
+    private static final int RECENT_ACTIVITY_DAYS = 30;
     private static final int MAX_COMMENT_LENGTH = 4000;
     private static final ZoneId ZURICH = ZoneId.of("Europe/Zurich");
 
@@ -182,10 +183,26 @@ public class AdminService {
                 messageTemplateService.adminEinAbDeletedBody(language, einAb, admin.getName(), reason));
     }
 
+    public List<User> findAssignableTeachers(String bezirkSlug) {
+        return userRepository.findAllAssignableTeachersByBezirk(bezirkService.requireActive(bezirkSlug));
+    }
+
+    /**
+     * Records a past EinAb for a person. The giver is the admin, or, when {@code teacherId} is given, an active
+     * EinAb-Geber:in of the Bezirk. The admin stays the author of the comment.
+     */
     @Transactional
-    public EinAb createHistoricalEinAb(String bezirkSlug, User admin, UUID bookingUserId,
+    public EinAb createHistoricalEinAb(String bezirkSlug, User admin, UUID bookingUserId, UUID teacherId,
                                        ch.it4user.foodsharing.openapi.model.CreateHistoricalEinAbRequest request) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
+        User giver = admin;
+        if (teacherId != null && !teacherId.equals(admin.getId())) {
+            giver = userRepository.findWithBezirkById(teacherId)
+                    .filter(User::isActive)
+                    .filter(User::isCanGiveEinAbs)
+                    .filter(user -> user.getBezirk() != null && user.getBezirk().getId().equals(bezirk.getId()))
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.ASSIGNABLE_TEACHER_NOT_FOUND));
+        }
         User bookingUser = userRepository.findWithBezirkById(bookingUserId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.BOOKING_USER_NOT_FOUND));
         if (bookingUser.getBezirk() != null && bookingUser.getBezirk().isActive()
@@ -193,7 +210,7 @@ public class AdminService {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.USER_BEZIRK_MISMATCH);
         }
         EinAb einAb = teacherService.createHistoricalEinAb(
-                bezirkSlug, admin,
+                bezirkSlug, giver,
                 ch.it4user.foodsharing.domain.enumtype.EinAbCategory.valueOf(request.getCategory().getValue()),
                 request.getStartDateTime().toInstant(), request.getBusinessName(),
                 Boolean.TRUE.equals(request.getVisitFairteiler()));
@@ -327,6 +344,7 @@ public class AdminService {
                                    int size,
                                    boolean threePickupsOnly,
                                    boolean activeOnly,
+                                   boolean recentlyActiveOnly,
                                    boolean unverifiedOnly,
                                    boolean verifiedOnly,
                                    boolean openTodosOnly,
@@ -345,9 +363,12 @@ public class AdminService {
         Map<UUID, List<Slot>> bookingsByUser = groupBookings(users, bezirk, allBezirke);
         Map<UUID, List<BookingComment>> commentsByUser = groupComments(users);
         LocalDate today = LocalDate.now(ZURICH);
+        Instant recentSince = Instant.now().minus(RECENT_ACTIVITY_DAYS, java.time.temporal.ChronoUnit.DAYS);
         List<User> sortedUsers = users.stream()
                 .filter(user -> matchesSearch(user, normalizedSearch))
                 .filter(user -> !activeOnly || user.isActive())
+                .filter(user -> !recentlyActiveOnly
+                        || isRecentlyActive(user, bookingsByUser.getOrDefault(user.getId(), List.of()), recentSince))
                 .filter(user -> !unverifiedOnly || !user.isVerified())
                 .filter(user -> !verifiedOnly || user.isVerified())
                 .filter(user -> !threePickupsOnly || isReadyToVerify(user, bezirk, bookingsByUser, commentsByUser))
@@ -482,6 +503,7 @@ public class AdminService {
         user.setCanSeeUserPickupCountGrouping(permissions.canSeeUserPickupCountGrouping());
         user.setCanSeeAllAutomationDecisions(permissions.canSeeAllAutomationDecisions());
         user.setCanManageSurveys(permissions.canManageSurveys());
+        user.setCanManageStorePortals(permissions.canManageStorePortals());
         if (permissions.canManageUsers()) {
             user.setActive(true);
         }
@@ -705,6 +727,20 @@ public class AdminService {
                 .anyMatch(Slot::visitsFairteiler);
     }
 
+    /** Logged in, booked an EinAb or had a booked or done EinAb since the given moment. */
+    private boolean isRecentlyActive(User user, List<Slot> bookings, Instant since) {
+        if (user.getLastLoginAt() != null && !user.getLastLoginAt().isBefore(since)) {
+            return true;
+        }
+        Instant now = Instant.now();
+        return bookings.stream().anyMatch(slot ->
+                (slot.getBookedAt() != null && !slot.getBookedAt().isBefore(since))
+                        || (slot.getDoneAt() != null && !slot.getDoneAt().isBefore(since))
+                        || (ACTIVE_BOOKING_STATUSES.contains(slot.getStatus())
+                        && !slot.getEinAb().getStartDateTime().isBefore(since)
+                        && slot.getEinAb().getStartDateTime().isBefore(now)));
+    }
+
     private java.time.Instant latestPickupAt(List<Slot> bookings) {
         return bookings.stream()
                 .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
@@ -748,7 +784,8 @@ public class AdminService {
 
     public record UserPermissions(boolean canGiveEinAbs, boolean canManageUsers, boolean canUseAutomations,
                                   boolean canSeeUserPickupCountGrouping,
-                                  boolean canSeeAllAutomationDecisions, boolean canManageSurveys) {
+                                  boolean canSeeAllAutomationDecisions, boolean canManageSurveys,
+                                  boolean canManageStorePortals) {
     }
 
     public record AdminUsersView(Page<User> users,

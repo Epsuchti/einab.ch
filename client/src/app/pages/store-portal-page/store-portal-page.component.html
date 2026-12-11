@@ -1,0 +1,417 @@
+<section class="page-shell portal">
+  @if (loading() && !portal()) {
+    <!-- Same layout as the loaded page: header, fact tiles, sync line, tabs and a few days with pickups. -->
+    <p-card class="page-card--flat" appSkeletonRegion>
+      <div class="portal-header portal-skeleton__header">
+        <div class="portal-header__title">
+          <app-skeleton shape="title" width="15rem" height="1.5rem" />
+          <app-skeleton width="18rem" height="0.8rem" />
+        </div>
+        <app-skeleton shape="button" width="9rem" height="2.2rem" />
+      </div>
+      <div class="portal-facts">
+        @for (fact of [1, 2, 3, 4]; track fact) {
+          <div class="portal-fact">
+            <app-skeleton shape="title" width="3.5rem" height="1.3rem" />
+            <app-skeleton width="8rem" height="0.75rem" />
+          </div>
+        }
+      </div>
+      <app-skeleton class="portal-skeleton__sync" width="13rem" height="0.8rem" />
+      <div class="portal-tabs">
+        @for (tab of [1, 2, 3, 4]; track tab) {
+          <app-skeleton shape="pill" width="100%" height="2.2rem" />
+        }
+      </div>
+      <div class="portal-toolbar">
+        <app-skeleton width="22rem" height="0.8rem" />
+        <app-skeleton shape="button" width="11rem" height="2.4rem" />
+      </div>
+      @for (day of [1, 2, 3]; track day) {
+        <section class="portal-day">
+          <app-skeleton class="portal-skeleton__day" shape="title" width="8rem" height="1rem" />
+          <ul class="portal-pickups">
+            <li class="portal-pickup">
+              <app-skeleton shape="title" width="3.2rem" height="1.3rem" />
+              <div class="portal-pickup__main">
+                <div class="portal-pickup__line">
+                  <app-skeleton width="7rem" height="0.9rem" />
+                  <app-skeleton shape="pill" width="4rem" height="0.45rem" />
+                  <app-skeleton shape="tag" width="6rem" height="1.3rem" />
+                </div>
+                @if (day === 1) {
+                  <app-skeleton width="16rem" height="0.75rem" />
+                }
+              </div>
+              <div class="portal-pickup__actions">
+                <app-skeleton shape="button" width="6.5rem" height="2rem" />
+                <app-skeleton shape="circle" width="2rem" height="2rem" />
+              </div>
+            </li>
+          </ul>
+        </section>
+      }
+    </p-card>
+  }
+
+  @if (loadError() && !portal()) {
+    <p-card class="page-card--flat">
+      <div class="empty-state">
+        <i class="pi pi-lock" aria-hidden="true"></i>
+        <p><strong>{{ i18n.t('storePortal.linkInvalidTitle') }}</strong></p>
+        <p>{{ loadError() }}</p>
+      </div>
+    </p-card>
+  }
+
+  @if (portal(); as p) {
+    <p-card class="page-card--flat">
+      <ng-template pTemplate="title">
+        <div class="portal-header">
+          <div class="portal-header__title">
+            @if (!isStore()) {
+              <a class="portal-back" [routerLink]="bezirkContext.route('store-portals')"><i class="pi pi-arrow-left" aria-hidden="true"></i>{{ i18n.t('storePortal.backToPortals') }}</a>
+            }
+            <span><i class="pi pi-building title-icon" aria-hidden="true"></i>{{ p.storeName }}</span>
+            <small>{{ i18n.t(isStore() ? 'storePortal.subtitleStore' : 'storePortal.subtitleOwner') }}</small>
+          </div>
+          <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-refresh"
+                  [label]="i18n.t('storePortal.syncNow')" [loading]="busy()" (click)="syncNow()"></button>
+        </div>
+      </ng-template>
+
+      <div class="portal-facts">
+        <div class="portal-fact">
+          <span class="portal-fact__value">{{ summary().pickups }}</span>
+          <span class="portal-fact__label">{{ i18n.t('storePortal.factPickups') }}</span>
+        </div>
+        <div class="portal-fact">
+          <span class="portal-fact__value">{{ summary().booked }} / {{ summary().totalSlots }}</span>
+          <span class="portal-fact__label">{{ i18n.t('storePortal.factBooked') }}</span>
+        </div>
+        <div class="portal-fact">
+          <span class="portal-fact__value">{{ p.releaseDays ?? '–' }}</span>
+          <span class="portal-fact__label">{{ i18n.t('storePortal.factReleaseDays') }}</span>
+        </div>
+        @if (p.ownerName && isStore()) {
+          <div class="portal-fact">
+            <span class="portal-fact__value portal-fact__value--text">{{ p.ownerName }}</span>
+            <span class="portal-fact__label">{{ i18n.t('storePortal.factContact') }}</span>
+          </div>
+        }
+      </div>
+
+      <p class="portal-sync-line">
+        <i class="pi pi-cloud" aria-hidden="true"></i>
+        @if (p.lastSyncAt) {
+          {{ i18n.t('storePortal.lastSync') }} {{ p.lastSyncAt | zurichDateTime: 'short' }}
+        } @else {
+          {{ i18n.t('storePortal.notSyncedYet') }}
+        }
+      </p>
+      @if (p.lastSyncError) {
+        <p class="portal-alert portal-alert--danger"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ p.lastSyncError }}</p>
+      }
+
+      <nav class="portal-tabs" role="tablist">
+        <button type="button" role="tab" [class.active]="tab() === 'calendar'" [attr.aria-selected]="tab() === 'calendar'" (click)="selectTab('calendar')"><i class="pi pi-calendar" aria-hidden="true"></i>{{ i18n.t('storePortal.tabCalendar') }}</button>
+        <button type="button" role="tab" [class.active]="tab() === 'weekly'" [attr.aria-selected]="tab() === 'weekly'" (click)="selectTab('weekly')"><i class="pi pi-replay" aria-hidden="true"></i>{{ i18n.t('storePortal.tabWeekly') }}</button>
+        <button type="button" role="tab" [class.active]="tab() === 'activity'" [attr.aria-selected]="tab() === 'activity'" (click)="selectTab('activity')"><i class="pi pi-history" aria-hidden="true"></i>{{ i18n.t('storePortal.tabActivity') }}</button>
+        <button type="button" role="tab" [class.active]="tab() === 'chat'" [attr.aria-selected]="tab() === 'chat'" (click)="selectTab('chat')"><i class="pi pi-comments" aria-hidden="true"></i>{{ i18n.t('storePortal.tabChat') }}@if (unread() > 0) {<span class="nav-badge">{{ unread() }}</span>}</button>
+      </nav>
+
+      @switch (tab()) {
+        @case ('calendar') {
+          <div class="portal-toolbar">
+            <p class="portal-hint">{{ i18n.t(isStore() ? 'storePortal.calendarHint' : 'storePortal.calendarHintOwner') }}</p>
+            <div class="portal-toolbar__actions">
+              <label class="portal-switch"><input type="checkbox" [ngModel]="showRemoved()" (ngModelChange)="showRemoved.set($event)" />{{ i18n.t('storePortal.showRemoved') }}</label>
+              @if (canEdit()) {
+                <button pButton type="button" icon="pi pi-plus" [label]="i18n.t('storePortal.addPickup')" (click)="openAdd()"></button>
+              }
+            </div>
+          </div>
+
+          @if (days().length === 0) {
+            <div class="empty-state">
+              <i class="pi pi-calendar" aria-hidden="true"></i>
+              <p>{{ i18n.t('storePortal.calendarEmpty') }}</p>
+            </div>
+          }
+
+          @for (day of days(); track day.day) {
+            <section class="portal-day">
+              <h3 class="portal-day__title">{{ weekdayOf(day.pickups[0].pickupDate) }} {{ day.pickups[0].pickupDate | zurichDateTime: 'date' }}@if ((day.pickups[0].pickupDate | zurichDateTime: 'day') !== (day.pickups[0].pickupDate | zurichDateTime: 'date')) {<span class="portal-day__relative"> · {{ day.pickups[0].pickupDate | zurichDateTime: 'day' }}</span>}</h3>
+              <ul class="portal-pickups">
+                @for (pickup of day.pickups; track pickup.id) {
+                  <li class="portal-pickup" [class.portal-pickup--removed]="pickup.removed" [class.portal-pickup--past]="isPast(pickup)">
+                    <div class="portal-pickup__time">{{ pickup.pickupDate | zurichDateTime: 'time' }}</div>
+                    <div class="portal-pickup__main">
+                      <div class="portal-pickup__line">
+                        @if (!pickup.removed) {
+                          <span class="portal-booked" [class.portal-booked--full]="pickup.bookedSlots >= pickup.totalSlots" [class.portal-booked--empty]="pickup.bookedSlots === 0">
+                            <i class="pi pi-users" aria-hidden="true"></i>{{ bookedLabel(pickup) }}
+                          </span>
+                          <span class="portal-meter" aria-hidden="true"><span [style.width.%]="bookedRatio(pickup)"></span></span>
+                        } @else {
+                          <span class="portal-chip portal-chip--muted">{{ i18n.t('storePortal.removed') }}</span>
+                        }
+                        @if (pickup.added && !pickup.removed) {
+                          <span class="portal-chip portal-chip--info">{{ i18n.t('storePortal.added') }}</span>
+                        } @else if (pickup.changed && !pickup.removed) {
+                          <span class="portal-chip portal-chip--info">{{ i18n.t('storePortal.changed') }}</span>
+                        }
+                        <span class="portal-chip" [ngClass]="'portal-chip--' + syncSeverity(pickup)">{{ syncLabel(pickup.syncStatus) }}</span>
+                      </div>
+                      @if (pickup.description) {
+                        <p class="portal-pickup__description">{{ pickup.description }}</p>
+                      }
+                      @if (pickup.foodsharingDate) {
+                        <p class="portal-pickup__note"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ i18n.t('storePortal.keptOnFoodsharing') }} {{ pickup.foodsharingDate | zurichDateTime: 'time' }}</p>
+                      }
+                      @if (pickup.note) {
+                        <p class="portal-pickup__note"><i class="pi pi-comment" aria-hidden="true"></i>{{ i18n.t('storePortal.reason') }}: {{ pickup.note }}</p>
+                      }
+                      @if (pickup.syncMessage) {
+                        <p class="portal-pickup__note portal-pickup__note--warn"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>{{ pickup.syncMessage }}</p>
+                      }
+                    </div>
+                    @if (canEdit() && !isPast(pickup)) {
+                      <div class="portal-pickup__actions">
+                        @if (pickup.removed) {
+                          <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-undo" [label]="i18n.t('storePortal.restore')" (click)="restore(pickup)" [disabled]="busy()"></button>
+                        } @else {
+                          <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="i18n.t('common.edit')" (click)="openEdit(pickup)"></button>
+                          <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-trash" [attr.aria-label]="i18n.t('storePortal.remove')" (click)="openRemove(pickup)"></button>
+                        }
+                      </div>
+                    }
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        }
+
+        @case ('weekly') {
+          <p class="portal-hint">{{ i18n.t('storePortal.weeklyHint') }}</p>
+          @if (p.plannedWeeklySlotsFrom) {
+            <section class="portal-planned">
+              <p class="portal-planned__title"><i class="pi pi-calendar-clock" aria-hidden="true"></i>{{ i18n.t('storePortal.weeklyPlannedTitle').replace('{0}', (p.plannedWeeklySlotsFrom | zurichDateTime: 'date')) }}</p>
+              @if ((p.plannedWeeklySlots ?? []).length === 0) {
+                <p class="portal-planned__empty">{{ i18n.t('storePortal.weeklyPlannedEmpty') }}</p>
+              } @else {
+                <ul class="portal-planned__list">
+                  @for (slot of p.plannedWeeklySlots; track $index) {
+                    <li>{{ weekdayLabel(slot.weekday) }} {{ slot.startTime }} · {{ slot.totalSlots }} {{ i18n.t('storePortal.slots') }}@if (slot.description) { · {{ slot.description }}}</li>
+                  }
+                </ul>
+              }
+              <p class="portal-planned__hint">{{ i18n.t('storePortal.weeklyPlannedHint') }}</p>
+              @if (canEdit()) {
+                <div class="portal-planned__actions">
+                  <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="i18n.t('common.edit')" (click)="editPlannedWeekly()"></button>
+                  <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-times" [label]="i18n.t('storePortal.weeklyPlanDiscard')" [loading]="busy()" (click)="discardPlannedWeekly()"></button>
+                </div>
+              }
+            </section>
+          }
+          @if (weeklyRows().length === 0) {
+            <div class="empty-state">
+              <i class="pi pi-replay" aria-hidden="true"></i>
+              <p>{{ i18n.t('storePortal.weeklyEmpty') }}</p>
+            </div>
+          }
+          <ul class="portal-weekly">
+            @for (row of weeklyRows(); track $index; let index = $index) {
+              <li class="portal-weekly__row">
+                <label>
+                  <span>{{ i18n.t('storePortal.weekdayLabel') }}</span>
+                  <select class="p-inputtext" [disabled]="!canEdit()" [ngModel]="row.weekday" (ngModelChange)="updateWeeklyRow(index, { weekday: +$event })">
+                    @for (weekday of weekdays; track weekday) {
+                      <option [ngValue]="weekday">{{ weekdayLabel(weekday) }}</option>
+                    }
+                  </select>
+                </label>
+                <label>
+                  <span>{{ i18n.t('storePortal.time') }}</span>
+                  <input pInputText type="time" [disabled]="!canEdit()" [ngModel]="row.startTime" (ngModelChange)="updateWeeklyRow(index, { startTime: $event })" />
+                </label>
+                <label>
+                  <span>{{ i18n.t('storePortal.slots') }}</span>
+                  <input pInputText type="number" min="1" max="50" [disabled]="!canEdit()" [ngModel]="row.totalSlots" (ngModelChange)="updateWeeklyRow(index, { totalSlots: +$event })" />
+                </label>
+                <label class="portal-weekly__description">
+                  <span>{{ i18n.t('storePortal.description') }}</span>
+                  <input pInputText type="text" maxlength="100" [disabled]="!canEdit()" [ngModel]="row.description" (ngModelChange)="updateWeeklyRow(index, { description: $event })" />
+                </label>
+                @if (canEdit()) {
+                  <button pButton type="button" severity="danger" [text]="true" icon="pi pi-trash" class="portal-weekly__remove" [attr.aria-label]="i18n.t('storePortal.remove')" (click)="removeWeeklyRow(index)"></button>
+                }
+              </li>
+            }
+          </ul>
+          @if (canEdit()) {
+            @if (weeklyDirty()) {
+                <label class="portal-weekly__from">
+                  <span>{{ i18n.t('storePortal.weeklyFrom') }}</span>
+                  <input pInputText type="date" [min]="today" [ngModel]="weeklyFrom()" (ngModelChange)="weeklyFrom.set($event ?? '')" />
+                  <small>{{ i18n.t('storePortal.weeklyFromHint') }}</small>
+                </label>
+            }
+            <div class="portal-weekly__actions">
+              <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-plus" [label]="i18n.t('storePortal.addWeekly')" (click)="addWeeklyRow()"></button>
+              @if (weeklyDirty()) {
+                <button pButton type="button" severity="secondary" [text]="true" [label]="i18n.t('common.cancel')" (click)="resetWeekly()"></button>
+                <button pButton type="button" icon="pi pi-check" [label]="i18n.t('storePortal.saveWeekly')" [loading]="busy()" (click)="saveWeekly()"></button>
+              }
+            </div>
+            @if (weeklyDirty()) {
+              <p class="portal-alert portal-alert--info"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ i18n.t(weeklyFromLater() ? 'storePortal.weeklyPlanSaveHint' : 'storePortal.weeklySaveHint') }}</p>
+            }
+          }
+        }
+
+        @case ('activity') {
+          <p class="portal-hint">{{ i18n.t('storePortal.activityHint') }}</p>
+          @if (p.activities.length === 0) {
+            <div class="empty-state"><i class="pi pi-history" aria-hidden="true"></i><p>{{ i18n.t('storePortal.activityEmpty') }}</p></div>
+          }
+          <ol class="portal-activity">
+            @for (activity of p.activities; track activity.id) {
+              <li class="portal-activity__item" [class.portal-activity__item--system]="activity.actor === 'SYSTEM'">
+                <i class="pi portal-activity__icon" [ngClass]="activityIcon(activity)" aria-hidden="true"></i>
+                <div class="portal-activity__body">
+                  <p class="portal-activity__text">
+                    <strong>{{ actorLabel(activity) }}</strong> · {{ activityText(activity) }}
+                    @if (activity.pickupDate) {
+                      <span class="portal-activity__date">{{ activity.pickupDate | zurichDateTime: 'short' }}@if (activity.newPickupDate) { → {{ activity.newPickupDate | zurichDateTime: 'short' }}}</span>
+                    }
+                  </p>
+                  @if (activity.reason) {
+                    <p class="portal-activity__reason"><i class="pi pi-comment" aria-hidden="true"></i>{{ activity.reason }}</p>
+                  }
+                  @if (activity.details) {
+                    <p class="portal-activity__details">{{ activity.details }}</p>
+                  }
+                  <small>{{ activity.createdAt | zurichDateTime: 'short' }}</small>
+                </div>
+              </li>
+            }
+          </ol>
+        }
+
+        @case ('chat') {
+          <p class="portal-hint">{{ i18n.t(isStore() ? 'storePortal.chatHintStore' : 'storePortal.chatHintOwner') }}</p>
+          <div class="portal-chat">
+            @if (p.messages.length === 0) {
+              <div class="empty-state"><i class="pi pi-comments" aria-hidden="true"></i><p>{{ i18n.t('storePortal.chatEmpty') }}</p></div>
+            }
+            @for (message of p.messages; track message.id) {
+              <div class="portal-message" [class.portal-message--own]="isOwnMessage(message.author)">
+                <div class="portal-message__bubble">
+                  <p>{{ message.body }}</p>
+                  <small>{{ messageAuthor(message.author, message.authorName) }} · {{ message.createdAt | zurichDateTime: 'short' }}</small>
+                </div>
+              </div>
+            }
+          </div>
+          <form class="portal-chat__form stack-form" (ngSubmit)="sendMessage()">
+            @if (isStore()) {
+              <label>
+                <span>{{ i18n.t('storePortal.chatName') }}</span>
+                <input pInputText type="text" name="chatName" maxlength="255" [ngModel]="chatName()" (ngModelChange)="chatName.set($event)" />
+              </label>
+            }
+            <label>
+              <span>{{ i18n.t('storePortal.chatMessage') }}</span>
+              <textarea pTextarea rows="3" name="chatBody" maxlength="4000" [ngModel]="chatBody()" (ngModelChange)="chatBody.set($event)"></textarea>
+            </label>
+            <div class="portal-chat__send">
+              <button pButton type="submit" icon="pi pi-send" [label]="i18n.t('storePortal.send')" [disabled]="!chatBody().trim() || busy()"></button>
+            </div>
+          </form>
+        }
+      }
+    </p-card>
+  }
+</section>
+
+<p-dialog
+  [visible]="pickupForm() !== null"
+  (visibleChange)="!$event && pickupForm.set(null)"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="true"
+  [style]="{ width: 'min(32rem, 96vw)' }"
+  [header]="i18n.t(pickupForm()?.id ? 'storePortal.editPickup' : 'storePortal.addPickup')">
+  @if (pickupForm(); as form) {
+    <form class="stack-form" (ngSubmit)="savePickup()">
+      <div class="portal-form-row">
+        <label>
+          <span>{{ i18n.t('storePortal.date') }}</span>
+          <input pInputText type="date" name="date" required [ngModel]="form.date" (ngModelChange)="updateForm({ date: $event })" />
+        </label>
+        <label>
+          <span>{{ i18n.t('storePortal.time') }}</span>
+          <input pInputText type="time" name="time" required [ngModel]="form.time" (ngModelChange)="updateForm({ time: $event })" />
+        </label>
+        <label>
+          <span>{{ i18n.t('storePortal.slots') }}</span>
+          <input pInputText type="number" name="slots" min="1" max="50" required [ngModel]="form.totalSlots" (ngModelChange)="updateForm({ totalSlots: +$event })" />
+        </label>
+      </div>
+      <label>
+        <span>{{ i18n.t('storePortal.description') }}</span>
+        <input pInputText type="text" name="description" maxlength="100" [ngModel]="form.description" (ngModelChange)="updateForm({ description: $event })" />
+        <small>{{ i18n.t('storePortal.descriptionHelp') }}</small>
+      </label>
+      @if (form.id && form.bookedSlots > 0) {
+        <p class="portal-alert" [ngClass]="moveImpact() === 'signOut' ? 'portal-alert--danger' : 'portal-alert--info'">
+          <i class="pi pi-users" aria-hidden="true"></i>
+          @switch (moveImpact()) {
+            @case ('notify') { {{ i18n.t('storePortal.moveNotify').replace('{0}', '' + form.bookedSlots) }} }
+            @case ('signOut') { {{ i18n.t('storePortal.moveSignOut').replace('{0}', '' + form.bookedSlots) }} }
+            @default { {{ i18n.t('storePortal.bookedInfo').replace('{0}', '' + form.bookedSlots) }} }
+          }
+        </p>
+      }
+      <label>
+        <span>{{ i18n.t('storePortal.reasonOptional') }}</span>
+        <textarea pTextarea rows="2" name="reason" maxlength="500" [ngModel]="form.reason" (ngModelChange)="updateForm({ reason: $event })"></textarea>
+        <small>{{ i18n.t('storePortal.reasonHelp') }}</small>
+      </label>
+      <div class="dialog-actions">
+        <button pButton type="button" severity="secondary" [text]="true" [label]="i18n.t('common.cancel')" (click)="pickupForm.set(null)"></button>
+        <button pButton type="submit" icon="pi pi-check" [label]="i18n.t('common.save')" [loading]="busy()" [disabled]="!pickupFormValid()"></button>
+      </div>
+    </form>
+  }
+</p-dialog>
+
+<p-dialog
+  [visible]="removeTarget() !== null"
+  (visibleChange)="!$event && removeTarget.set(null)"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="true"
+  [style]="{ width: 'min(30rem, 96vw)' }"
+  [header]="i18n.t('storePortal.removeTitle')">
+  @if (removeTarget(); as pickup) {
+    <form class="stack-form" (ngSubmit)="confirmRemove()">
+      <p><strong>{{ weekdayOf(pickup.pickupDate) }} {{ pickup.pickupDate | zurichDateTime: 'short' }}</strong></p>
+      <p class="portal-alert" [ngClass]="pickup.bookedSlots > 0 ? 'portal-alert--danger' : 'portal-alert--info'">
+        <i class="pi pi-users" aria-hidden="true"></i>
+        {{ pickup.bookedSlots > 0 ? i18n.t('storePortal.removeBooked').replace('{0}', '' + pickup.bookedSlots) : i18n.t('storePortal.removeNobody') }}
+      </p>
+      <label>
+        <span>{{ i18n.t('storePortal.reasonRequired') }}</span>
+        <textarea pTextarea rows="3" name="removeReason" maxlength="500" required [ngModel]="removeReason()" (ngModelChange)="removeReason.set($event)"></textarea>
+      </label>
+      <div class="dialog-actions">
+        <button pButton type="button" severity="secondary" [text]="true" [label]="i18n.t('common.cancel')" (click)="removeTarget.set(null)"></button>
+        <button pButton type="submit" severity="danger" icon="pi pi-trash" [label]="i18n.t('storePortal.remove')" [disabled]="!removeReason().trim()" [loading]="busy()"></button>
+      </div>
+    </form>
+  }
+</p-dialog>

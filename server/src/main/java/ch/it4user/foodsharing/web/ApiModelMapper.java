@@ -113,6 +113,9 @@ public class ApiModelMapper {
         response.setName(bezirk.getName());
         response.setSlug(bezirk.getSlug());
         response.setCleaningStoreId(bezirk.getCleaningStoreId());
+        response.setCleaningPeriodMonths(bezirk.getCleaningPeriodMonths());
+        response.setCleaningMinFreeSlots(bezirk.getCleaningMinFreeSlots());
+        response.setCleaningNewMemberReminderMonths(bezirk.getCleaningNewMemberReminderMonths());
         response.setPreventDuplicateTeacherBookings(bezirk.isPreventDuplicateTeacherBookings());
         response.setPreventDuplicateCategoryBookings(bezirk.isPreventDuplicateCategoryBookings());
         response.setMaxActiveBookingsPerUser(bezirk.getMaxActiveBookingsPerUser());
@@ -158,6 +161,7 @@ public class ApiModelMapper {
         response.setCanSeeUserPickupCountGrouping(teacher.isCanSeeUserPickupCountGrouping());
         response.setCanSeeAllAutomationDecisions(teacher.isCanSeeAllAutomationDecisions());
         response.setCanManageSurveys(teacher.isCanManageSurveys());
+        response.setCanManageStorePortals(teacher.isCanManageStorePortals());
         response.setBezirk(toBezirkResponse(activeHomeBezirk(teacher)));
         response.setLanguage(ch.it4user.foodsharing.openapi.model.Language.fromValue(teacher.getPreferredLanguage().getCode()));
         response.setCreatedAt(toOffsetDateTime(teacher.getCreatedAt()));
@@ -194,6 +198,7 @@ public class ApiModelMapper {
         TeacherAssignmentOption response = new TeacherAssignmentOption();
         response.setId(teacher.getId());
         response.setName(teacher.getName());
+        response.setFoodsharingId(teacher.getFoodsharingId());
         response.setPhoneNumber(teacher.getPhoneNumber());
         return response;
     }
@@ -217,6 +222,7 @@ public class ApiModelMapper {
         response.setCanSeeUserPickupCountGrouping(bookingUser.isCanSeeUserPickupCountGrouping());
         response.setCanSeeAllAutomationDecisions(bookingUser.isCanSeeAllAutomationDecisions());
         response.setCanManageSurveys(bookingUser.isCanManageSurveys());
+        response.setCanManageStorePortals(bookingUser.isCanManageStorePortals());
         response.setBezirk(toBezirkResponse(activeHomeBezirk(bookingUser)));
         response.setCreatedAt(toOffsetDateTime(bookingUser.getCreatedAt()));
         response.setUpdatedAt(toOffsetDateTime(bookingUser.getUpdatedAt()));
@@ -455,6 +461,11 @@ public class ApiModelMapper {
         response.setCheckAgainOn(comment.getCheckAgainOn());
         response.setCreatedAt(toOffsetDateTime(comment.getCreatedAt()));
         response.setUpdatedAt(toOffsetDateTime(comment.getUpdatedAt()));
+        if (comment.getSlot() != null && org.hibernate.Hibernate.isInitialized(comment.getSlot())
+                && org.hibernate.Hibernate.isInitialized(comment.getSlot().getEinAb())) {
+            response.setEinAbStartDateTime(toOffsetDateTime(comment.getSlot().getEinAb().getStartDateTime()));
+            response.setEinAbCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(comment.getSlot().getEinAb().getCategory().name()));
+        }
         return response;
     }
 
@@ -561,6 +572,7 @@ public class ApiModelMapper {
         target.setCanSeeUserPickupCountGrouping(source.getCanSeeUserPickupCountGrouping());
         target.setCanSeeAllAutomationDecisions(source.getCanSeeAllAutomationDecisions());
         target.setCanManageSurveys(source.getCanManageSurveys());
+        target.setCanManageStorePortals(source.getCanManageStorePortals());
         target.setBezirk(source.getBezirk());
         target.setLanguage(source.getLanguage());
         target.setCreatedAt(source.getCreatedAt());

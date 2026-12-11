@@ -119,6 +119,14 @@
           ></p-checkbox>
           <span>{{ i18n.t('admin.problemsOnly') }}</span>
         </label>
+        <label class="filter-toggle admin-filter-chip" [attr.title]="i18n.t('admin.recentlyActiveOnlyHelp')">
+          <p-checkbox
+            [binary]="true"
+            [ngModel]="recentlyActiveOnly()"
+            (onChange)="setRecentlyActiveOnly($event.checked)"
+          ></p-checkbox>
+          <span>{{ i18n.t('admin.recentlyActiveOnly') }}</span>
+        </label>
         <!-- Phones: a checkbox chip like the other filters; desktop: the quiet text toggle at the row end. -->
         <label class="filter-toggle admin-filter-chip admin-filter-inactive-chip" [attr.title]="i18n.t('admin.showInactiveUsersHelp')">
           <p-checkbox
@@ -240,7 +248,7 @@
                     </h4>
                   </header>
                   @if (einAbRows(user).length) {
-                    <p-table [value]="einAbRows(user)" [paginator]="true" [alwaysShowPaginator]="false" [rows]="5">
+                    <p-table [value]="einAbRows(user)" [paginator]="true" [alwaysShowPaginator]="false" [rows]="5" styleClass="admin-user-pickups-table">
                       <ng-template pTemplate="header">
                         <tr>
                           <th>{{ i18n.t('slots.category') }}</th>
@@ -249,13 +257,14 @@
                           <th>{{ i18n.t('common.location') }}</th>
                           <th>{{ i18n.t('slots.teacher') }}</th>
                           <th>{{ i18n.t('common.status') }}</th>
-                          <th>{{ i18n.t('common.comment') }}</th>
                           <th>{{ i18n.t('common.actions') }}</th>
                         </tr>
                       </ng-template>
                       <ng-template pTemplate="body" let-row>
                         @if (row.booking; as booking) {
-                        <tr>
+                        @let reasons = booking.status === SlotStatus.Cancelled ? notCountedReasons(user, booking.slotId) : [];
+                        @let comments = slotComments(user, booking.slotId);
+                        <tr class="admin-user-slot-row" [class.admin-user-slot-row--with-notes]="reasons.length || comments.length">
                           <td>{{ i18n.categoryLabel(booking.category) }}</td>
                           <td class="admin-user-slot-visit">
                             @if (canEditFairteilerVisit(booking)) {
@@ -275,18 +284,10 @@
                               <span class="admin-user-slot-visit__none">-</span>
                             }
                           </td>
-                          <td>{{ booking.startDateTime | zurichDateTime }}</td>
+                          <td class="nowrap">{{ booking.startDateTime | zurichDateTime }}</td>
                           <td>{{ booking.location ?? '-' }}</td>
-                          <td>{{ booking.teacherName }}@if (booking.teacherFoodsharingId) { <app-copy-id-button [value]="booking.teacherFoodsharingId" /> }</td>
+                          <td class="nowrap">{{ booking.teacherName }}@if (booking.teacherFoodsharingId) { <app-copy-id-button [value]="booking.teacherFoodsharingId" /> }</td>
                           <td><p-tag [value]="i18n.statusLabel(booking.status, booking.startDateTime)" [severity]="statusSeverity(booking.status)"></p-tag></td>
-                          <td class="admin-user-slot-comments">
-                            @for (reason of booking.status === SlotStatus.Cancelled ? notCountedReasons(user, booking.slotId) : []; track reason.id) {
-                              <p class="admin-not-counted-reason"><strong><i class="pi pi-ban" aria-hidden="true"></i> {{ i18n.t('admin.notCountedReasonLabel') }}</strong><span>{{ reason.comment }}</span></p>
-                            }
-                            @for (comment of slotComments(user, booking.slotId); track comment.id) {
-                              <p>{{ comment.comment }}</p>
-                            }
-                          </td>
                           <td class="actions-td"><div class="actions-cell">
                             <button
                               pButton
@@ -341,8 +342,22 @@
                             }
                           </div></td>
                         </tr>
+                        @if (reasons.length || comments.length) {
+                          <tr class="admin-user-slot-notes">
+                            <td colspan="7">
+                              <div class="admin-user-slot-notes__body">
+                                @for (reason of reasons; track reason.id) {
+                                  <p class="admin-not-counted-reason"><strong><i class="pi pi-ban" aria-hidden="true"></i> {{ i18n.t('admin.notCountedReasonLabel') }}</strong><span>{{ reason.comment }}</span></p>
+                                }
+                                @for (comment of comments; track comment.id) {
+                                  <p class="admin-user-slot-notes__comment"><i class="pi pi-comment" aria-hidden="true"></i><span>{{ comment.comment }}</span></p>
+                                }
+                              </div>
+                            </td>
+                          </tr>
+                        }
                         } @else if (row.cancellation; as cancellation) {
-                        <tr class="admin-user-slot--self-cancelled">
+                        <tr class="admin-user-slot-row admin-user-slot-row--with-notes admin-user-slot--self-cancelled">
                           <td>{{ i18n.categoryLabel(cancellation.category) }}</td>
                           <td class="admin-user-slot-visit">
                             @if (cancellation.visitFairteiler) {
@@ -351,20 +366,24 @@
                               <span class="admin-user-slot-visit__none">-</span>
                             }
                           </td>
-                          <td>{{ cancellation.startDateTime | zurichDateTime }}</td>
+                          <td class="nowrap">{{ cancellation.startDateTime | zurichDateTime }}</td>
                           <td>{{ cancellation.location ?? '-' }}</td>
-                          <td>{{ cancellation.teacherName ?? '-' }}@if (cancellation.teacherFoodsharingId) { <app-copy-id-button [value]="cancellation.teacherFoodsharingId" /> }</td>
+                          <td class="nowrap">{{ cancellation.teacherName ?? '-' }}@if (cancellation.teacherFoodsharingId) { <app-copy-id-button [value]="cancellation.teacherFoodsharingId" /> }</td>
                           <td><div class="admin-user-slot-status">
                             <p-tag severity="danger" [value]="i18n.t('admin.selfCancelled')"></p-tag>
                             @if (isLateCancellation(cancellation)) {
                               <p-tag severity="warn" icon="pi pi-clock" [value]="i18n.t('admin.lateCancellation')"></p-tag>
                             }
                           </div></td>
-                          <td class="admin-user-slot-comments">
-                            <p class="admin-user-cancellation__reason">{{ cancellation.reason }}</p>
-                            <small class="admin-user-cancellation__meta">{{ i18n.t('admin.cancelledAt') }} {{ cancellation.cancelledAt | zurichDateTime }} · {{ cancellationLeadTime(cancellation) }}</small>
-                          </td>
                           <td></td>
+                        </tr>
+                        <tr class="admin-user-slot-notes admin-user-slot--self-cancelled">
+                          <td colspan="7">
+                            <div class="admin-user-slot-notes__body">
+                              <p class="admin-user-cancellation__reason">{{ cancellation.reason }}</p>
+                              <small class="admin-user-cancellation__meta">{{ i18n.t('admin.cancelledAt') }} {{ cancellation.cancelledAt | zurichDateTime }} · {{ cancellationLeadTime(cancellation) }}</small>
+                            </div>
+                          </td>
                         </tr>
                         }
                       </ng-template>
@@ -831,6 +850,7 @@
         [categories]="categoryOptions()"
         [searchUsers]="searchMigrationUsers"
         [giverName]="currentAdminName()"
+        [giverFoodsharingId]="currentAdminFoodsharingId()"
         (recorded)="loadUsersPage(0)"
       ></app-past-einab-form>
     </p-card>
@@ -937,36 +957,80 @@
           <app-skeleton shape="button" width="8rem" />
         </div>
       } @else {
-      <div class="stack-form">
-        <label>
-          {{ i18n.t('admin.cleaningStoreId') }}
-          <p-inputNumber
-            [ngModel]="cleaningStoreId()"
-            (ngModelChange)="cleaningStoreId.set($event)"
-            [useGrouping]="false"
-            [min]="1"
-            [placeholder]="i18n.t('admin.cleaningStoreIdPlaceholder')"
-          >
-          </p-inputNumber>
-        </label>
-        <fieldset class="admin-category-settings">
-          <legend>{{ i18n.t('admin.enabledCategories') }}</legend>
-          <small>{{ i18n.t('admin.enabledCategoriesHint') }}</small>
-          <div class="admin-category-settings__list">
-            @for (option of allCategoryOptions; track option.value) {
-              <label class="admin-booking-settings__toggle">
-                <p-checkbox
-                  [binary]="true"
-                  [ngModel]="!disabledCategories().includes(option.value)"
-                  (onChange)="toggleEnabledCategory(option.value, $event.checked)"
-                >
-                </p-checkbox>
-                <span>{{ option.label }}</span>
-              </label>
-            }
-          </div>
+      <div class="stack-form admin-settings-groups">
+        <fieldset class="admin-settings-group">
+          <legend><i class="pi pi-sparkles" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.cleaning') }}</legend>
+          <p class="admin-settings-group__intro">{{ i18n.t('admin.settingsGroup.cleaningHint') }}</p>
+          <label>
+            {{ i18n.t('admin.cleaningStoreId') }}
+            <p-inputNumber
+              [ngModel]="cleaningStoreId()"
+              (ngModelChange)="cleaningStoreId.set($event)"
+              [useGrouping]="false"
+              [min]="1"
+              [placeholder]="i18n.t('admin.cleaningStoreIdPlaceholder')"
+            >
+            </p-inputNumber>
+          </label>
+          <label>
+            {{ i18n.t('admin.cleaningPeriodMonths') }}
+            <p-inputNumber
+              [ngModel]="cleaningPeriodMonths()"
+              (ngModelChange)="cleaningPeriodMonths.set($event)"
+              [useGrouping]="false"
+              [min]="1"
+              [max]="60"
+              [suffix]="' ' + i18n.t('admin.cleaningPeriodMonthsUnit')"
+            >
+            </p-inputNumber>
+          </label>
+          <small>{{ i18n.t('admin.cleaningPeriodMonthsHint') }}</small>
+          <label>
+            {{ i18n.t('admin.cleaningMinFreeSlots') }}
+            <p-inputNumber
+              [ngModel]="cleaningMinFreeSlots()"
+              (ngModelChange)="cleaningMinFreeSlots.set($event)"
+              [useGrouping]="false"
+              [min]="0"
+              [max]="100"
+            >
+            </p-inputNumber>
+          </label>
+          <small>{{ i18n.t('admin.cleaningMinFreeSlotsHint') }}</small>
+          <label>
+            {{ i18n.t('admin.cleaningNewMemberReminderMonths') }}
+            <p-inputNumber
+              [ngModel]="cleaningNewMemberReminderMonths()"
+              (ngModelChange)="cleaningNewMemberReminderMonths.set($event)"
+              [useGrouping]="false"
+              [min]="0"
+              [max]="60"
+              [suffix]="' ' + i18n.t('admin.cleaningPeriodMonthsUnit')"
+            >
+            </p-inputNumber>
+          </label>
+          <small>{{ i18n.t('admin.cleaningNewMemberReminderMonthsHint') }}</small>
         </fieldset>
-        <div class="admin-booking-settings">
+
+        <fieldset class="admin-settings-group">
+          <legend><i class="pi pi-tags" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.categories') }}</legend>
+          <div class="admin-settings-group__field">
+            <span class="admin-settings-group__label">{{ i18n.t('admin.enabledCategories') }}</span>
+            <div class="admin-category-settings__list" role="group" [attr.aria-label]="i18n.t('admin.enabledCategories')">
+              @for (option of allCategoryOptions; track option.value) {
+                <label class="admin-booking-settings__toggle">
+                  <p-checkbox
+                    [binary]="true"
+                    [ngModel]="!disabledCategories().includes(option.value)"
+                    (onChange)="toggleEnabledCategory(option.value, $event.checked)"
+                  >
+                  </p-checkbox>
+                  <span>{{ option.label }}</span>
+                </label>
+              }
+            </div>
+          </div>
+          <small>{{ i18n.t('admin.enabledCategoriesHint') }}</small>
           <label>
             {{ i18n.t('admin.ignoredCategories') }}
             <p-multiselect
@@ -980,6 +1044,10 @@
             >
             </p-multiselect>
           </label>
+        </fieldset>
+
+        <fieldset class="admin-settings-group">
+          <legend><i class="pi pi-calendar" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.bookings') }}</legend>
           <label class="admin-booking-settings__toggle">
             <p-checkbox
               [binary]="true"
@@ -1007,16 +1075,6 @@
             </p-checkbox>
             <span>{{ i18n.t('admin.requireFairteilerVisitByThirdEinAb') }}</span>
           </label>
-          <label class="admin-booking-settings__toggle">
-            <p-checkbox
-              [binary]="true"
-              [ngModel]="useFoodsharingUserInfoApi()"
-              (onChange)="useFoodsharingUserInfoApi.set($event.checked)"
-            >
-            </p-checkbox>
-            <span>{{ i18n.t('admin.useFoodsharingUserInfoApi') }}</span>
-          </label>
-          <small>{{ i18n.t('admin.useFoodsharingUserInfoApiHint') }}</small>
           <label>
             {{ i18n.t('admin.maxActiveBookingsPerUser') }}
             <p-inputNumber
@@ -1041,7 +1099,22 @@
             </p-inputNumber>
           </label>
           <small>{{ i18n.t('admin.pickupEinAbLeadMinutesHint') }}</small>
-        </div>
+        </fieldset>
+
+        <fieldset class="admin-settings-group">
+          <legend><i class="pi pi-id-card" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.foodsharing') }}</legend>
+          <label class="admin-booking-settings__toggle">
+            <p-checkbox
+              [binary]="true"
+              [ngModel]="useFoodsharingUserInfoApi()"
+              (onChange)="useFoodsharingUserInfoApi.set($event.checked)"
+            >
+            </p-checkbox>
+            <span>{{ i18n.t('admin.useFoodsharingUserInfoApi') }}</span>
+          </label>
+          <small>{{ i18n.t('admin.useFoodsharingUserInfoApiHint') }}</small>
+        </fieldset>
+
         <div class="dialog-actions admin-sticky-actions">
           <button pButton type="button" icon="pi pi-save" [label]="i18n.t('admin.saveRules')" [loading]="settingsSaving()" (click)="saveBezirkSettings()"></button>
         </div>

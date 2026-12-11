@@ -192,6 +192,7 @@ public class AdminController implements AdminApi {
             Boolean openTodosOnly,
             Boolean problemsOnly,
             Boolean activeOnly,
+            Boolean recentlyActiveOnly,
             Boolean unverifiedOnly,
             Boolean verifiedOnly,
             Boolean unassigned,
@@ -213,6 +214,7 @@ public class AdminController implements AdminApi {
                         resolvedSize,
                         resolvedThreePickupsOnly,
                         resolvedActiveOnly,
+                        recentlyActiveOnly == null || recentlyActiveOnly,
                         unverifiedOnly == null || unverifiedOnly,
                         Boolean.TRUE.equals(verifiedOnly),
                         Boolean.TRUE.equals(openTodosOnly),
@@ -285,12 +287,24 @@ public class AdminController implements AdminApi {
 
     @Override
     public ResponseEntity<TeacherEinAbResponse> createAdminHistoricalEinAb(
-            String bezirkSlug, UUID bookingUserId, CreateHistoricalEinAbRequest request) {
+            String bezirkSlug, UUID bookingUserId, CreateHistoricalEinAbRequest request, UUID teacherId) {
         User admin = currentActorService.requireAdmin();
         ch.it4user.foodsharing.domain.entity.EinAb einAb = adminService.createHistoricalEinAb(
-                bezirkSlug, admin, bookingUserId, request);
+                bezirkSlug, admin, bookingUserId, teacherId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toTeacherEinAbResponse(
                 einAb, slotRepository.findAllByEinAbOrderByCreatedAtAsc(einAb)));
+    }
+
+    @Override
+    public ResponseEntity<ch.it4user.foodsharing.openapi.model.TeacherAssignmentOptionListResponse> getAdminAssignableTeachers(
+            String bezirkSlug) {
+        currentActorService.requireAdmin();
+        ch.it4user.foodsharing.openapi.model.TeacherAssignmentOptionListResponse response =
+                new ch.it4user.foodsharing.openapi.model.TeacherAssignmentOptionListResponse();
+        response.setTeachers(adminService.findAssignableTeachers(bezirkSlug).stream()
+                .map(mapper::toTeacherAssignmentOption)
+                .toList());
+        return ResponseEntity.ok(response);
     }
 
     @Override
@@ -396,6 +410,9 @@ public class AdminController implements AdminApi {
         Bezirk bezirk = bezirkService.updateSettings(
                         bezirkSlug,
                         updateBezirkRequest.getCleaningStoreId(),
+                        updateBezirkRequest.getCleaningPeriodMonths(),
+                        updateBezirkRequest.getCleaningMinFreeSlots(),
+                        updateBezirkRequest.getCleaningNewMemberReminderMonths(),
                         updateBezirkRequest.getPreventDuplicateTeacherBookings(),
                         updateBezirkRequest.getPreventDuplicateCategoryBookings(),
                         updateBezirkRequest.getMaxActiveBookingsPerUser(),
@@ -605,7 +622,8 @@ public class AdminController implements AdminApi {
                 Boolean.TRUE.equals(request.getCanUseAutomations()),
                 Boolean.TRUE.equals(request.getCanSeeUserPickupCountGrouping()),
                 Boolean.TRUE.equals(request.getCanSeeAllAutomationDecisions()),
-                Boolean.TRUE.equals(request.getCanManageSurveys()));
+                Boolean.TRUE.equals(request.getCanManageSurveys()),
+                Boolean.TRUE.equals(request.getCanManageStorePortals()));
         return ResponseEntity.ok(mapper.toTeacherResponse(adminService.setUserPermissions(userId, permissions)));
     }
 
@@ -941,8 +959,11 @@ public class AdminController implements AdminApi {
     }
 
     @Override
-    public ResponseEntity<FoodsharingMetricsOverview> getFoodsharingMetrics(String bezirkSlug, Integer days) {
+    public ResponseEntity<FoodsharingMetricsOverview> getFoodsharingMetrics(String bezirkSlug, Integer days, Boolean forceRefresh) {
         requireAuditAccess(UserPermission.CAN_SEE_USER_PICKUP_COUNT_GROUPING);
+        if (Boolean.TRUE.equals(forceRefresh)) {
+            metricsService.refreshCoverage(bezirkSlug);
+        }
         FoodsharingMetricsService.MetricsView view = metricsService.metrics(bezirkSlug, days);
         FoodsharingMetricsOverview response = new FoodsharingMetricsOverview();
         response.setPeriodDays(view.periodDays());

@@ -42,6 +42,7 @@ maybe_bump_version() {
   if [[ "${answer}" =~ ^[Yy]$ ]]; then
     printf '%s\n' "${next_tag}" > "${VERSION_FILE}"
     echo "Updated ${VERSION_FILE} to ${next_tag}" >&2
+    echo "Remember: add release notes for ${next_tag} to client/src/app/core/release-notes.ts (the build fails without them)." >&2
     printf '%s\n' "${next_tag}"
     return 0
   fi

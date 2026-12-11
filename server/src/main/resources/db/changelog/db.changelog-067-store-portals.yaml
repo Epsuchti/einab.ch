@@ -1,0 +1,175 @@
+databaseChangeLog:
+  - changeSet:
+      id: 067-store-portals
+      author: claude
+      changes:
+        - addColumn:
+            tableName: users
+            columns:
+              - column: {name: can_manage_store_portals, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+        # A company portal: store staff manage the pickups of one Foodsharing store through a secret link (token).
+        # The owner's Foodsharing account (foodsharing_admin_connections) sends the changes to Foodsharing.
+        - createTable:
+            tableName: store_portals
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: owner_user_id, type: UUID, constraints: {nullable: false}}
+              - column: {name: store_id, type: BIGINT, constraints: {nullable: false}}
+              - column: {name: store_name, type: VARCHAR(255)}
+              # Null when the link was revoked.
+              - column: {name: token, type: VARCHAR(64)}
+              - column: {name: token_created_at, type: TIMESTAMP WITH TIME ZONE}
+              - column: {name: calendar_interval_seconds, type: BIGINT}
+              - column: {name: generated_until, type: DATE}
+              - column: {name: last_sync_at, type: TIMESTAMP WITH TIME ZONE}
+              - column: {name: last_sync_error, type: VARCHAR(2000)}
+              - column: {name: last_portal_access_at, type: TIMESTAMP WITH TIME ZONE}
+        - addUniqueConstraint:
+            tableName: store_portals
+            columnNames: store_id
+            constraintName: uk_store_portals_store
+        - addUniqueConstraint:
+            tableName: store_portals
+            columnNames: token
+            constraintName: uk_store_portals_token
+        - addForeignKeyConstraint:
+            baseTableName: store_portals
+            baseColumnNames: owner_user_id
+            constraintName: fk_store_portals_owner
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: CASCADE
+        # The regular pickups per weekday (local Swiss time), as on Foodsharing.
+        - createTable:
+            tableName: store_portal_weekly_slots
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: portal_id, type: UUID, constraints: {nullable: false}}
+              - column: {name: weekday, type: INT, constraints: {nullable: false}}
+              - column: {name: start_time, type: VARCHAR(5), constraints: {nullable: false}}
+              - column: {name: total_slots, type: INT, constraints: {nullable: false}}
+              - column: {name: description, type: VARCHAR(100)}
+        - addForeignKeyConstraint:
+            baseTableName: store_portal_weekly_slots
+            baseColumnNames: portal_id
+            constraintName: fk_store_portal_weekly_slots_portal
+            referencedTableName: store_portals
+            referencedColumnNames: id
+            onDelete: CASCADE
+        # The calendar: one row per pickup, generated from the weekly slots and changed by the store staff.
+        - createTable:
+            tableName: store_portal_pickups
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: portal_id, type: UUID, constraints: {nullable: false}}
+              # The wanted date and time of the pickup.
+              - column: {name: pickup_date, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              # The occurrence of the weekly slots this pickup came from; null for added pickups.
+              - column: {name: schedule_date, type: TIMESTAMP WITH TIME ZONE}
+              # The pickup on Foodsharing that belongs to this row; null while there is none.
+              - column: {name: foodsharing_date, type: TIMESTAMP WITH TIME ZONE}
+              - column: {name: schedule_cancelled, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+              - column: {name: total_slots, type: INT, constraints: {nullable: false}}
+              - column: {name: description, type: VARCHAR(100)}
+              - column: {name: removed, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+              - column: {name: manually_changed, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+              - column: {name: note, type: VARCHAR(500)}
+              - column: {name: booked_slots, type: INT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: notified_user_ids, type: VARCHAR(2000)}
+              - column: {name: sync_status, type: VARCHAR(30), constraints: {nullable: false}}
+              - column: {name: sync_message, type: VARCHAR(2000)}
+              - column: {name: synced_at, type: TIMESTAMP WITH TIME ZONE}
+        - addForeignKeyConstraint:
+            baseTableName: store_portal_pickups
+            baseColumnNames: portal_id
+            constraintName: fk_store_portal_pickups_portal
+            referencedTableName: store_portals
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: store_portal_pickups
+            indexName: idx_store_portal_pickups_portal_date
+            columns:
+              - column: {name: portal_id}
+              - column: {name: pickup_date}
+        # What happened in a portal: changes of the store staff, the responsible person and the sync. Shown to both.
+        - createTable:
+            tableName: store_portal_activities
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: portal_id, type: UUID, constraints: {nullable: false}}
+              - column: {name: actor, type: VARCHAR(20), constraints: {nullable: false}}
+              - column: {name: actor_name, type: VARCHAR(255)}
+              - column: {name: action, type: VARCHAR(40), constraints: {nullable: false}}
+              - column: {name: pickup_date, type: TIMESTAMP WITH TIME ZONE}
+              - column: {name: new_pickup_date, type: TIMESTAMP WITH TIME ZONE}
+              - column: {name: total_slots, type: INT}
+              - column: {name: affected_count, type: INT}
+              - column: {name: reason, type: VARCHAR(500)}
+              - column: {name: details, type: VARCHAR(2000)}
+        - addForeignKeyConstraint:
+            baseTableName: store_portal_activities
+            baseColumnNames: portal_id
+            constraintName: fk_store_portal_activities_portal
+            referencedTableName: store_portals
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: store_portal_activities
+            indexName: idx_store_portal_activities_portal_created
+            columns:
+              - column: {name: portal_id}
+              - column: {name: created_at}
+        # Chat between the store staff and the responsible person of a portal.
+        - createTable:
+            tableName: store_portal_messages
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: portal_id, type: UUID, constraints: {nullable: false}}
+              - column: {name: author, type: VARCHAR(20), constraints: {nullable: false}}
+              - column: {name: author_name, type: VARCHAR(255)}
+              - column: {name: body, type: VARCHAR(4000), constraints: {nullable: false}}
+        - addForeignKeyConstraint:
+            baseTableName: store_portal_messages
+            baseColumnNames: portal_id
+            constraintName: fk_store_portal_messages_portal
+            referencedTableName: store_portals
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createIndex:
+            tableName: store_portal_messages
+            indexName: idx_store_portal_messages_portal_created
+            columns:
+              - column: {name: portal_id}
+              - column: {name: created_at}
+        # Until when each side has read the chat (for the unread count).
+        - addColumn:
+            tableName: store_portals
+            columns:
+              - column: {name: owner_read_messages_at, type: TIMESTAMP WITH TIME ZONE}
+              - column: {name: store_read_messages_at, type: TIMESTAMP WITH TIME ZONE}
+  - changeSet:
+      id: 067-store-portal-sync-schedule
+      author: claude
+      changes:
+        # Foodsharing is only asked when a portal has work due (next_sync_at), not on every scheduler run.
+        - addColumn:
+            tableName: store_portals
+            columns:
+              - column: {name: next_sync_at, type: TIMESTAMP WITH TIME ZONE}
+              - column: {name: calendar_interval_checked_at, type: TIMESTAMP WITH TIME ZONE}

@@ -1,0 +1,135 @@
+<section class="page-shell">
+  <p-card class="page-card--flat">
+    <ng-template pTemplate="title"><i class="pi pi-building title-icon" aria-hidden="true"></i>{{ i18n.t('storePortals.title') }}</ng-template>
+    <p class="portals-intro">{{ i18n.t('storePortals.intro') }}</p>
+
+    @if (loading()) {
+      <!-- Same layout as the loaded list: account bar, then stores with link and actions. -->
+      <div appSkeletonRegion>
+        <div class="portals-account">
+          <app-skeleton width="16rem" height="0.9rem" />
+          <app-skeleton width="6rem" height="0.9rem" />
+        </div>
+        <ul class="portals-list">
+          @for (store of [1, 2]; track store) {
+            <li class="portals-store">
+              <div class="portals-store__head">
+                <div>
+                  <app-skeleton shape="title" width="11rem" height="1.05rem" />
+                  <app-skeleton width="17rem" height="0.75rem" />
+                </div>
+              </div>
+              @if (store === 1) {
+                <div class="portals-link">
+                  <app-skeleton class="portals-skeleton__link" width="100%" height="2.1rem" />
+                  <app-skeleton shape="button" width="9rem" height="2.2rem" />
+                </div>
+                <div class="portals-store__actions">
+                  <app-skeleton shape="button" width="6rem" height="2rem" />
+                  <app-skeleton shape="button" width="5rem" height="2rem" />
+                  <app-skeleton shape="circle" width="2rem" height="2rem" />
+                </div>
+              } @else {
+                <app-skeleton shape="button" width="9rem" height="2.2rem" />
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
+    @if (overview(); as o) {
+      <div class="portals-account">
+        @if (o.connected && !showConnectForm()) {
+          <p><i class="pi pi-check-circle" aria-hidden="true"></i>{{ i18n.t('storePortals.connectedAs') }} <strong>{{ o.foodsharingEmail }}</strong></p>
+          <button pButton type="button" size="small" severity="secondary" [text]="true" [label]="i18n.t('storePortals.changeAccount')" (click)="showConnectForm.set(true)"></button>
+        } @else {
+          <form class="stack-form portals-connect" (ngSubmit)="connect()">
+            <p>{{ i18n.t('storePortals.connectHint') }}</p>
+            <label>
+              <span>{{ i18n.t('storePortals.foodsharingEmail') }}</span>
+              <input pInputText type="email" name="email" autocomplete="username" [ngModel]="email()" (ngModelChange)="email.set($event)" required />
+            </label>
+            <label>
+              <span>{{ i18n.t('storePortals.foodsharingPassword') }}</span>
+              <input pInputText type="password" name="password" autocomplete="current-password" [ngModel]="password()" (ngModelChange)="password.set($event)" required />
+            </label>
+            <div class="dialog-actions">
+              @if (o.connected) {
+                <button pButton type="button" severity="secondary" [text]="true" [label]="i18n.t('common.cancel')" (click)="showConnectForm.set(false)"></button>
+              }
+              <button pButton type="submit" icon="pi pi-link" [label]="i18n.t('storePortals.connect')" [loading]="busy()"></button>
+            </div>
+          </form>
+        }
+      </div>
+
+      @if (o.storesError) {
+        <p class="portals-error"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ i18n.t('storePortals.storesError') }} ({{ o.storesError }})</p>
+      }
+
+      @if (o.connected && o.stores.length === 0 && !o.storesError) {
+        <div class="empty-state">
+          <i class="pi pi-building" aria-hidden="true"></i>
+          <p>{{ i18n.t('storePortals.noStores') }}</p>
+        </div>
+      }
+
+      <ul class="portals-list">
+        @for (store of o.stores; track store.storeId) {
+          <li class="portals-store">
+            <div class="portals-store__head">
+              <div>
+                <strong>{{ store.storeName }}</strong>
+                @if (store.portal; as portal) {
+                  <small>
+                    @if (portal.lastPortalAccessAt) {
+                      {{ i18n.t('storePortals.lastOpened') }} {{ portal.lastPortalAccessAt | zurichDateTime: 'short' }}
+                    } @else {
+                      {{ i18n.t('storePortals.neverOpened') }}
+                    }
+                    @if (portal.lastSyncAt) {
+                      · {{ i18n.t('storePortal.lastSync') }} {{ portal.lastSyncAt | zurichDateTime: 'short' }}
+                    }
+                    @if (!portal.ownedByMe) {
+                      · <span [attr.title]="i18n.t('storePortals.createdByHelp')">{{ i18n.t('storePortals.createdBy') }} {{ portal.ownerName }}</span>
+                    }
+                  </small>
+                } @else {
+                  <small>{{ i18n.t(store.managing ? 'storePortals.noPortal' : 'storePortals.notManaging') }}</small>
+                }
+              </div>
+              @if (!store.portal && store.managing) {
+                <button pButton type="button" size="small" icon="pi pi-plus" [label]="i18n.t('storePortals.create')" [loading]="busy()" (click)="create(store)"></button>
+              }
+            </div>
+
+            @if (store.portal; as portal) {
+              @if (portal.lastSyncError) {
+                <p class="portals-error"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ portal.lastSyncError }}</p>
+              }
+              <div class="portals-link">
+                @if (portal.token) {
+                  <code>{{ link(portal) }}</code>
+                  <button pButton type="button" size="small" icon="pi pi-copy" [label]="i18n.t('storePortals.copyLink')" (click)="copy(portal)"></button>
+                } @else {
+                  <span class="portals-link__revoked"><i class="pi pi-lock" aria-hidden="true"></i>{{ i18n.t('storePortals.linkRevokedInfo') }}</span>
+                }
+              </div>
+              <div class="portals-store__actions">
+                <button pButton type="button" size="small" severity="secondary" icon="pi pi-calendar" [label]="i18n.t('storePortals.open')" (click)="open(portal)"></button>
+                <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-comments" [label]="i18n.t('storePortal.tabChat')" (click)="open(portal, 'chat')">
+                </button>
+                @if (portal.unreadMessages > 0) {
+                  <span class="nav-badge" [attr.aria-label]="i18n.t('storePortals.unread')">{{ portal.unreadMessages }}</span>
+                }
+                <button pButton type="button" size="small" severity="secondary" [text]="true" icon="pi pi-ellipsis-v" [attr.aria-label]="i18n.t('common.more')" (click)="openActions($event, portal)"></button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+      <p-menu #actionsMenu [model]="actionItems()" [popup]="true" appendTo="body"></p-menu>
+    }
+  </p-card>
+</section>

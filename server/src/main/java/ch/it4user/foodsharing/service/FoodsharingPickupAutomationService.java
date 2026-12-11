@@ -73,7 +73,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class FoodsharingPickupAutomationService {
     private static final ZoneId SWISS_ZONE = ZoneId.of("Europe/Zurich");
-    private static final long CLEANING_NEW_USER_MESSAGE_AFTER_MONTHS = 6;
     private static final int MAXIMUM_LINKED_STORES = 2;
     private static final int MAXIMUM_STORES_PER_LINK = 5;
     private static final int MINIMUM_LINKED_STORE_GRACE_MINUTES = 20;
@@ -1441,6 +1440,44 @@ public class FoodsharingPickupAutomationService {
         return result;
     }
 
+    /**
+     * Reads the upcoming pickups of every store in the Bezirk's pickup caches from Foodsharing again (the store's most
+     * recent cache row, with that row's account), for the "Neu laden" button of the Metrics tab. Stores whose cache is
+     * younger than the pickup cache lifetime ({@code store-pickup-cache-ttl}) are not fetched. Failures are logged; the
+     * store then keeps its older data.
+     *
+     * @return how many stores were read again
+     */
+    public int refreshUpcomingStorePickups(Bezirk bezirk) {
+        record Target(UUID connectionId, long storeId, Instant refreshedAt) {}
+        List<Target> targets = scheduledPhaseTransaction.execute(status -> {
+            Map<Long, FoodsharingStorePickupsCache> latestByStore = new HashMap<>();
+            for (FoodsharingStorePickupsCache cache : storePickupsCacheRepository.findAllByAdminConnectionAdminUserBezirk(bezirk)) {
+                if (bezirk.getCleaningStoreId() != null && bezirk.getCleaningStoreId() == cache.getStoreId()) continue;
+                latestByStore.merge(cache.getStoreId(), cache, (left, right) -> right.getRefreshedAt() != null
+                        && (left.getRefreshedAt() == null || right.getRefreshedAt().isAfter(left.getRefreshedAt())) ? right : left);
+            }
+            return latestByStore.values().stream()
+                    .map(cache -> new Target(cache.getAdminConnection().getId(), cache.getStoreId(), cache.getRefreshedAt()))
+                    .toList();
+        });
+        Instant freshAfter = Instant.now().minus(Duration.parse(appProperties.getFoodsharing().getAutomation().getStorePickupCacheTtl()));
+        int refreshed = 0;
+        for (Target target : targets) {
+            if (target.refreshedAt() != null && target.refreshedAt().isAfter(freshAfter)) continue;
+            FoodsharingAdminConnection connection = connectionRepository.findById(target.connectionId()).orElse(null);
+            if (connection == null) continue;
+            try {
+                storePickups(connection, target.storeId(), true);
+                refreshed++;
+            } catch (RuntimeException exception) {
+                log.warn("Could not refresh the pickups of store {} for the metrics: {}", target.storeId(), exception.getMessage());
+            }
+        }
+        log.info("Metrics refresh read {} of {} stores of Bezirk {} from Foodsharing", refreshed, targets.size(), bezirk.getSlug());
+        return refreshed;
+    }
+
     private static void putStoreName(Map<Long, String> storeNames, long storeId, String storeName) {
         if (storeName != null && !storeName.isBlank()) storeNames.putIfAbsent(storeId, storeName);
     }
@@ -1817,7 +1854,8 @@ public class FoodsharingPickupAutomationService {
         }
         if (a.isExperienceRuleEnabled()) {
             List<FoodsharingPickupModels.StoreMember> storeMembers = storeMembers(a.getAdminConnection(), a.getStoreId());
-            if (!hasStoreExperience(storeMembers, userId) && !hasExperiencedCoPickup(a, pickupDate, userId, livePickupsCache, storeMembers)) {
+            List<FoodsharingPickupModels.Pickup> storePickups = pickups(livePickupsCache, a.getAdminConnection(), a.getStoreId());
+            if (!hasStoreExperienceBefore(storeMembers, storePickups, userId, pickupDate) && !hasExperiencedCoPickup(storePickups, pickupDate, userId, storeMembers)) {
                 reasons.add(userMessage("message.automation.experience"));
             }
         }
@@ -1826,7 +1864,7 @@ public class FoodsharingPickupAutomationService {
             if (cleaningStoreId == null) {
                 reasons.add(userMessage("message.automation.no-cleaning-store", a.getBezirk().getName()));
             } else {
-                long backCheckMonths = Math.max(0, appProperties.getFoodsharing().getAutomation().getCleaningBackCheckMonths());
+                long backCheckMonths = Math.max(1, a.getBezirk().getCleaningPeriodMonths());
                 Instant cleaningThreshold = now.atZone(SWISS_ZONE).minusMonths(backCheckMonths).toInstant();
                 List<FoodsharingPickupModels.StoreMember> cleaningMembers = storeMembers(a.getAdminConnection(), cleaningStoreId);
                 Instant lastCleaning = cleaningMembers.stream()
@@ -1865,7 +1903,7 @@ public class FoodsharingPickupAutomationService {
                                 ? userMessage("message.automation.no-cleaning-yet")
                                 : userMessage("message.automation.cleaning-override-last-cleaning", formatSwissDateTime(lastCleaning));
                         cleaningOverrideMessage = userMessage("message.automation.cleaning-override", firstName(userName), formatSwissDateTime(pickupDate), a.getStoreName(), monthSuffix(backCheckMonths), cleaningHistory, freeCleaningSlots, openCleaningSlots, cleaningStoreUrl);
-                        if (freeCleaningSlots < appProperties.getFoodsharing().getAutomation().getMinimumFreeCleaningSlots()) {
+                        if (freeCleaningSlots < a.getBezirk().getCleaningMinFreeSlots()) {
                             reasons.add(cleaningOverrideMessage);
                         } else {
                             String historyText;
@@ -1878,7 +1916,7 @@ public class FoodsharingPickupAutomationService {
                             reasons.add(userMessage("message.automation.cleaning-required", monthSuffix(backCheckMonths), historyText, openCleaningSlots, monthSuffix(backCheckMonths), cleaningStoreUrl));
                         }
                     } else if (!userInfo.verificationDate().atZone(SWISS_ZONE)
-                            .plusMonths(CLEANING_NEW_USER_MESSAGE_AFTER_MONTHS).toInstant().isAfter(now)) {
+                            .plusMonths(Math.max(0, a.getBezirk().getCleaningNewMemberReminderMonths())).toInstant().isAfter(now)) {
                         cleaningOverrideMessage = userMessage("message.automation.cleaning-new-user", firstName(userName), formatSwissDateTime(pickupDate), a.getStoreName(), monthSuffix(backCheckMonths), formatSwissDateTime(userInfo.verificationDate()), formatSwissDateTime(userInfo.verificationDate().atZone(SWISS_ZONE).plusMonths(backCheckMonths).toInstant()), cleaningStoreUrl);
                         reasons.add(cleaningOverrideMessage);
                     }
@@ -2845,12 +2883,24 @@ public class FoodsharingPickupAutomationService {
         cache.put(cacheKey, updated);
     }
 
-    private boolean hasExperiencedCoPickup(FoodsharingStoreAutomation automation, Instant pickupDate, String userId, Map<String, List<FoodsharingPickupModels.Pickup>> livePickupsCache, List<FoodsharingPickupModels.StoreMember> storeMembers) {
-        return pickups(livePickupsCache, automation.getAdminConnection(), automation.getStoreId()).stream()
+    private boolean hasExperiencedCoPickup(List<FoodsharingPickupModels.Pickup> storePickups, Instant pickupDate, String userId, List<FoodsharingPickupModels.StoreMember> storeMembers) {
+        return storePickups.stream()
                 .filter(pickup -> pickup.date().equals(pickupDate))
                 .flatMap(pickup -> pickup.users().stream())
                 .filter(pickupUser -> !pickupUser.id().equals(userId))
-                .anyMatch(pickupUser -> hasStoreExperience(storeMembers, pickupUser.id()));
+                .anyMatch(pickupUser -> hasStoreExperienceBefore(storeMembers, storePickups, pickupUser.id(), pickupDate));
+    }
+
+    /**
+     * Experience in this store by the time of {@code pickupDate}: a pickup already done, or a confirmed pickup in the
+     * store that comes before it (it will be done by then). Unconfirmed sign-ups don't count, so two of them cannot
+     * vouch for each other.
+     */
+    private boolean hasStoreExperienceBefore(List<FoodsharingPickupModels.StoreMember> storeMembers, List<FoodsharingPickupModels.Pickup> storePickups, String userId, Instant pickupDate) {
+        return hasStoreExperience(storeMembers, userId) || storePickups.stream()
+                .filter(pickup -> pickup.date().isBefore(pickupDate))
+                .flatMap(pickup -> pickup.users().stream())
+                .anyMatch(pickupUser -> pickupUser.id().equals(userId) && pickupUser.confirmed());
     }
 
     private boolean hasStoreExperience(List<FoodsharingPickupModels.StoreMember> storeMembers, String userId) {
@@ -2896,7 +2946,7 @@ public class FoodsharingPickupAutomationService {
     private String renderAdvertisement(String template, Instant pickupDate, String adminFoodsharingId) {
         var zdt = pickupDate.atZone(SWISS_ZONE);
         String normalizedAdminFoodsharingId = adminFoodsharingId == null ? "" : adminFoodsharingId.trim();
-        String adminProfileUrl = normalizedAdminFoodsharingId.isBlank() ? "" : "https://foodsharing.de/user/" + normalizedAdminFoodsharingId + "/profile";
+        String adminProfileUrl = normalizedAdminFoodsharingId.isBlank() ? "" : "https://foodsharing.network/user/" + normalizedAdminFoodsharingId + "/profile";
         String time = zdt.toLocalTime().truncatedTo(ChronoUnit.MINUTES).toString();
         String dateDe = zdt.format(DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMAN));
         String weekday = zdt.format(DateTimeFormatter.ofPattern("EEEE", Locale.GERMAN));

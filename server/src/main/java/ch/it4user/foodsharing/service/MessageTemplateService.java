@@ -85,8 +85,13 @@ public class MessageTemplateService {
         return message(language, "message.teacher-cancellation.subject");
     }
 
-    public String teacherCancellationBody(LanguageCode language, Slot slot, String manageUrl) {
-        Map<String, String> details = bookingDetails(language, slot.getEinAb(), slotTeacher(slot).getName(), slotTeacher(slot).getPhoneNumber());
+    /** Only the date and the reason: the place, contact details and private info of a cancelled EinAb are no longer needed. */
+    public String teacherCancellationBody(LanguageCode language, Slot slot, String reason, String manageUrl) {
+        Map<String, String> details = new LinkedHashMap<>();
+        details.put(message(language, "message.details.start"), swissDateTime(slot.getEinAb().getStartDateTime()));
+        if (reason != null && !reason.isBlank()) {
+            details.put(message(language, "message.details.cancel-reason"), reason.trim());
+        }
         return String.join("\n\n",
                 message(language, "message.greeting.named", slot.getBookingUser().getName()),
                 message(language, "message.teacher-cancellation.intro"),
