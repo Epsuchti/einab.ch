@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '89',
+    createdAt: '2026-12-12T15:16:00+01:00',
+    changes: {
+      de: [
+        'EinAb-Geber:innen können eine bestehende EinAb im Menü mit «EinAb duplizieren» kopieren. Alle Angaben sind übernommen, nur das Datum wählst du neu.',
+        'Die gleiche EinAb (gleiche Art, gleicher Betrieb) kann pro Tag nur noch einmal erfasst werden. So entstehen keine doppelten EinAbs mehr.'
+      ],
+      en: [
+        'EinAb givers can copy an existing EinAb with «Duplicate EinAb» in its menu. All details are copied, you only choose a new date.',
+        'The same EinAb (same type, same store) can now only be created once per day, so no more double EinAbs.'
+      ],
+      gws: [
+        'EinAb-Geber:inne chönd e bestehendi EinAb im Menü mit «EinAb dupliziere» kopiere. Alli Aagabe sind übernoh, nur s Datum wählsch neu.',
+        'Di gliich EinAb (gliichi Art, gliiche Betrieb) chasch pro Tag nur no eimal erfasse. So git s kei doppleti EinAbs meh.'
+      ]
+    }
+  },
+  {
     version: '88',
     createdAt: '2026-12-10T17:09:00+01:00',
     changes: {

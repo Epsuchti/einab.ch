@@ -1536,3 +1536,13 @@
   max-height: 14rem;
   overflow-y: auto;
 }
+
+/* The copy hint keeps its icon beside the text, also when the text wraps on small screens. */
+.form-inline-note--nowrap {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.form-inline-note--nowrap .pi {
+  margin-top: 0.15rem;
+}
