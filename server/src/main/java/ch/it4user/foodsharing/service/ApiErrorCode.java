@@ -43,6 +43,8 @@ public enum ApiErrorCode {
     ASSIGNABLE_TEACHER_NOT_FOUND,
     EINAB_NOT_FOUND,
     PAST_EINAB_NOT_EDITABLE,
+    /** The giver already has an EinAb of this category at the same store on the same day. */
+    DUPLICATE_EINAB,
     FAIRTEILER_VISIT_NOT_EDITABLE,
     PAST_EINAB_NOT_DELETABLE,
     PAST_EINAB_NOT_REASSIGNABLE,

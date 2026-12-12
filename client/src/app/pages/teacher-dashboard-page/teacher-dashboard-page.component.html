@@ -427,8 +427,14 @@
   [closable]="true"
   [draggable]="false"
   [style]="{ width: 'min(42rem, 96vw)' }"
-  [header]="editingEinAb() ? i18n.t('teacher.editEinab') : i18n.t('teacher.newEinab')">
+  [header]="editingEinAb() ? i18n.t('teacher.editEinab') : duplicatingEinAb() ? i18n.t('teacher.duplicateEinAb') : i18n.t('teacher.newEinab')">
   <form #einabFormElement class="stack-form" [formGroup]="einabForm">
+    @if (duplicatingEinAb()) {
+      <p class="form-inline-note form-inline-note--nowrap">
+        <i class="pi pi-copy" aria-hidden="true"></i>
+        <span>{{ i18n.t('teacher.duplicateEinAbHint') }}</span>
+      </p>
+    }
     @if (!bezirkFieldVisible() && einabForm.controls.bezirkSlug.value) {
       <p class="form-inline-note">
         <i class="pi pi-map-marker" aria-hidden="true"></i>

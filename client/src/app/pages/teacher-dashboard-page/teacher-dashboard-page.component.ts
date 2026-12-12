@@ -186,6 +186,8 @@ export class TeacherDashboardPageComponent implements OnInit {
 
   protected einabDialogVisible = false;
   protected readonly editingEinAb = signal<TeacherEinAbResponse | null>(null);
+  /** True while the EinAb form is a copy of an existing EinAb (everything prefilled except the date). */
+  protected readonly duplicatingEinAb = signal(false);
   protected readonly commentForm = inject(FormBuilder).nonNullable.group({
     comment: ['', [Validators.required, Validators.minLength(2)]]
   });
@@ -480,6 +482,7 @@ export class TeacherDashboardPageComponent implements OnInit {
       return;
     }
     this.editingEinAb.set(null);
+    this.duplicatingEinAb.set(false);
     this.einabForm.reset({
       bezirkSlug: this.defaultEinAbBezirkSlug(),
       category: category ?? null,
@@ -519,6 +522,7 @@ export class TeacherDashboardPageComponent implements OnInit {
       return;
     }
     this.editingEinAb.set(null);
+    this.duplicatingEinAb.set(false);
     // The EinAb starts a few minutes before the pickup itself (Bezirk setting, 10 min by default).
     const leadMinutes = this.teacher()?.bezirk?.pickupEinAbLeadMinutes ?? 10;
     const start = new Date(new Date(candidate.startDateTime).getTime() - leadMinutes * 60_000);
@@ -555,6 +559,7 @@ export class TeacherDashboardPageComponent implements OnInit {
       return;
     }
     this.editingEinAb.set(einab);
+    this.duplicatingEinAb.set(false);
     this.einabForm.reset({
       bezirkSlug: einab.bezirk?.slug ?? this.defaultEinAbBezirkSlug(),
       category: einab.category,
@@ -575,6 +580,39 @@ export class TeacherDashboardPageComponent implements OnInit {
       minimumPickupCount: einab.minimumPickupCount ?? 0
     });
     this.configureOnlineFields(einab.category);
+    this.einabDialogVisible = true;
+  }
+
+  /** Opens the create form with everything of an existing EinAb copied, except the date the giver picks anew. */
+  openDuplicate(einab: TeacherEinAbResponse): void {
+    this.bezirkFieldVisible.set(false);
+    if (!this.requireActiveTeacher()) {
+      return;
+    }
+    this.editingEinAb.set(null);
+    this.duplicatingEinAb.set(true);
+    this.einabForm.reset({
+      bezirkSlug: einab.bezirk?.slug ?? this.defaultEinAbBezirkSlug(),
+      category: einab.category,
+      // Cleared on purpose: the copy needs its own date, and the same EinAb on the same day is refused.
+      startDateTime: null as unknown as Date,
+      startTime: this.timePart(new Date(einab.startDateTime)),
+      location: einab.location ?? '',
+      publicLocation: einab.publicLocation ?? '',
+      businessName: einab.businessName ?? '',
+      privateAddress: einab.privateAddress ?? einab.location ?? '',
+      publicGeneralLocation: einab.publicGeneralLocation ?? einab.publicLocation ?? '',
+      onlineCallLink: einab.onlineCallLink ?? '',
+      privateInfo: einab.privateInfo ?? '',
+      privateInfoTemplate: null,
+      savePrivateInfoAsTemplate: false,
+      publicInfo: einab.publicInfo ?? '',
+      visitFairteiler: einab.visitFairteiler,
+      slotCount: einab.slotCount,
+      minimumPickupCount: einab.minimumPickupCount ?? 0
+    });
+    this.ensureEnabledCategory();
+    this.configureOnlineFields(this.einabForm.controls.category.value);
     this.einabDialogVisible = true;
   }
 
@@ -790,6 +828,7 @@ export class TeacherDashboardPageComponent implements OnInit {
     if (upcoming) {
       items.push({ label: this.i18n.t('common.edit'), icon: 'pi pi-pencil', command: () => this.openEdit(einab) });
     }
+    items.push({ label: this.i18n.t('teacher.duplicateEinAb'), icon: 'pi pi-copy', command: () => this.openDuplicate(einab) });
     items.push({ label: this.i18n.t('teacher.downloadEinAbIcal'), icon: 'pi pi-download', command: () => this.downloadEinAbIcal(einab) });
     if (upcoming) {
       items.push(
