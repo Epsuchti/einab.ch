@@ -12,6 +12,9 @@
   background: rgb(255 255 255 / 0.9);
   box-shadow: 0 1px 0 rgb(23 49 38 / 0.03);
   backdrop-filter: blur(16px);
+  /* In the store app the header reaches under the status bar (viewport-fit=cover): a green strip there, so the
+     light status bar icons stay readable at every width; 0 in a normal browser tab. */
+  border-top: env(safe-area-inset-top) solid #1f7442;
 }
 
 .app-header__content {
@@ -335,6 +338,8 @@
   width: 100%;
   border-top: 1px solid var(--app-border);
   background: rgb(255 255 255 / 0.68);
+  /* Keeps the links above the gesture bar when there is no tab bar (viewport-fit=cover). */
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .app-footer__content {
@@ -723,7 +728,7 @@
     display: grid;
     grid-auto-columns: minmax(0, 1fr);
     grid-auto-flow: column;
-    padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+    padding: 0.25rem max(0.25rem, env(safe-area-inset-right)) calc(0.25rem + env(safe-area-inset-bottom)) max(0.25rem, env(safe-area-inset-left));
     border-top: 1px solid var(--app-border);
     background: rgb(255 255 255 / 0.96);
     backdrop-filter: blur(12px);

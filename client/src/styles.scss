@@ -37,6 +37,9 @@ body {
 body {
   min-height: 100vh;
   overflow-x: hidden;
+  /* Landscape phones with a notch: keep content beside it (viewport-fit=cover in index.html). */
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
   background:
     radial-gradient(circle at 8% -10%, rgb(197 231 204 / 0.46), transparent 31rem),
     radial-gradient(circle at 100% 0%, rgb(221 238 226 / 0.7), transparent 26rem), var(--app-canvas);

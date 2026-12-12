@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Shown behind the status and gesture bars where the page cannot reach under them (WebView < 140): EinAb green. -->
+        <item name="android:windowBackground">@color/system_bars_background</item>
     </style>
 
 

@@ -37,6 +37,13 @@ const config: CapacitorConfig = {
     contentInset: 'automatic'
   },
   plugins: {
+    // Android: the page draws under the status and gesture bars (index.html has viewport-fit=cover) so the green
+    // header and tab bar fill them; DARK = light icons on the green bars.
+    SystemBars: {
+      insetsHandling: 'css',
+      initialViewportFitValueHint: 'cover',
+      style: 'DARK'
+    },
     FirebaseMessaging: {
       presentationOptions: ['alert', 'badge', 'sound']
     }
