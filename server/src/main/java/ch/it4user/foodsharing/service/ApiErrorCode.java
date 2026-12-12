@@ -81,5 +81,19 @@ public enum ApiErrorCode {
     STORE_PORTAL_PICKUP_TIME_TAKEN,
     STORE_PORTAL_REASON_REQUIRED,
     STORE_PORTAL_INVALID_SCHEDULE,
-    STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE
+    STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE,
+    VERIFICATIONS_DISABLED,
+    VERIFICATION_NOT_FOUND,
+    /** The user was not released for a verification by an admin. */
+    VERIFICATION_NOT_ALLOWED,
+    VERIFICATION_FULL,
+    /** A user books at most one verification (unless the earlier one was marked as missed). */
+    VERIFICATION_ALREADY_BOOKED,
+    VERIFICATION_IN_PAST,
+    VERIFICATION_NOT_STARTED,
+    VERIFICATION_HAS_PARTICIPANTS,
+    VERIFICATION_MAX_BELOW_PARTICIPANTS,
+    VERIFICATION_BOOKING_NOT_FOUND,
+    /** Releasing for a verification needs the "Bereit zum Verifizieren" condition. */
+    NOT_READY_FOR_VERIFICATION
 }

@@ -89,6 +89,35 @@ public class Bezirk extends BaseEntity {
     @Column(name = "info_markdown_gws", length = 1000000)
     private String infoMarkdownGws;
 
+    /** Verification dates that released newcomers book in the app ("Freie Verifikationen"). */
+    @Column(name = "verifications_enabled", nullable = false)
+    private boolean verificationsEnabled = false;
+
+    /** Public description shown above the verification dates (Markdown), German; also the fallback. */
+    @Column(name = "verification_description", length = 32600)
+    private String verificationDescription;
+
+    @Column(name = "verification_description_en", length = 32600)
+    private String verificationDescriptionEn;
+
+    @Column(name = "verification_description_gws", length = 32600)
+    private String verificationDescriptionGws;
+
+    /** The verification description in the given language, falling back like {@link #infoMarkdown(LanguageCode)}. */
+    public String verificationDescription(LanguageCode language) {
+        String own = switch (language == null ? LanguageCode.DE : language) {
+            case EN -> verificationDescriptionEn;
+            case GWS -> verificationDescriptionGws;
+            case DE -> verificationDescription;
+        };
+        for (String candidate : new String[] {own, verificationDescription, verificationDescriptionGws, verificationDescriptionEn}) {
+            if (candidate != null && !candidate.isBlank()) {
+                return candidate;
+            }
+        }
+        return "";
+    }
+
     public boolean hasInfo() {
         return !infoMarkdown(LanguageCode.DE).isEmpty();
     }

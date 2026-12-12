@@ -68,6 +68,18 @@ public class MessageTemplateService {
                 bookingFooter(language));
     }
 
+    public String verificationAllowedSubject(LanguageCode language) {
+        return message(language, "message.verification-allowed.subject");
+    }
+
+    public String verificationAllowedBody(LanguageCode language, User user, String verificationsUrl) {
+        return String.join("\n\n",
+                message(language, "message.greeting.named", user.getName()),
+                message(language, "message.verification-allowed.intro"),
+                message(language, "message.verification-allowed.link", verificationsUrl),
+                generalFooter(language));
+    }
+
     public String einAbUpdatedSubject(LanguageCode language) {
         return message(language, "message.einab-updated.subject");
     }

@@ -1,0 +1,77 @@
+<section class="page-shell page-stack verifications-page">
+  <header class="verifications-page__header">
+    <h1><i class="pi pi-verified title-icon" aria-hidden="true"></i>{{ i18n.t('verifications.title') }}</h1>
+  </header>
+
+  @if (loading()) {
+    <div class="verifications-list" appSkeletonRegion>
+      <app-skeleton shape="block" height="6rem" />
+      <app-skeleton shape="block" height="8rem" />
+      <app-skeleton shape="block" height="8rem" />
+    </div>
+  } @else if (overview(); as overview) {
+    @if (!overview.enabled) {
+      <div class="empty-state">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        <p>{{ i18n.t('verifications.disabled') }}</p>
+      </div>
+    } @else {
+      @if (overview.description) {
+        <p-card class="page-card--flat verifications-page__description">
+          <app-markdown-view [markdown]="overview.description" />
+        </p-card>
+      }
+
+      @if (overview.booking; as booking) {
+        <h2 class="verifications-page__section-title">{{ i18n.t('verifications.yourDate') }}</h2>
+        <app-verification-date-card
+          [verification]="booking.verification"
+          mode="booked"
+          [attended]="booking.attended"
+          [cancellable]="booking.cancellable"
+          [busy]="busyId() === booking.verification.id"
+          (cancel)="confirmCancel($event)"
+        />
+        @if (canBook()) {
+          <p class="form-inline-note">{{ i18n.t('verifications.onlyOne') }}</p>
+        }
+      } @else if (overview.verified) {
+        <div class="empty-state">
+          <i class="pi pi-verified" aria-hidden="true"></i>
+          <p>{{ i18n.t('verifications.alreadyVerified') }}</p>
+        </div>
+      } @else if (!overview.allowed) {
+        <div class="empty-state">
+          <i class="pi pi-lock" aria-hidden="true"></i>
+          @if (einAbsComplete()) {
+            <p>{{ i18n.t('verifications.waitingForRelease') }}</p>
+          } @else {
+            <p>{{ i18n.t('verifications.notAllowed') }}</p>
+            <a pButton icon="pi pi-calendar" severity="secondary" [outlined]="true" [label]="i18n.t('bookings.findEinAb')" [routerLink]="bezirkContext.route()"></a>
+          }
+        </div>
+      }
+
+      @if (canBook() && !overview.booking) {
+        <h2 class="verifications-page__section-title">{{ i18n.t('verifications.chooseDate') }}</h2>
+        <p class="form-inline-note">{{ i18n.t('verifications.onlyOne') }}</p>
+        @if (!overview.verifications.length) {
+          <div class="empty-state">
+            <i class="pi pi-calendar" aria-hidden="true"></i>
+            <p>{{ i18n.t('verifications.noDates') }}</p>
+          </div>
+        }
+        <div class="verifications-list">
+          @for (verification of overview.verifications; track verification.id) {
+            <app-verification-date-card
+              [verification]="verification"
+              [busy]="busyId() === verification.id"
+              [bookingBlocked]="busyId() !== null"
+              (book)="confirmBook($event)"
+            />
+          }
+        </div>
+      }
+    }
+  }
+</section>

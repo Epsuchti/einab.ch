@@ -1,0 +1,121 @@
+:host {
+  display: block;
+}
+
+.verification-card {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 1.1rem 1.25rem 0.9rem;
+  border: 1px solid var(--app-border);
+  border-left: 5px solid var(--app-primary);
+  border-radius: var(--app-radius);
+  background: #fff;
+  box-shadow: var(--app-shadow);
+}
+
+.verification-card--booked {
+  background: var(--app-primary-soft);
+}
+
+.verification-card--past {
+  border-left-color: var(--app-border-strong);
+}
+
+.verification-card__main {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.verification-date {
+  display: grid;
+  flex: 0 0 auto;
+  min-width: 4.25rem;
+  padding: 0.55rem 0.5rem;
+  border-radius: var(--app-radius-sm);
+  background: var(--app-primary-soft);
+  color: var(--app-primary-strong);
+  text-align: center;
+  line-height: 1.1;
+}
+
+.verification-card--booked .verification-date {
+  background: #fff;
+}
+
+.verification-date__weekday,
+.verification-date__month {
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.verification-date__day {
+  font-size: 1.75rem;
+  line-height: 1.15;
+}
+
+.verification-card__body {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.verification-card__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+.verification-card__top h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.25;
+}
+
+.verification-card__line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--app-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.verification-card__line .pi {
+  color: var(--app-primary);
+}
+
+.verification-card__places {
+  font-weight: 650;
+  color: var(--app-primary-strong);
+}
+
+.verification-card__places.is-full,
+.verification-card__places.is-full .pi {
+  color: var(--app-text-muted);
+}
+
+.verification-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--app-border);
+}
+
+@media (max-width: 640px) {
+  .verification-card {
+    padding: 0.95rem 1rem 0.8rem;
+  }
+
+  .verification-card__actions > * {
+    flex: 1 1 auto;
+  }
+}

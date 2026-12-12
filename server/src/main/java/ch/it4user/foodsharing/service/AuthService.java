@@ -156,6 +156,7 @@ public class AuthService {
         response.setPrivacyConsentRequired(onboardingService.isPrivacyConsentRequired(user));
         response.setPhoneNumberRequired(user.getPhoneNumber() == null || user.getPhoneNumber().isBlank());
         response.setBezirkInfoRequired(onboardingService.isBezirkInfoRequired(user));
+        response.setVerificationBookingOpen(VerificationService.bookingOpen(user));
         return response;
     }
 
@@ -253,6 +254,7 @@ public class AuthService {
         response.setPrivacyConsentRequired(onboardingService.isPrivacyConsentRequired(loginUser));
         response.setPhoneNumberRequired(loginUser.getPhoneNumber() == null || loginUser.getPhoneNumber().isBlank());
         response.setBezirkInfoRequired(onboardingService.isBezirkInfoRequired(loginUser));
+        response.setVerificationBookingOpen(VerificationService.bookingOpen(loginUser));
         return response;
     }
 

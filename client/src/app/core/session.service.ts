@@ -24,6 +24,15 @@ export class SessionService {
     return this.isAuthenticated() && (session?.privacyConsentRequired === true || session?.bezirkInfoRequired === true);
   });
 
+  /**
+   * An admin released the user for the verification in their home Bezirk (and the Bezirk has verifications on): the
+   * app shows "Freie Verifikationen" instead of "Freie EinAbs" there.
+   */
+  verificationBookingOpenIn(bezirkSlug: string | null | undefined): boolean {
+    const session = this.session();
+    return this.isAuthenticated() && session?.verificationBookingOpen === true && !!bezirkSlug && session.bezirk?.slug === bezirkSlug;
+  }
+
   constructor(
     private readonly router: Router,
     private readonly bezirkContext: BezirkContextService
@@ -55,7 +64,8 @@ export class SessionService {
       permissions: info.permissions,
       privacyConsentRequired: info.privacyConsentRequired,
       phoneNumberRequired: info.phoneNumberRequired,
-      bezirkInfoRequired: info.bezirkInfoRequired ?? false
+      bezirkInfoRequired: info.bezirkInfoRequired ?? false,
+      verificationBookingOpen: info.verificationBookingOpen ?? false
     });
     return permissionsChanged;
   }

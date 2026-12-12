@@ -135,6 +135,10 @@ public class ApiModelMapper {
         response.setInfoMarkdown(bezirk.getInfoMarkdown() == null ? "" : bezirk.getInfoMarkdown());
         response.setInfoMarkdownEn(bezirk.getInfoMarkdownEn() == null ? "" : bezirk.getInfoMarkdownEn());
         response.setInfoMarkdownGws(bezirk.getInfoMarkdownGws() == null ? "" : bezirk.getInfoMarkdownGws());
+        response.setVerificationsEnabled(bezirk.isVerificationsEnabled());
+        response.setVerificationDescription(bezirk.getVerificationDescription() == null ? "" : bezirk.getVerificationDescription());
+        response.setVerificationDescriptionEn(bezirk.getVerificationDescriptionEn() == null ? "" : bezirk.getVerificationDescriptionEn());
+        response.setVerificationDescriptionGws(bezirk.getVerificationDescriptionGws() == null ? "" : bezirk.getVerificationDescriptionGws());
         return response;
     }
 
@@ -216,6 +220,7 @@ public class ApiModelMapper {
         response.setLastVerifiedAt(toOffsetDateTime(bookingUser.getLastVerifiedAt()));
         response.setLastLoginAt(toOffsetDateTime(bookingUser.getLastLoginAt()));
         response.setVerificationMessageSentAt(toOffsetDateTime(bookingUser.getVerificationMessageSentAt()));
+        response.setVerificationAllowedAt(toOffsetDateTime(bookingUser.getVerificationAllowedAt()));
         response.setCanGiveEinAbs(bookingUser.isCanGiveEinAbs());
         response.setCanManageUsers(bookingUser.isCanManageUsers());
         response.setCanUseAutomations(bookingUser.isCanUseAutomations());

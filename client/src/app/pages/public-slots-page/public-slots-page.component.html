@@ -1,5 +1,17 @@
 <section class="page-shell page-stack">
-  @if (showNotificationBanner()) {
+  @if (verificationOpen()) {
+    <aside class="notify-banner notify-banner--active">
+      <i class="pi pi-verified notify-banner__icon" aria-hidden="true"></i>
+      <div class="notify-banner__content">
+        <strong>{{ i18n.t('verifications.releasedTitle') }}</strong>
+        <span>{{ i18n.t('verifications.releasedHint') }}</span>
+        <div class="notify-banner__actions">
+          <a pButton size="small" icon="pi pi-arrow-right" [label]="i18n.t('nav.verifications')" [routerLink]="bezirkContext.route('verifications')"></a>
+        </div>
+      </div>
+    </aside>
+  }
+  @if (showNotificationBanner() && !verificationOpen()) {
     <aside class="notify-banner" [class.notify-banner--active]="notificationStatus()?.active">
       <i class="pi notify-banner__icon" [ngClass]="notificationStatus()?.active ? 'pi-check-circle' : 'pi-bell'" aria-hidden="true"></i>
       <div class="notify-banner__content">

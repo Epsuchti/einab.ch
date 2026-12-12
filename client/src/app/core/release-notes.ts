@@ -19,6 +19,27 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '90',
+    createdAt: '2026-12-12T15:59:00+01:00',
+    changes: {
+      de: [
+        'Bezirke können Verifikationstermine in der App anbieten. Admins schalten das in den Einstellungen ein und schreiben eine Beschreibung für alle Termine.',
+        'Wer die EinAbs abgeschlossen hat, wird von den Admins für die Verifikation freigegeben und bekommt eine Nachricht. Danach siehst du «Freie Verifikationen» statt «Freie EinAbs» und buchst einen Termin.',
+        'Admins legen die Termine mit Ort und maximaler Anzahl Personen an und tragen danach ein, wer da war. Damit ist die Person verifiziert.'
+      ],
+      en: [
+        'Bezirke can offer verification dates in the app. Admins switch this on in the settings and write one description for all dates.',
+        'Once you have completed your EinAbs, the admins release you for the verification and you get a message. You then see «Open verifications» instead of «Open EinAbs» and book a date.',
+        'Admins create the dates with a location and a maximum number of people, and afterwards record who attended. That verifies the person.'
+      ],
+      gws: [
+        'Bezirk chönd Verifikationstermin i de App aabiete. Admins schaltet das i de Iistellige ii und schriibed e Beschriibig für alli Termin.',
+        'Wer d EinAbs abgschlosse hät, wird vo de Admins für d Verifikation freigeh und überchunt e Nachricht. Dänn gsehsch «Freii Verifikatione» statt «Freii EinAbs» und buechsch en Termin.',
+        'Admins leged d Termin mit Ort und maximaler Aazahl Persone aa und treit nachher ii, wer da gsi isch. Dänn isch d Person verifiziert.'
+      ]
+    }
+  },
+  {
     version: '89',
     createdAt: '2026-12-12T15:16:00+01:00',
     changes: {
