@@ -33,8 +33,9 @@ const config: CapacitorConfig = {
     allowNavigation: []
   },
   ios: {
-    // Keeps the page below the status bar / notch; the site does not use viewport-fit=cover.
-    contentInset: 'automatic'
+    // The page reaches under the status bar and home indicator (index.html has viewport-fit=cover) and pads itself
+    // with env(safe-area-inset-*), so the green header fills the status bar area, as on Android.
+    contentInset: 'never'
   },
   plugins: {
     // Android: the page draws under the status and gesture bars (index.html has viewport-fit=cover) so the green
