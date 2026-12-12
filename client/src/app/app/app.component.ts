@@ -100,6 +100,8 @@ export class App {
   /** Onboarding still open: the menus show only language and logout, so nothing leads away from the consent page. */
   readonly onboarding = computed(() => this.sessionService.onboardingRequired() && !this.surveyMode());
   /** The current Bezirk has an info page: offered in the menu (and on the help page). */
+  /** Released for the verification: "Freie Verifikationen" takes the place of "Freie EinAbs". */
+  readonly verificationNav = computed(() => this.sessionService.verificationBookingOpenIn(this.bezirkContext.selectedBezirk()?.slug));
   readonly bezirkInfoAvailable = computed(() => this.sessionService.isAuthenticated() && this.bezirkContext.selectedBezirk()?.infoAvailable === true);
   /** While the privacy consent is pending, the consent page asks for the number itself. */
   readonly phoneNumberPromptVisible = computed(() =>
@@ -128,7 +130,9 @@ export class App {
     const has = (permission: UserPermission) => this.sessionService.hasPermission(permission);
     // Profile, language and logout live in the Menü tab, so the bar only holds the main pages.
     const items: { label: string; icon: string; route: string[]; exact: boolean }[] = [
-      { label: 'nav.slotsShort', icon: 'pi pi-search', route: this.bezirkContext.route(), exact: true }
+      this.verificationNav()
+        ? { label: 'nav.verificationsShort', icon: 'pi pi-verified', route: this.bezirkContext.route('verifications'), exact: false }
+        : { label: 'nav.slotsShort', icon: 'pi pi-search', route: this.bezirkContext.route(), exact: true }
     ];
     if (has(UserPermission.CanGiveEinAbs)) {
       items.push({ label: 'nav.teacherShort', icon: 'pi pi-calendar', route: this.bezirkContext.route('teacher'), exact: true });

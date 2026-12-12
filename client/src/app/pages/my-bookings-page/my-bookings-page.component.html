@@ -1,5 +1,22 @@
 <section class="page-shell page-stack">
-  <app-newcomer-progress-card></app-newcomer-progress-card>
+  <app-newcomer-progress-card [verification]="verification()"></app-newcomer-progress-card>
+  @if (showVerification()) {
+    <p-card class="page-card--flat my-verification">
+      <ng-template pTemplate="title"><i class="pi pi-verified title-icon" aria-hidden="true"></i>{{ i18n.t('verifications.myTitle') }}</ng-template>
+      @if (verification()!.booking; as booking) {
+        <app-verification-date-card [verification]="booking.verification" mode="booked" [attended]="booking.attended" />
+        @if (booking.cancellable) {
+          <a pButton class="my-verification__link" severity="secondary" [outlined]="true" icon="pi pi-arrow-right" [label]="i18n.t('verifications.manage')" [routerLink]="bezirkContext.route('verifications')"></a>
+        }
+      } @else {
+        <div class="empty-state">
+          <i class="pi pi-verified" aria-hidden="true"></i>
+          <p>{{ i18n.t('verifications.releasedHint') }}</p>
+          <a pButton icon="pi pi-calendar-plus" [label]="i18n.t('verifications.chooseDate')" [routerLink]="bezirkContext.route('verifications')"></a>
+        </div>
+      }
+    </p-card>
+  }
   <p-card class="page-card--flat">
     <ng-template pTemplate="title"><i class="pi pi-bookmark title-icon" aria-hidden="true"></i>{{ i18n.t('bookings.title') }}</ng-template>
     @if (loading()) {
@@ -41,7 +58,9 @@
         <div class="empty-state">
           <i class="pi pi-calendar" aria-hidden="true"></i>
           <p>{{ i18n.t('bookings.emptyUpcoming') }}</p>
-          <a pButton icon="pi pi-calendar-plus" [label]="i18n.t('bookings.findEinAb')" [routerLink]="bezirkContext.route()"></a>
+          @if (!releasedForVerification()) {
+            <a pButton icon="pi pi-calendar-plus" [label]="i18n.t('bookings.findEinAb')" [routerLink]="bezirkContext.route()"></a>
+          }
         </div>
       }
       <div class="booking-cards">

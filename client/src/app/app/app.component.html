@@ -68,7 +68,11 @@
     </div>
     <nav class="nav-links nav-links--desktop">
       @if (bezirkContext.selectedBezirk() && !onboarding()) {
-        <a [routerLink]="bezirkContext.route()" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ i18n.t('nav.slots') }}</a>
+        @if (verificationNav()) {
+          <a [routerLink]="bezirkContext.route('verifications')" routerLinkActive="active">{{ i18n.t('nav.verifications') }}</a>
+        } @else {
+          <a [routerLink]="bezirkContext.route()" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">{{ i18n.t('nav.slots') }}</a>
+        }
         @if (sessionService.isAuthenticated() && !sessionService.hasPermission(UserPermission.CanGiveEinAbs)) {
           <a [routerLink]="bezirkContext.route('my-bookings')" routerLinkActive="active">{{ i18n.t('nav.bookings') }}</a>
         }
@@ -176,7 +180,11 @@
       }
       <nav class="nav-links nav-links--mobile">
         @if (bezirkContext.selectedBezirk() && !onboarding()) {
-          <a [routerLink]="bezirkContext.route()" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMobileMenu()"><i class="pi pi-search" aria-hidden="true"></i>{{ i18n.t('nav.slots') }}</a>
+          @if (verificationNav()) {
+            <a [routerLink]="bezirkContext.route('verifications')" routerLinkActive="active" (click)="closeMobileMenu()"><i class="pi pi-verified" aria-hidden="true"></i>{{ i18n.t('nav.verifications') }}</a>
+          } @else {
+            <a [routerLink]="bezirkContext.route()" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMobileMenu()"><i class="pi pi-search" aria-hidden="true"></i>{{ i18n.t('nav.slots') }}</a>
+          }
           @if (sessionService.isAuthenticated() && !sessionService.hasPermission(UserPermission.CanGiveEinAbs)) {
             <a [routerLink]="bezirkContext.route('my-bookings')" routerLinkActive="active" (click)="closeMobileMenu()"><i class="pi pi-bookmark" aria-hidden="true"></i>{{ i18n.t('nav.bookings') }}</a>
           }

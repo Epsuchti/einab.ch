@@ -1,0 +1,48 @@
+<article class="verification-card" [class.verification-card--booked]="mode() === 'booked'" [class.verification-card--past]="past()">
+  <div class="verification-card__main">
+    <div class="verification-date" aria-hidden="true">
+      <span class="verification-date__weekday">{{ when().weekday }}</span>
+      <strong class="verification-date__day">{{ when().day }}</strong>
+      <span class="verification-date__month">{{ when().month }}</span>
+    </div>
+    <div class="verification-card__body">
+      <div class="verification-card__top">
+        <h2>{{ i18n.t('verifications.cardTitle') }}</h2>
+        @if (mode() === 'booked') {
+          @if (attended() === true) {
+            <p-tag severity="success" icon="pi pi-verified" [value]="i18n.t('verifications.attended')"></p-tag>
+          } @else if (past()) {
+            <p-tag severity="secondary" [value]="i18n.t('verifications.waitingForResult')"></p-tag>
+          } @else {
+            <p-tag severity="success" icon="pi pi-check" [value]="i18n.t('verifications.booked')"></p-tag>
+          }
+        } @else if (full()) {
+          <p-tag severity="warn" [value]="i18n.t('verifications.full')"></p-tag>
+        }
+      </div>
+      <p class="verification-card__line">
+        <i class="pi pi-clock" aria-hidden="true"></i>
+        <span>{{ i18n.t('myBookings.dateTime').replace('{date}', verification().startDateTime | zurichDateTime: 'date').replace('{time}', verification().startDateTime | zurichDateTime: 'time') }}</span>
+      </p>
+      <p class="verification-card__line">
+        <i class="pi pi-map-marker" aria-hidden="true"></i>
+        <span>{{ verification().location || i18n.t('verifications.locationInDescription') }}</span>
+      </p>
+      @if (mode() === 'book') {
+        <p class="verification-card__line verification-card__places" [class.is-full]="full()">
+          <i class="pi pi-users" aria-hidden="true"></i>
+          <span>{{ placesLabel() }}</span>
+        </p>
+      }
+    </div>
+  </div>
+  @if (mode() === 'book' || cancellable()) {
+    <footer class="verification-card__actions">
+      @if (mode() === 'book') {
+        <button pButton type="button" icon="pi pi-calendar-plus" [label]="i18n.t('verifications.book')" [loading]="busy()" [disabled]="full() || bookingBlocked()" (click)="book.emit(verification())"></button>
+      } @else {
+        <button pButton type="button" icon="pi pi-times" severity="danger" [outlined]="true" [label]="i18n.t('verifications.cancel')" [loading]="busy()" (click)="cancel.emit(verification())"></button>
+      }
+    </footer>
+  }
+</article>
