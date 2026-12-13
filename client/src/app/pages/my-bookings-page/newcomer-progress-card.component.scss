@@ -170,6 +170,26 @@
   color: var(--app-primary);
 }
 
+.progress-step--waiting .progress-step__dot {
+  border-color: var(--app-warning, #b26a00);
+  border-style: dashed;
+  color: var(--app-warning, #b26a00);
+}
+
+.progress-step--waiting .progress-step__state {
+  color: var(--app-warning, #9a5b00);
+}
+
+.progress-card__waiting {
+  max-width: 42rem;
+}
+
+/* Inline with the text, so it stays at the start of the first line when the card centres its text on phones. */
+.progress-card__waiting .pi {
+  margin-right: 0.4rem;
+  color: var(--app-warning, #9a5b00);
+}
+
 .progress-step__label {
   overflow-wrap: anywhere;
   font-size: 0.85rem;

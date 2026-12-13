@@ -9,7 +9,8 @@ import { I18nService } from '../../core/i18n.service';
 import { ButtonModule } from 'primeng/button';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
 
-type StepState = 'done' | 'booked' | 'open';
+/** 'waiting': the EinAbs are done, an admin still has to release the person for a verification date. */
+type StepState = 'done' | 'booked' | 'waiting' | 'open';
 
 interface ProgressStep {
   label: string;
@@ -67,7 +68,9 @@ export class NewcomerProgressCardComponent implements OnInit {
       const booking = verification.booking;
       steps.push({
         label: this.i18n.t('progress.verificationDate'),
-        state: progress.verified || booking?.attended === true ? 'done' : booking ? 'booked' : 'open',
+        state: progress.verified || booking?.attended === true
+          ? 'done'
+          : booking ? 'booked' : this.waitingForRelease() ? 'waiting' : 'open',
         fairteiler: false
       });
     }
@@ -79,6 +82,13 @@ export class NewcomerProgressCardComponent implements OnInit {
       fairteiler: false
     });
     return steps;
+  });
+
+  /** All EinAbs done, the Bezirk uses verification dates, and no admin has released the person yet. */
+  protected readonly waitingForRelease = computed(() => {
+    const verification = this.verification();
+    return !!verification?.enabled && !verification.allowed && !verification.booking
+      && !this.progress()?.verified && this.progress()?.nextStep === NewcomerNextStep.WaitForVerification;
   });
 
   /** Share of the needed EinAbs done, 0..1, matching the "2/3" in the ring. Verified fills the ring. */
@@ -136,8 +146,15 @@ export class NewcomerProgressCardComponent implements OnInit {
   }
 
   protected stepStateLabel(state: StepState): string {
-    return state === 'done'
-      ? this.i18n.t('progress.state.done')
-      : state === 'booked' ? this.i18n.t('progress.state.booked') : this.i18n.t('progress.state.open');
+    switch (state) {
+      case 'done':
+        return this.i18n.t('progress.state.done');
+      case 'booked':
+        return this.i18n.t('progress.state.booked');
+      case 'waiting':
+        return this.i18n.t('progress.state.waiting');
+      default:
+        return this.i18n.t('progress.state.open');
+    }
   }
 }

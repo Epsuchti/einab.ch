@@ -13,7 +13,10 @@ import ch.it4user.foodsharing.openapi.model.AdminVerificationParticipant;
 import ch.it4user.foodsharing.openapi.model.AdminVerificationResponse;
 import ch.it4user.foodsharing.openapi.model.MyVerificationBookingResponse;
 import ch.it4user.foodsharing.openapi.model.MyVerificationOverviewResponse;
+import ch.it4user.foodsharing.domain.entity.VerificationImage;
 import ch.it4user.foodsharing.openapi.model.VerificationAttendanceRequest;
+import ch.it4user.foodsharing.openapi.model.VerificationImageResponse;
+import ch.it4user.foodsharing.openapi.model.VerificationImageUploadRequest;
 import ch.it4user.foodsharing.openapi.model.VerificationRequest;
 import ch.it4user.foodsharing.openapi.model.VerificationResponse;
 import ch.it4user.foodsharing.service.CurrentActorService;
@@ -22,7 +25,12 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import java.time.Duration;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -60,7 +68,25 @@ public class VerificationController implements VerificationApi {
                 bezirkSlug, verificationId, currentActorService.requireFoodsharingId(), LanguageCode.fromCode(language))));
     }
 
+    @Override
+    public ResponseEntity<Resource> getVerificationImage(UUID verificationImageId) {
+        VerificationImage image = verificationService.image(verificationImageId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(image.getContentType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate().immutable())
+                .body(new ByteArrayResource(image.getData()));
+    }
+
     // ---------------------------------------------------------------- admin
+
+    @Override
+    public ResponseEntity<VerificationImageResponse> uploadAdminVerificationImage(String bezirkSlug,
+                                                                               VerificationImageUploadRequest request) {
+        currentActorService.requireAdmin();
+        VerificationImage image = verificationService.uploadImage(bezirkSlug,
+                request.getContentType() == null ? null : request.getContentType().getValue(), request.getData());
+        return ResponseEntity.status(HttpStatus.CREATED).body(new VerificationImageResponse().id(image.getId()));
+    }
 
     @Override
     public ResponseEntity<AdminVerificationListResponse> getAdminVerifications(String bezirkSlug) {
@@ -109,7 +135,8 @@ public class VerificationController implements VerificationApi {
         var result = verificationService.setAllowed(bookingUserId, Boolean.TRUE.equals(request.getAllowed()));
         return ResponseEntity.ok(new AdminVerificationMessageSentResponse()
                 .user(mapper.toBookingUserResponse(result.user()))
-                .cleaningStoreTeam(AdminVerificationMessageSentResponse.CleaningStoreTeamEnum.fromValue(result.cleaningStoreTeam().name())));
+                .cleaningStoreTeam(AdminVerificationMessageSentResponse.CleaningStoreTeamEnum.fromValue(result.cleaningStoreTeam().name()))
+                .messageSent(result.messageSent()));
     }
 
     // ---------------------------------------------------------------- mapping
@@ -118,6 +145,9 @@ public class VerificationController implements VerificationApi {
         return new VerificationService.VerificationInput(
                 request.getStartDateTime() == null ? null : request.getStartDateTime().toInstant(),
                 request.getLocation(),
+                request.getLocationUrl(),
+                request.getLocationDescription(),
+                request.getLocationImageId(),
                 request.getMaxParticipants());
     }
 
@@ -146,6 +176,9 @@ public class VerificationController implements VerificationApi {
                 .id(verification.getId())
                 .startDateTime(toOffsetDateTime(verification.getStartDateTime()))
                 .location(verification.getLocation())
+                .locationUrl(verification.getLocationUrl())
+                .locationDescription(verification.getLocationDescription())
+                .locationImageId(verification.getLocationImage() == null ? null : verification.getLocationImage().getId())
                 .maxParticipants(verification.getMaxParticipants())
                 .bookedCount(date.bookedCount())
                 .freePlaces(date.freePlaces())
@@ -158,6 +191,9 @@ public class VerificationController implements VerificationApi {
                 .id(verification.getId())
                 .startDateTime(toOffsetDateTime(verification.getStartDateTime()))
                 .location(verification.getLocation())
+                .locationUrl(verification.getLocationUrl())
+                .locationDescription(verification.getLocationDescription())
+                .locationImageId(verification.getLocationImage() == null ? null : verification.getLocationImage().getId())
                 .maxParticipants(verification.getMaxParticipants())
                 .past(date.past())
                 .participants(date.bookings().stream().map(booking -> new AdminVerificationParticipant()

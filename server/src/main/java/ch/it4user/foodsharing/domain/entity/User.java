@@ -71,6 +71,13 @@ public class User extends BaseEntity {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    /**
+     * When the Bezirk's actions for a newly verified person ran (verified message, cleaning store invite); null until
+     * then. Keeps them from running twice when a verification is taken back and given again.
+     */
+    @Column(name = "verified_notified_at")
+    private Instant verifiedNotifiedAt;
+
     /** Set manually by an admin once the user was contacted about the verification; null if no message was sent. */
     @Column(name = "verification_message_sent_at")
     private Instant verificationMessageSentAt;

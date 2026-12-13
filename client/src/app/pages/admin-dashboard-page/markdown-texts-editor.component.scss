@@ -1,0 +1,46 @@
+:host {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.texts-editor__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.texts-editor__label {
+  color: var(--app-text);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.texts-editor__hint {
+  margin: 0;
+  color: var(--app-text-muted);
+  font-size: 0.8rem;
+}
+
+.texts-editor__editor {
+  width: 100%;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.texts-editor__preview {
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface);
+}
+
+.texts-editor__filled {
+  margin-left: 0.35rem;
+  color: var(--app-primary);
+  font-size: 0.75rem;
+}

@@ -39,7 +39,6 @@
     <header class="verification-item__head">
       <div class="verification-item__when">
         <strong>{{ i18n.t('myBookings.dateTime').replace('{date}', verification.startDateTime | zurichDateTime: 'date').replace('{time}', verification.startDateTime | zurichDateTime: 'time') }}</strong>
-        <span><i class="pi pi-map-marker" aria-hidden="true"></i>{{ verification.location || i18n.t('verifications.locationInDescription') }}</span>
       </div>
       <p-tag [severity]="verification.participants.length >= verification.maxParticipants ? 'warn' : 'success'" icon="pi pi-users" [value]="placesLabel(verification)"></p-tag>
       <div class="verification-item__actions">
@@ -51,6 +50,14 @@
         }
       </div>
     </header>
+
+    <app-verification-location
+      class="verification-item__location"
+      [location]="verification.location"
+      [locationUrl]="verification.locationUrl"
+      [locationDescription]="verification.locationDescription"
+      [locationImageId]="verification.locationImageId"
+    />
 
     @if (!verification.participants.length) {
       <p class="verification-item__empty">{{ i18n.t('adminVerifications.noParticipants') }}</p>
@@ -116,6 +123,44 @@
       <input pInputText name="verificationLocation" maxlength="500" [placeholder]="i18n.t('adminVerifications.locationPlaceholder')" [ngModel]="formLocation()" (ngModelChange)="formLocation.set($event)" />
       <small>{{ i18n.t('adminVerifications.locationHint') }}</small>
     </label>
+    <label>
+      {{ i18n.t('adminVerifications.locationUrl') }}
+      <input pInputText type="url" inputmode="url" name="verificationLocationUrl" maxlength="1000" placeholder="https://maps.app.goo.gl/…" [attr.aria-invalid]="formSubmitted() && normalizedUrl() === null ? 'true' : null" [ngModel]="formLocationUrl()" (ngModelChange)="formLocationUrl.set($event)" />
+      @if (formSubmitted() && normalizedUrl() === null) {
+        <small class="field-error" role="alert">{{ i18n.t('error.VERIFICATION_LOCATION_URL_INVALID') }}</small>
+      } @else {
+        <small>{{ i18n.t('adminVerifications.locationUrlHint') }}</small>
+      }
+    </label>
+    <label>
+      {{ i18n.t('adminVerifications.locationDescription') }}
+      <textarea pTextarea name="verificationLocationDescription" rows="3" maxlength="2000" [placeholder]="i18n.t('adminVerifications.locationDescriptionPlaceholder')" [ngModel]="formLocationDescription()" (ngModelChange)="formLocationDescription.set($event)"></textarea>
+    </label>
+    <div class="admin-verifications__image-field">
+      <span class="admin-verifications__image-label">{{ i18n.t('adminVerifications.locationImage') }}</span>
+      <div class="admin-verifications__image-row">
+        @if (formImageId()) {
+          <span class="admin-verifications__image-preview">
+            @if (formImageUrl(); as url) {
+              <img [src]="url" [alt]="i18n.t('verifications.imageAlt')" />
+            } @else {
+              <i class="pi pi-image" aria-hidden="true"></i>
+            }
+          </span>
+        }
+        <div class="admin-verifications__image-actions">
+          <input #imageInput type="file" accept="image/*" hidden (change)="pickImage(imageInput)" />
+          <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-upload" [loading]="imageUploading()" [label]="i18n.t(formImageId() ? 'adminVerifications.replaceImage' : 'adminVerifications.chooseImage')" (click)="imageInput.click()"></button>
+          @if (formImageId()) {
+            <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-trash" [label]="i18n.t('adminVerifications.removeImage')" (click)="formImageId.set(null)"></button>
+          }
+        </div>
+      </div>
+      <small>{{ i18n.t('adminVerifications.locationImageHint') }}</small>
+    </div>
+    @if (prefilled()) {
+      <small class="admin-verifications__prefilled"><i class="pi pi-copy" aria-hidden="true"></i>{{ i18n.t('adminVerifications.prefilled') }}</small>
+    }
     <label>
       {{ i18n.t('adminVerifications.maxParticipants') }}
       <p-inputNumber name="verificationMax" [min]="1" [max]="200" [useGrouping]="false" [invalid]="formSubmitted() && !formMax()" [ngModel]="formMax()" (ngModelChange)="formMax.set($event)"></p-inputNumber>

@@ -24,10 +24,12 @@
         <i class="pi pi-clock" aria-hidden="true"></i>
         <span>{{ i18n.t('myBookings.dateTime').replace('{date}', verification().startDateTime | zurichDateTime: 'date').replace('{time}', verification().startDateTime | zurichDateTime: 'time') }}</span>
       </p>
-      <p class="verification-card__line">
-        <i class="pi pi-map-marker" aria-hidden="true"></i>
-        <span>{{ verification().location || i18n.t('verifications.locationInDescription') }}</span>
-      </p>
+      <app-verification-location
+        [location]="verification().location"
+        [locationUrl]="verification().locationUrl"
+        [locationDescription]="verification().locationDescription"
+        [locationImageId]="verification().locationImageId"
+      />
       @if (mode() === 'book') {
         <p class="verification-card__line verification-card__places" [class.is-full]="full()">
           <i class="pi pi-users" aria-hidden="true"></i>

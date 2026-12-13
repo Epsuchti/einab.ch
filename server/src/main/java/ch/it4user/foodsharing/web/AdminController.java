@@ -447,13 +447,24 @@ public class AdminController implements AdminApi {
                         updateBezirkRequest.getInfoMarkdown(),
                         updateBezirkRequest.getInfoMarkdownEn(),
                         updateBezirkRequest.getInfoMarkdownGws());
-        if (updateBezirkRequest.getVerificationsEnabled() != null || updateBezirkRequest.getVerificationDescription() != null
-                || updateBezirkRequest.getVerificationDescriptionEn() != null || updateBezirkRequest.getVerificationDescriptionGws() != null) {
-            bezirk = bezirkService.updateVerificationSettings(bezirkSlug,
-                    updateBezirkRequest.getVerificationsEnabled(),
-                    updateBezirkRequest.getVerificationDescription(),
-                    updateBezirkRequest.getVerificationDescriptionEn(),
-                    updateBezirkRequest.getVerificationDescriptionGws());
+        BezirkService.VerificationSettings verificationSettings = new BezirkService.VerificationSettings(
+                updateBezirkRequest.getVerificationsEnabled(),
+                updateBezirkRequest.getVerificationDescription(),
+                updateBezirkRequest.getVerificationDescriptionEn(),
+                updateBezirkRequest.getVerificationDescriptionGws(),
+                updateBezirkRequest.getVerificationAllowedMessageEnabled(),
+                updateBezirkRequest.getVerificationAllowedMessage(),
+                updateBezirkRequest.getVerificationAllowedMessageEn(),
+                updateBezirkRequest.getVerificationAllowedMessageGws(),
+                updateBezirkRequest.getVerifiedMessageEnabled(),
+                updateBezirkRequest.getVerifiedMessage(),
+                updateBezirkRequest.getVerifiedMessageEn(),
+                updateBezirkRequest.getVerifiedMessageGws(),
+                updateBezirkRequest.getVerificationCleaningStoreInvite() == null ? null
+                        : ch.it4user.foodsharing.domain.enumtype.CleaningStoreInvite.valueOf(
+                                updateBezirkRequest.getVerificationCleaningStoreInvite().getValue()));
+        if (!verificationSettings.isEmpty()) {
+            bezirk = bezirkService.updateVerificationSettings(bezirkSlug, verificationSettings);
         }
         return ResponseEntity.ok(mapper.toAdminBezirkResponse(bezirk, messageConnectionService.status(bezirk),
                 foodsharingClient.hasUserInfoSource(bezirk)));

@@ -8,9 +8,10 @@ import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { TagModule } from 'primeng/tag';
+import { TextareaModule } from 'primeng/textarea';
 import { finalize } from 'rxjs';
 
-import { AdminVerificationParticipant, AdminVerificationResponse, VerificationService } from '../../api';
+import { AdminVerificationParticipant, AdminVerificationResponse, VerificationImageUploadRequestContentTypeEnum, VerificationService } from '../../api';
 import { resolveApiError } from '../../core/api-error';
 import { BezirkContextService } from '../../core/bezirk-context.service';
 import { confirmAction } from '../../core/confirm-action';
@@ -18,6 +19,9 @@ import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 import { I18nService } from '../../core/i18n.service';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
+import { VerificationImagesService } from '../verifications-page/verification-images.service';
+import { VerificationLocationComponent } from '../verifications-page/verification-location.component';
+import { shrinkImage } from './shrink-image';
 
 /**
  * Admin tab "Verifikationen": post verification dates with a maximum number of participants, see who booked, and
@@ -27,7 +31,7 @@ import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
   selector: 'app-admin-verifications',
   standalone: true,
   imports: [NgTemplateOutlet, FormsModule, ButtonModule, DatePickerModule, DialogModule, InputNumberModule, InputTextModule, TagModule,
-    CopyIdButtonComponent, SkeletonComponent, SkeletonRegionDirective, ZurichDateTimePipe],
+    TextareaModule, CopyIdButtonComponent, VerificationLocationComponent, SkeletonComponent, SkeletonRegionDirective, ZurichDateTimePipe],
   templateUrl: './admin-verifications.component.html',
   styleUrl: './admin-verifications.component.scss'
 })
@@ -37,6 +41,7 @@ export class AdminVerificationsComponent implements OnInit {
   private readonly bezirkContext = inject(BezirkContextService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly messageService = inject(MessageService);
+  private readonly images = inject(VerificationImagesService);
   private readonly dateTime = new ZurichDateTimePipe();
 
   protected readonly verifications = signal<AdminVerificationResponse[]>([]);
@@ -51,6 +56,30 @@ export class AdminVerificationsComponent implements OnInit {
   protected readonly formDate = signal<Date | null>(null);
   protected readonly formTime = signal('18:00');
   protected readonly formLocation = signal('');
+  protected readonly formLocationUrl = signal('');
+  protected readonly formLocationDescription = signal('');
+  protected readonly formImageId = signal<string | null>(null);
+  protected readonly imageUploading = signal(false);
+  /** A new date starts with the location of the latest date; the dialog says so. */
+  protected readonly prefilled = signal(false);
+  protected readonly formImageUrl = computed(() => {
+    const id = this.formImageId();
+    return id ? this.images.url(id)() : null;
+  });
+  /** A link the admin typed without https:// gets it added; anything else that is no web link is refused. */
+  protected readonly normalizedUrl = computed(() => {
+    const value = this.formLocationUrl().trim();
+    if (!value) {
+      return '';
+    }
+    const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`;
+    try {
+      const url = new URL(withScheme);
+      return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname.includes('.') ? withScheme : null;
+    } catch {
+      return null;
+    }
+  });
   protected readonly formMax = signal<number | null>(10);
   protected readonly formSubmitted = signal(false);
   protected readonly saving = signal(false);
@@ -75,8 +104,13 @@ export class AdminVerificationsComponent implements OnInit {
     this.editing.set(null);
     this.formDate.set(null);
     this.formTime.set('18:00');
-    this.formLocation.set('');
-    this.formMax.set(10);
+    const latest = [...this.verifications()].sort((a, b) => b.startDateTime.localeCompare(a.startDateTime))[0];
+    this.formLocation.set(latest?.location ?? '');
+    this.formLocationUrl.set(latest?.locationUrl ?? '');
+    this.formLocationDescription.set(latest?.locationDescription ?? '');
+    this.formImageId.set(latest?.locationImageId ?? null);
+    this.prefilled.set(!!latest && !!(latest.location || latest.locationUrl || latest.locationDescription || latest.locationImageId));
+    this.formMax.set(latest?.maxParticipants ?? 10);
     this.formSubmitted.set(false);
     this.dialogVisible.set(true);
   }
@@ -87,6 +121,10 @@ export class AdminVerificationsComponent implements OnInit {
     this.formDate.set(start);
     this.formTime.set(`${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`);
     this.formLocation.set(verification.location ?? '');
+    this.formLocationUrl.set(verification.locationUrl ?? '');
+    this.formLocationDescription.set(verification.locationDescription ?? '');
+    this.formImageId.set(verification.locationImageId ?? null);
+    this.prefilled.set(false);
     this.formMax.set(verification.maxParticipants);
     this.formSubmitted.set(false);
     this.dialogVisible.set(true);
@@ -96,10 +134,18 @@ export class AdminVerificationsComponent implements OnInit {
     this.formSubmitted.set(true);
     const start = this.formStart();
     const max = this.formMax();
-    if (!start || !max || max < 1) {
+    const locationUrl = this.normalizedUrl();
+    if (!start || !max || max < 1 || locationUrl === null || this.imageUploading()) {
       return;
     }
-    const request = { startDateTime: start.toISOString(), location: this.formLocation().trim() || null, maxParticipants: max };
+    const request = {
+      startDateTime: start.toISOString(),
+      location: this.formLocation().trim() || null,
+      locationUrl: locationUrl || null,
+      locationDescription: this.formLocationDescription().trim() || null,
+      locationImageId: this.formImageId(),
+      maxParticipants: max
+    };
     const bezirkSlug = this.bezirkContext.currentSlug();
     const editing = this.editing();
     this.saving.set(true);
@@ -114,6 +160,35 @@ export class AdminVerificationsComponent implements OnInit {
       },
       error: (error) => this.toastError(error)
     });
+  }
+
+  protected async pickImage(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      this.messageService.add({ severity: 'error', summary: this.i18n.t('error.VERIFICATION_IMAGE_INVALID') });
+      return;
+    }
+    this.imageUploading.set(true);
+    try {
+      const shrunk = await shrinkImage(file);
+      this.verificationApi.uploadAdminVerificationImage({
+        bezirkSlug: this.bezirkContext.currentSlug(),
+        verificationImageUploadRequest: { contentType: VerificationImageUploadRequestContentTypeEnum.ImageJpeg, data: shrunk.base64 }
+      }).pipe(finalize(() => this.imageUploading.set(false))).subscribe({
+        next: (image) => {
+          this.images.remember(image.id, shrunk.blob);
+          this.formImageId.set(image.id);
+        },
+        error: (error) => this.toastError(error)
+      });
+    } catch {
+      this.imageUploading.set(false);
+      this.messageService.add({ severity: 'error', summary: this.i18n.t('error.VERIFICATION_IMAGE_INVALID') });
+    }
   }
 
   protected confirmDelete(verification: AdminVerificationResponse): void {

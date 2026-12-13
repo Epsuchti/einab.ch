@@ -33,6 +33,18 @@ public class Verification extends BaseEntity {
     @Column(length = 500)
     private String location;
 
+    /** Link to the place on a map. */
+    @Column(name = "location_url", length = 1000)
+    private String locationUrl;
+
+    /** How to find the place: entrance, floor, bell. Plain text. */
+    @Column(name = "location_description", length = 2000)
+    private String locationDescription;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "location_image_id")
+    private VerificationImage locationImage;
+
     @Column(name = "max_participants", nullable = false)
     private int maxParticipants;
 

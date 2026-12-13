@@ -1,0 +1,39 @@
+<div class="texts-editor__head">
+  <div class="segmented" role="group" [attr.aria-label]="i18n.t('admin.bezirkInfo.language')">
+    @for (item of languages; track item.value) {
+      <button type="button" class="segmented__item" [class.is-active]="language() === item.value" [attr.aria-pressed]="language() === item.value" (click)="language.set(item.value)">
+        {{ i18n.t(item.label) }}
+        @if (texts()[item.value].trim()) { <i class="pi pi-check texts-editor__filled" [attr.aria-label]="i18n.t('admin.bezirkInfo.filled')"></i> }
+      </button>
+    }
+  </div>
+  <div class="segmented" role="group" [attr.aria-label]="label()">
+    <button type="button" class="segmented__item" [class.is-active]="!preview()" [attr.aria-pressed]="!preview()" (click)="preview.set(false)"><i class="pi pi-pencil" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.edit') }}</button>
+    <button type="button" class="segmented__item" [class.is-active]="preview()" [attr.aria-pressed]="preview()" (click)="preview.set(true)"><i class="pi pi-eye" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.preview') }}</button>
+  </div>
+</div>
+<span class="texts-editor__label" [id]="labelId">{{ label() }} · {{ i18n.t('lang.' + language() + 'Long') }}</span>
+@if (language() !== 'de' && !text().trim()) {
+  <small class="texts-editor__hint">{{ i18n.t('admin.bezirkInfo.fallbackHint') }}</small>
+}
+@if (preview()) {
+  <div class="texts-editor__preview" [style.min-height.rem]="rows() * 1.6">
+    @if (text().trim() || texts().de.trim()) {
+      <app-markdown-view [markdown]="text().trim() ? text() : texts().de" />
+    } @else {
+      <p class="texts-editor__hint">{{ emptyPreview() || i18n.t('bezirkInfo.empty') }}</p>
+    }
+  </div>
+} @else {
+  <textarea
+    pTextarea
+    class="texts-editor__editor"
+    [attr.aria-labelledby]="labelId"
+    [rows]="rows()"
+    spellcheck="true"
+    maxlength="32600"
+    [placeholder]="placeholder()"
+    [ngModel]="text()"
+    (ngModelChange)="setText($event)"
+  ></textarea>
+}
