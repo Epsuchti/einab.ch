@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '91',
+    createdAt: '2026-12-13T07:17:00+01:00',
+    changes: {
+      de: [
+        'Teacher und Admins sehen unter «Freie EinAbs» jetzt alle freien Plätze, auch solche mit einer Mindestanzahl Abholungen.',
+        'Für Foodsaver bleibt alles wie bisher: Sie sehen nur die EinAbs, die sie auch buchen dürfen.'
+      ],
+      en: [
+        'Teachers and admins now see every free slot under «Open EinAbs», including EinAbs that require a minimum number of pickups.',
+        'Nothing changes for foodsavers: they still only see the EinAbs they are allowed to book.'
+      ],
+      gws: [
+        'Teacher und Admins gsehnd under «Freii EinAbs» jetzt alli freie Plätz, au die mit ere Mindestaazahl Abholige.',
+        'Für Foodsaver bliibt alles wie bis jetzt: Si gsehnd nur d EinAbs, wo si au chönd bueche.'
+      ]
+    }
+  },
+  {
     version: '90',
     createdAt: '2026-12-12T15:59:00+01:00',
     changes: {
