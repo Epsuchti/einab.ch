@@ -16,6 +16,7 @@ tags:
   - name: infoNote
   - name: account
   - name: storePortal
+  - name: verification
 paths:
   /api/public/bezirke:
     get:
@@ -796,6 +797,253 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/user/bezirke/{bezirkSlug}/verifications:
+    get:
+      tags: [verification]
+      operationId: getMyVerifications
+      summary: Verification dates for the signed-in user
+      description: The Bezirk's description, the user's own booking and the upcoming dates. Only released users get dates to book.
+      parameters:
+        - $ref: '#/components/parameters/VerificationBezirkSlug'
+        - name: language
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Verification overview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyVerificationOverviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/user/bezirke/{bezirkSlug}/verifications/{verificationId}/book:
+    post:
+      tags: [verification]
+      operationId: bookMyVerification
+      parameters:
+        - $ref: '#/components/parameters/VerificationBezirkSlug'
+        - $ref: '#/components/parameters/VerificationId'
+        - name: language
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyVerificationOverviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/user/bezirke/{bezirkSlug}/verifications/{verificationId}/cancel:
+    post:
+      tags: [verification]
+      operationId: cancelMyVerification
+      parameters:
+        - $ref: '#/components/parameters/VerificationBezirkSlug'
+        - $ref: '#/components/parameters/VerificationId'
+        - name: language
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyVerificationOverviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/admin/bezirke/{bezirkSlug}/verifications:
+    get:
+      tags: [verification]
+      operationId: getAdminVerifications
+      summary: All verification dates of the Bezirk with their participants
+      parameters:
+        - $ref: '#/components/parameters/VerificationBezirkSlug'
+      responses:
+        '200':
+          description: Upcoming dates first (soonest first), then past dates (latest first)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminVerificationListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [verification]
+      operationId: createAdminVerification
+      parameters:
+        - $ref: '#/components/parameters/VerificationBezirkSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminVerificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/admin/bezirke/{bezirkSlug}/verifications/{verificationId}:
+    put:
+      tags: [verification]
+      operationId: updateAdminVerification
+      parameters:
+        - $ref: '#/components/parameters/VerificationBezirkSlug'
+        - $ref: '#/components/parameters/VerificationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminVerificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [verification]
+      operationId: deleteAdminVerification
+      parameters:
+        - $ref: '#/components/parameters/VerificationBezirkSlug'
+        - $ref: '#/components/parameters/VerificationId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/admin/verification-bookings/{verificationBookingId}:
+    delete:
+      tags: [verification]
+      operationId: removeAdminVerificationBooking
+      summary: Removes a participant from a verification date
+      parameters:
+        - $ref: '#/components/parameters/VerificationBookingId'
+      responses:
+        '200':
+          description: The date without the participant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminVerificationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/verification-bookings/{verificationBookingId}/attendance:
+    put:
+      tags: [verification]
+      operationId: setAdminVerificationAttendance
+      summary: Records whether the participant attended; attended verifies the user
+      parameters:
+        - $ref: '#/components/parameters/VerificationBookingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationAttendanceRequest'
+      responses:
+        '200':
+          description: The date with the recorded attendance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminVerificationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/admin/booking-users/{bookingUserId}/verification-allowed:
+    put:
+      tags: [verification]
+      operationId: setAdminBookingUserVerificationAllowed
+      summary: Releases a user for booking a verification (or takes the release back)
+      description: Releasing needs the "Bereit zum Verifizieren" condition. It sends the user a Foodsharing message and marks the verification message as sent (which also adds the user to the cleaning store team). Taking it back removes an upcoming verification booking.
+      parameters:
+        - name: bookingUserId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminVerificationAllowedRequest'
+      responses:
+        '200':
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminVerificationMessageSentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/user/bezirke/{bezirkSlug}/bookings/{slotId}/cancel:
     post:
       tags: [user]
@@ -4094,6 +4342,26 @@ paths:
           $ref: '#/components/responses/NotFound'
 components:
   parameters:
+    VerificationBezirkSlug:
+      name: bezirkSlug
+      in: path
+      required: true
+      schema:
+        type: string
+    VerificationId:
+      name: verificationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    VerificationBookingId:
+      name: verificationBookingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     BezirkSlug:
       name: bezirkSlug
       in: path
@@ -4516,7 +4784,7 @@ components:
             type: string
     ErrorCode:
       type: string
-      enum: [AUTHENTICATION_REQUIRED, ACCESS_DENIED, VALIDATION_FAILED, INVALID_FOODSHARING_CREDENTIALS, FOODSHARING_ACCOUNT_LOGIN_FAILED, RESOURCE_NOT_FOUND, UNEXPECTED_ERROR, CONFLICT, PAYLOAD_TOO_LARGE, EXTERNAL_SERVICE_UNAVAILABLE, TEACHER_EMAIL_ALREADY_EXISTS, TEACHERS_CANNOT_BOOK, BEZIRK_NOT_FOUND, CATEGORY_DISABLED, USER_BEZIRK_MISMATCH, NOTIFICATION_NOT_NEEDED_VERIFIED, INVALID_LOGIN_TOKEN, LOGIN_TOKEN_EXPIRED_OR_USED, ACCOUNT_NOT_FOUND, ACCOUNT_DISABLED, INVALID_UNSUBSCRIBE_TOKEN, TEACHER_ACCOUNT_REQUIRED, TEACHER_FOODSHARING_ID_ALREADY_EXISTS, TEACHER_NOT_FOUND, TEACHER_INACTIVE, BOOKING_USER_DISABLED, BOOKING_USER_NOT_FOUND, SLOT_NOT_FOUND, BOOKING_NOT_FOUND, SLOT_NOT_AVAILABLE, USER_ALREADY_BOOKED_IN_EINAB, USER_ALREADY_BOOKED_WITH_TEACHER, USER_ALREADY_BOOKED_IN_CATEGORY, USER_BOOKING_LIMIT_REACHED, MINIMUM_PICKUP_COUNT_NOT_REACHED, FAIRTEILER_VISIT_REQUIRED_FOR_THIRD_EINAB, ONLY_OWN_BOOKINGS_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_CANCELLABLE, PAST_BOOKING_NOT_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_ASSIGNABLE, ONLY_CANCELLED_APPOINTMENTS_COUNTABLE, ONLY_COUNTED_APPOINTMENTS_NOT_COUNTABLE, ONLY_PAST_APPOINTMENTS_COUNTABLE, ASSIGNABLE_TEACHER_NOT_FOUND, EINAB_NOT_FOUND, PAST_EINAB_NOT_EDITABLE, DUPLICATE_EINAB, FAIRTEILER_VISIT_NOT_EDITABLE, PAST_EINAB_NOT_DELETABLE, PAST_EINAB_NOT_REASSIGNABLE, ONLY_OWN_EINABS_MANAGEABLE, SLOT_COUNT_OUT_OF_RANGE, SLOT_COUNT_REDUCTION_NOT_SUPPORTED, BOOKED_SLOTS_PREVENT_DELETE, LOCATION_REQUIRED, PUBLIC_LOCATION_REQUIRED, DEFAULT_ADMIN_CANNOT_BE_CHANGED, SURVEY_NOT_FOUND, SURVEY_ALREADY_SUBMITTED, TOO_MANY_LOGIN_REQUESTS, HISTORICAL_EINAB_MUST_BE_PAST, HISTORICAL_EINAB_TOO_OLD, HISTORICAL_EINAB_NOT_FOR_YOURSELF, TOO_MANY_SUPPORT_REQUESTS, ACCOUNT_DELETION_FUTURE_EINABS, ACCOUNT_DELETION_FOODSHARING_CONNECTED, ACCOUNT_DELETION_LINK_INVALID, BEZIRK_SLUG_TAKEN, LAST_ACTIVE_BEZIRK, ONBOARDING_REQUIRED, STORE_PORTAL_LINK_INVALID, STORE_PORTAL_FOODSHARING_NOT_CONNECTED, STORE_PORTAL_STORE_NOT_MANAGED, STORE_PORTAL_ALREADY_EXISTS, STORE_PORTAL_PICKUP_IN_PAST, STORE_PORTAL_PICKUP_TIME_TAKEN, STORE_PORTAL_REASON_REQUIRED, STORE_PORTAL_INVALID_SCHEDULE, STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE]
+      enum: [AUTHENTICATION_REQUIRED, ACCESS_DENIED, VALIDATION_FAILED, INVALID_FOODSHARING_CREDENTIALS, FOODSHARING_ACCOUNT_LOGIN_FAILED, RESOURCE_NOT_FOUND, UNEXPECTED_ERROR, CONFLICT, PAYLOAD_TOO_LARGE, EXTERNAL_SERVICE_UNAVAILABLE, TEACHER_EMAIL_ALREADY_EXISTS, TEACHERS_CANNOT_BOOK, BEZIRK_NOT_FOUND, CATEGORY_DISABLED, USER_BEZIRK_MISMATCH, NOTIFICATION_NOT_NEEDED_VERIFIED, INVALID_LOGIN_TOKEN, LOGIN_TOKEN_EXPIRED_OR_USED, ACCOUNT_NOT_FOUND, ACCOUNT_DISABLED, INVALID_UNSUBSCRIBE_TOKEN, TEACHER_ACCOUNT_REQUIRED, TEACHER_FOODSHARING_ID_ALREADY_EXISTS, TEACHER_NOT_FOUND, TEACHER_INACTIVE, BOOKING_USER_DISABLED, BOOKING_USER_NOT_FOUND, SLOT_NOT_FOUND, BOOKING_NOT_FOUND, SLOT_NOT_AVAILABLE, USER_ALREADY_BOOKED_IN_EINAB, USER_ALREADY_BOOKED_WITH_TEACHER, USER_ALREADY_BOOKED_IN_CATEGORY, USER_BOOKING_LIMIT_REACHED, MINIMUM_PICKUP_COUNT_NOT_REACHED, FAIRTEILER_VISIT_REQUIRED_FOR_THIRD_EINAB, ONLY_OWN_BOOKINGS_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_CANCELLABLE, PAST_BOOKING_NOT_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_ASSIGNABLE, ONLY_CANCELLED_APPOINTMENTS_COUNTABLE, ONLY_COUNTED_APPOINTMENTS_NOT_COUNTABLE, ONLY_PAST_APPOINTMENTS_COUNTABLE, ASSIGNABLE_TEACHER_NOT_FOUND, EINAB_NOT_FOUND, PAST_EINAB_NOT_EDITABLE, DUPLICATE_EINAB, FAIRTEILER_VISIT_NOT_EDITABLE, PAST_EINAB_NOT_DELETABLE, PAST_EINAB_NOT_REASSIGNABLE, ONLY_OWN_EINABS_MANAGEABLE, SLOT_COUNT_OUT_OF_RANGE, SLOT_COUNT_REDUCTION_NOT_SUPPORTED, BOOKED_SLOTS_PREVENT_DELETE, LOCATION_REQUIRED, PUBLIC_LOCATION_REQUIRED, DEFAULT_ADMIN_CANNOT_BE_CHANGED, SURVEY_NOT_FOUND, SURVEY_ALREADY_SUBMITTED, TOO_MANY_LOGIN_REQUESTS, HISTORICAL_EINAB_MUST_BE_PAST, HISTORICAL_EINAB_TOO_OLD, HISTORICAL_EINAB_NOT_FOR_YOURSELF, TOO_MANY_SUPPORT_REQUESTS, ACCOUNT_DELETION_FUTURE_EINABS, ACCOUNT_DELETION_FOODSHARING_CONNECTED, ACCOUNT_DELETION_LINK_INVALID, BEZIRK_SLUG_TAKEN, LAST_ACTIVE_BEZIRK, ONBOARDING_REQUIRED, STORE_PORTAL_LINK_INVALID, STORE_PORTAL_FOODSHARING_NOT_CONNECTED, STORE_PORTAL_STORE_NOT_MANAGED, STORE_PORTAL_ALREADY_EXISTS, STORE_PORTAL_PICKUP_IN_PAST, STORE_PORTAL_PICKUP_TIME_TAKEN, STORE_PORTAL_REASON_REQUIRED, STORE_PORTAL_INVALID_SCHEDULE, STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE, VERIFICATIONS_DISABLED, VERIFICATION_NOT_FOUND, VERIFICATION_NOT_ALLOWED, VERIFICATION_FULL, VERIFICATION_ALREADY_BOOKED, VERIFICATION_IN_PAST, VERIFICATION_NOT_STARTED, VERIFICATION_HAS_PARTICIPANTS, VERIFICATION_MAX_BELOW_PARTICIPANTS, VERIFICATION_BOOKING_NOT_FOUND, NOT_READY_FOR_VERIFICATION]
     BezirkResponse:
       type: object
       required: [id, name, slug]
@@ -4631,6 +4899,16 @@ components:
             infoMarkdownEn:
               type: string
             infoMarkdownGws:
+              type: string
+            verificationsEnabled:
+              type: boolean
+              description: Feature flag. Admins post verification dates; released users book one instead of EinAbs.
+            verificationDescription:
+              type: string
+              description: Public description shown above the verification dates (Markdown), German (fallback for the other languages).
+            verificationDescriptionEn:
+              type: string
+            verificationDescriptionGws:
               type: string
     AdminBezirkSummary:
       type: object
@@ -4762,6 +5040,20 @@ components:
         infoMarkdownGws:
           type: string
           maxLength: 1000000
+          nullable: true
+        verificationsEnabled:
+          type: boolean
+        verificationDescription:
+          type: string
+          maxLength: 32600
+          nullable: true
+        verificationDescriptionEn:
+          type: string
+          maxLength: 32600
+          nullable: true
+        verificationDescriptionGws:
+          type: string
+          maxLength: 32600
           nullable: true
         requireFairteilerVisitByThirdEinAb:
           type: boolean
@@ -5220,6 +5512,9 @@ components:
         bezirkInfoRequired:
           type: boolean
           description: The home Bezirk shows its info page as onboarding step and the user has not read it yet.
+        verificationBookingOpen:
+          type: boolean
+          description: The home Bezirk has verifications switched on and an admin released this unverified user, so the app shows "Freie Verifikationen" instead of "Freie EinAbs".
     SessionInfoResponse:
       type: object
       required: [foodsharingId, permissions, privacyConsentRequired, phoneNumberRequired]
@@ -5241,6 +5536,9 @@ components:
         bezirkInfoRequired:
           type: boolean
           description: The home Bezirk shows its info page as onboarding step and the user has not read it yet.
+        verificationBookingOpen:
+          type: boolean
+          description: The home Bezirk has verifications switched on and an admin released this unverified user, so the app shows "Freie Verifikationen" instead of "Freie EinAbs".
     PrivacyConsentRequest:
       type: object
       required: [version]
@@ -6510,6 +6808,10 @@ components:
           type: string
           format: date-time
           description: When an admin marked that the user was sent a message about the verification; absent if not.
+        verificationAllowedAt:
+          type: string
+          format: date-time
+          description: When an admin released the user for booking a verification date; absent if not released.
         canGiveEinAbs:
           type: boolean
         canManageUsers:
@@ -6651,6 +6953,160 @@ components:
           description: Names of EinAb-Geber:innen with more than one counting EinAb although the Bezirk allows only one EinAb per EinAb-Geber:in.
           items:
             type: string
+        verificationBooking:
+          $ref: '#/components/schemas/VerificationBookingSummary'
+    VerificationRequest:
+      type: object
+      required: [startDateTime, maxParticipants]
+      properties:
+        startDateTime:
+          type: string
+          format: date-time
+        location:
+          type: string
+          maxLength: 500
+          nullable: true
+        maxParticipants:
+          type: integer
+          minimum: 1
+          maximum: 200
+    VerificationAttendanceRequest:
+      type: object
+      properties:
+        attended:
+          type: boolean
+          nullable: true
+          description: true attended (verifies the user), false missed (the user may book again), null not recorded.
+    AdminVerificationAllowedRequest:
+      type: object
+      required: [allowed]
+      properties:
+        allowed:
+          type: boolean
+    VerificationResponse:
+      type: object
+      required: [id, startDateTime, maxParticipants, bookedCount, freePlaces, bookedByMe]
+      properties:
+        id:
+          type: string
+          format: uuid
+        startDateTime:
+          type: string
+          format: date-time
+        location:
+          type: string
+        maxParticipants:
+          type: integer
+        bookedCount:
+          type: integer
+        freePlaces:
+          type: integer
+        bookedByMe:
+          type: boolean
+    MyVerificationBookingResponse:
+      type: object
+      required: [id, verification, bookedAt, cancellable]
+      properties:
+        id:
+          type: string
+          format: uuid
+        verification:
+          $ref: '#/components/schemas/VerificationResponse'
+        bookedAt:
+          type: string
+          format: date-time
+        attended:
+          type: boolean
+        cancellable:
+          type: boolean
+    MyVerificationOverviewResponse:
+      type: object
+      required: [enabled, allowed, verified, description, verifications]
+      properties:
+        enabled:
+          type: boolean
+          description: The Bezirk has verifications switched on.
+        allowed:
+          type: boolean
+          description: An admin released the user for booking a verification.
+        verified:
+          type: boolean
+        description:
+          type: string
+          description: The Bezirk's public description in the requested language (Markdown); empty when there is none.
+        booking:
+          $ref: '#/components/schemas/MyVerificationBookingResponse'
+        verifications:
+          type: array
+          description: Upcoming dates, soonest first. Empty unless the user is released.
+          items:
+            $ref: '#/components/schemas/VerificationResponse'
+    AdminVerificationParticipant:
+      type: object
+      required: [bookingId, userId, name, foodsharingId, bookedAt, verified]
+      properties:
+        bookingId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        foodsharingId:
+          type: string
+        phoneNumber:
+          type: string
+        bookedAt:
+          type: string
+          format: date-time
+        attended:
+          type: boolean
+        verified:
+          type: boolean
+    AdminVerificationResponse:
+      type: object
+      required: [id, startDateTime, maxParticipants, participants, past]
+      properties:
+        id:
+          type: string
+          format: uuid
+        startDateTime:
+          type: string
+          format: date-time
+        location:
+          type: string
+        maxParticipants:
+          type: integer
+        past:
+          type: boolean
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminVerificationParticipant'
+    AdminVerificationListResponse:
+      type: object
+      required: [verifications]
+      properties:
+        verifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminVerificationResponse'
+    VerificationBookingSummary:
+      type: object
+      required: [verificationId, startDateTime]
+      description: The user's latest verification booking.
+      properties:
+        verificationId:
+          type: string
+          format: uuid
+        startDateTime:
+          type: string
+          format: date-time
+        location:
+          type: string
+        attended:
+          type: boolean
     AdminBookingUserPageResponse:
       type: object
       required: [users, page, size, totalElements, totalPages]

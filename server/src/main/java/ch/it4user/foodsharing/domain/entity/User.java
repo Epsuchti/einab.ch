@@ -75,6 +75,13 @@ public class User extends BaseEntity {
     @Column(name = "verification_message_sent_at")
     private Instant verificationMessageSentAt;
 
+    /**
+     * Set by an admin once the user passed the EinAbs and may book a verification date (Bezirk feature
+     * {@link Bezirk#isVerificationsEnabled()}); null if not released.
+     */
+    @Column(name = "verification_allowed_at")
+    private Instant verificationAllowedAt;
+
     @Column(nullable = false)
     private boolean canGiveEinAbs = false;
 

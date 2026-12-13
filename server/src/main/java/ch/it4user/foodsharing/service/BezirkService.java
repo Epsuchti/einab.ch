@@ -298,4 +298,29 @@ public class BezirkService {
         }
         return bezirkRepository.save(bezirk);
     }
+
+    /** Verification feature flag and the public description (per language; blank clears a language). */
+    @Transactional
+    public Bezirk updateVerificationSettings(String slug, Boolean enabled, String description, String descriptionEn,
+                                             String descriptionGws) {
+        if (java.util.stream.Stream.of(description, descriptionEn, descriptionGws)
+                .anyMatch(text -> text != null && text.length() > 32600)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("The verification description is too long."));
+        }
+        Bezirk bezirk = requireActive(slug);
+        if (enabled != null) {
+            bezirk.setVerificationsEnabled(enabled);
+        }
+        if (description != null) {
+            bezirk.setVerificationDescription(description.isBlank() ? null : description);
+        }
+        if (descriptionEn != null) {
+            bezirk.setVerificationDescriptionEn(descriptionEn.isBlank() ? null : descriptionEn);
+        }
+        if (descriptionGws != null) {
+            bezirk.setVerificationDescriptionGws(descriptionGws.isBlank() ? null : descriptionGws);
+        }
+        return bezirk;
+    }
 }

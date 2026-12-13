@@ -1,9 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
-import { NewcomerNextStep, NewcomerProgressResponse, NewcomerStage, UserService } from '../../api';
+import { MyVerificationOverviewResponse, NewcomerNextStep, NewcomerProgressResponse, NewcomerStage, UserService } from '../../api';
 import { BezirkContextService } from '../../core/bezirk-context.service';
 import { I18nService } from '../../core/i18n.service';
 import { ButtonModule } from 'primeng/button';
@@ -31,6 +31,9 @@ export class NewcomerProgressCardComponent implements OnInit {
   readonly i18n = inject(I18nService);
   readonly NewcomerNextStep = NewcomerNextStep;
   protected readonly bezirkContext = inject(BezirkContextService);
+  /** The person's verification state; when the Bezirk uses verification dates, booking one is its own step. */
+  readonly verification = input<MyVerificationOverviewResponse | null>(null);
+  protected readonly verificationDates = computed(() => !!this.verification()?.enabled);
   protected readonly progress = signal<NewcomerProgressResponse | null>(null);
   protected readonly loading = signal(true);
   protected readonly ringCircumference = 2 * Math.PI * NewcomerProgressCardComponent.RING_RADIUS;
@@ -59,9 +62,20 @@ export class NewcomerProgressCardComponent implements OnInit {
         fairteiler: true
       });
     }
+    const verification = this.verification();
+    if (verification?.enabled) {
+      const booking = verification.booking;
+      steps.push({
+        label: this.i18n.t('progress.verificationDate'),
+        state: progress.verified || booking?.attended === true ? 'done' : booking ? 'booked' : 'open',
+        fairteiler: false
+      });
+    }
     steps.push({
       label: this.i18n.t('progress.verified'),
-      state: progress.verified ? 'done' : progress.stage === NewcomerStage.Complete ? 'booked' : 'open',
+      state: progress.verified
+        ? 'done'
+        : !verification?.enabled && progress.stage === NewcomerStage.Complete ? 'booked' : 'open',
       fairteiler: false
     });
     return steps;
@@ -93,8 +107,16 @@ export class NewcomerProgressCardComponent implements OnInit {
         return this.i18n.t('progress.next.bookFairteilerEinAb');
       case NewcomerNextStep.AttendBooked:
         return this.i18n.t('progress.next.attendBooked');
-      case NewcomerNextStep.WaitForVerification:
+      case NewcomerNextStep.WaitForVerification: {
+        const verification = this.verification();
+        if (verification?.enabled) {
+          if (verification.booking) {
+            return this.i18n.t('progress.next.attendVerification');
+          }
+          return verification.allowed ? this.i18n.t('progress.next.bookVerification') : this.i18n.t('progress.next.waitForRelease');
+        }
         return this.i18n.t('progress.next.waitForVerification');
+      }
       default:
         return this.i18n.t('progress.next.done');
     }

@@ -1,0 +1,134 @@
+<section class="admin-verifications">
+  <div class="admin-verifications__head">
+    <p class="admin-verifications__intro">{{ i18n.t('adminVerifications.intro') }}</p>
+    <button pButton type="button" icon="pi pi-plus" [label]="i18n.t('adminVerifications.create')" (click)="openCreate()"></button>
+  </div>
+
+  @if (loading()) {
+    <div class="admin-verifications__list" appSkeletonRegion>
+      <app-skeleton shape="block" height="9rem" />
+      <app-skeleton shape="block" height="9rem" />
+    </div>
+  } @else if (!verifications().length) {
+    <div class="empty-state">
+      <i class="pi pi-verified" aria-hidden="true"></i>
+      <p>{{ i18n.t('adminVerifications.empty') }}</p>
+    </div>
+  } @else {
+    @if (upcoming().length) {
+      <h3 class="admin-verifications__section">{{ i18n.t('adminVerifications.upcoming') }}</h3>
+      <div class="admin-verifications__list">
+        @for (verification of upcoming(); track verification.id) {
+          <ng-container *ngTemplateOutlet="dateCard; context: { $implicit: verification }" />
+        }
+      </div>
+    }
+    @if (past().length) {
+      <h3 class="admin-verifications__section">{{ i18n.t('adminVerifications.past') }}</h3>
+      <div class="admin-verifications__list">
+        @for (verification of past(); track verification.id) {
+          <ng-container *ngTemplateOutlet="dateCard; context: { $implicit: verification }" />
+        }
+      </div>
+    }
+  }
+</section>
+
+<ng-template #dateCard let-verification>
+  <article class="verification-item" [class.verification-item--past]="verification.past">
+    <header class="verification-item__head">
+      <div class="verification-item__when">
+        <strong>{{ i18n.t('myBookings.dateTime').replace('{date}', verification.startDateTime | zurichDateTime: 'date').replace('{time}', verification.startDateTime | zurichDateTime: 'time') }}</strong>
+        <span><i class="pi pi-map-marker" aria-hidden="true"></i>{{ verification.location || i18n.t('verifications.locationInDescription') }}</span>
+      </div>
+      <p-tag [severity]="verification.participants.length >= verification.maxParticipants ? 'warn' : 'success'" icon="pi pi-users" [value]="placesLabel(verification)"></p-tag>
+      <div class="verification-item__actions">
+        @if (!verification.past) {
+          <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="i18n.t('common.edit')" (click)="openEdit(verification)"></button>
+        }
+        @if (!verification.participants.length) {
+          <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-trash" [attr.aria-label]="i18n.t('common.delete')" [attr.title]="i18n.t('common.delete')" (click)="confirmDelete(verification)"></button>
+        }
+      </div>
+    </header>
+
+    @if (!verification.participants.length) {
+      <p class="verification-item__empty">{{ i18n.t('adminVerifications.noParticipants') }}</p>
+    } @else {
+      <ul class="participant-list">
+        @for (participant of verification.participants; track participant.bookingId) {
+          <li class="participant">
+            <div class="participant__who">
+              <a [href]="profileUrl(participant.foodsharingId)" target="_blank" rel="noopener"><strong>{{ participant.name }}</strong></a>
+              <span class="participant__meta">
+                {{ participant.foodsharingId }}<app-copy-id-button [value]="participant.foodsharingId" />
+                @if (participant.phoneNumber) { · <a [href]="'tel:' + participant.phoneNumber">{{ participant.phoneNumber }}</a> }
+                · {{ i18n.t('adminVerifications.bookedAt').replace('{0}', participant.bookedAt | zurichDateTime: 'date') }}
+              </span>
+            </div>
+            <div class="participant__state">
+              @if (verification.past) {
+                <div class="segmented participant__attendance" role="group" [attr.aria-label]="i18n.t('adminVerifications.attendance')">
+                  <button type="button" class="segmented__item" [class.is-active]="participant.attended === true" [attr.aria-pressed]="participant.attended === true" [disabled]="busyBookingId() === participant.bookingId" (click)="setAttendance(participant, true)">
+                    <i class="pi pi-check" aria-hidden="true"></i>{{ i18n.t('adminVerifications.attended') }}
+                  </button>
+                  <button type="button" class="segmented__item" [class.is-active]="participant.attended === false" [attr.aria-pressed]="participant.attended === false" [disabled]="busyBookingId() === participant.bookingId" (click)="setAttendance(participant, false)">
+                    <i class="pi pi-times" aria-hidden="true"></i>{{ i18n.t('adminVerifications.missed') }}
+                  </button>
+                </div>
+              } @else if (participant.verified) {
+                <p-tag severity="success" icon="pi pi-verified" [value]="i18n.t('admin.verified')"></p-tag>
+              }
+              @if (participant.attended !== true) {
+                <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-user-minus" [attr.aria-label]="i18n.t('adminVerifications.remove')" [attr.title]="i18n.t('adminVerifications.remove')" (click)="confirmRemove(verification, participant)"></button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </article>
+</ng-template>
+
+<p-dialog
+  [visible]="dialogVisible()"
+  (visibleChange)="dialogVisible.set($event)"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="true"
+  [focusOnShow]="false"
+  [header]="i18n.t(editing() ? 'adminVerifications.editTitle' : 'adminVerifications.create')"
+  [style]="{ width: 'min(32rem, calc(100vw - 1.5rem))' }"
+>
+  <form class="stack-form" (ngSubmit)="save()">
+    <div class="admin-verifications__row">
+      <label>
+        {{ i18n.t('common.date') }}
+        <p-datepicker name="verificationDate" dateFormat="dd.mm.yy" appendTo="body" [showIcon]="true" [minDate]="minDate" [invalid]="formSubmitted() && !formDate()" [ngModel]="formDate()" (ngModelChange)="formDate.set($event)"></p-datepicker>
+      </label>
+      <label>
+        {{ i18n.t('common.time') }}
+        <input pInputText type="time" name="verificationTime" [ngModel]="formTime()" (ngModelChange)="formTime.set($event)" />
+      </label>
+    </div>
+    <label>
+      {{ i18n.t('adminVerifications.location') }}
+      <input pInputText name="verificationLocation" maxlength="500" [placeholder]="i18n.t('adminVerifications.locationPlaceholder')" [ngModel]="formLocation()" (ngModelChange)="formLocation.set($event)" />
+      <small>{{ i18n.t('adminVerifications.locationHint') }}</small>
+    </label>
+    <label>
+      {{ i18n.t('adminVerifications.maxParticipants') }}
+      <p-inputNumber name="verificationMax" [min]="1" [max]="200" [useGrouping]="false" [invalid]="formSubmitted() && !formMax()" [ngModel]="formMax()" (ngModelChange)="formMax.set($event)"></p-inputNumber>
+      @if (editing()?.participants?.length) {
+        <small>{{ i18n.t('adminVerifications.maxHint').replace('{0}', '' + editing()!.participants.length) }}</small>
+      }
+    </label>
+    @if (formSubmitted() && (!formStart() || !formMax())) {
+      <small class="field-error" role="alert">{{ i18n.t('adminVerifications.formIncomplete') }}</small>
+    }
+    <div class="dialog-actions">
+      <button pButton type="button" severity="secondary" [outlined]="true" [label]="i18n.t('common.cancel')" (click)="dialogVisible.set(false)"></button>
+      <button pButton type="submit" icon="pi pi-save" [label]="i18n.t(editing() ? 'common.save' : 'adminVerifications.publish')" [loading]="saving()"></button>
+    </div>
+  </form>
+</p-dialog>

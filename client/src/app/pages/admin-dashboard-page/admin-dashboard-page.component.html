@@ -1,6 +1,6 @@
 <section class="page-shell page-stack">
   <nav class="admin-tabs" role="tablist" [attr.aria-label]="i18n.t('nav.admin')">
-    @for (tab of adminTabs; track tab.key) {
+    @for (tab of visibleAdminTabs(); track tab.key) {
       <button type="button" role="tab" class="admin-tabs__tab" [class.is-active]="activeTab() === tab.key" [attr.aria-selected]="activeTab() === tab.key" (click)="selectTab(tab.key)">
         <span>{{ i18n.t(tab.label) }}</span>
         @if (tab.key === 'support' && supportBadge.count() > 0) {<span class="nav-badge" [attr.aria-label]="i18n.t('admin.supportOpenBadge').replace('{0}', '' + supportBadge.count())">{{ supportBadge.count() }}</span>}
@@ -936,6 +936,10 @@
     </div>
   </p-card>
   }
+  @if (activeTab() === 'verifications' && verificationsEnabledSaved()) {
+    <h2 class="admin-section-title"><i class="pi pi-verified title-icon" aria-hidden="true"></i>{{ i18n.t('adminVerifications.title') }}: {{ bezirkSettings()?.name }}</h2>
+    <app-admin-verifications />
+  }
   @if (activeTab() === 'notes') {
     <app-admin-info-notes />
   }
@@ -1204,6 +1208,69 @@
         <small>{{ i18n.t('admin.bezirkInfo.markdownHint') }}</small>
         <div class="dialog-actions admin-sticky-actions">
           <button pButton type="button" icon="pi pi-save" [label]="i18n.t('admin.bezirkInfo.save')" [loading]="settingsSaving()" (click)="saveBezirkSettings()"></button>
+        </div>
+      </div>
+      }
+    </p-card>
+    <h2 class="admin-section-title"><i class="pi pi-verified title-icon" aria-hidden="true"></i>{{ i18n.t('admin.verificationSettings.title') }}</h2>
+    <p-card class="page-card--flat" styleClass="admin-settings-card">
+      @if (bezirkSettingsLoading()) {
+        <div class="stack-form" appSkeletonRegion>
+          <app-skeleton width="75%" />
+          <app-skeleton shape="block" height="9rem" />
+        </div>
+      } @else {
+      <div class="stack-form admin-bezirk-info">
+        <p class="form-inline-note">{{ i18n.t('admin.verificationSettings.intro') }}</p>
+        <div class="admin-bezirk-info__option">
+          <label class="admin-booking-settings__toggle">
+            <p-checkbox [binary]="true" [ngModel]="verificationsEnabled()" (onChange)="verificationsEnabled.set($event.checked)"></p-checkbox>
+            <span>{{ i18n.t('admin.verificationSettings.enabled') }}</span>
+          </label>
+          <small>{{ i18n.t('admin.verificationSettings.enabledHint') }}</small>
+        </div>
+        <div class="admin-bezirk-info__head">
+          <div class="segmented admin-bezirk-info__languages" role="group" [attr.aria-label]="i18n.t('admin.bezirkInfo.language')">
+            @for (language of infoLanguages; track language.value) {
+              <button type="button" class="segmented__item" [class.is-active]="verificationLanguage() === language.value" [attr.aria-pressed]="verificationLanguage() === language.value" (click)="verificationLanguage.set(language.value)">
+                {{ i18n.t(language.label) }}
+                @if (verificationTexts()[language.value].trim()) { <i class="pi pi-check admin-bezirk-info__filled" [attr.aria-label]="i18n.t('admin.bezirkInfo.filled')"></i> }
+              </button>
+            }
+          </div>
+          <div class="segmented" role="group" [attr.aria-label]="i18n.t('admin.verificationSettings.description')">
+            <button type="button" class="segmented__item" [class.is-active]="!verificationPreview()" [attr.aria-pressed]="!verificationPreview()" (click)="verificationPreview.set(false)"><i class="pi pi-pencil" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.edit') }}</button>
+            <button type="button" class="segmented__item" [class.is-active]="verificationPreview()" [attr.aria-pressed]="verificationPreview()" (click)="verificationPreview.set(true)"><i class="pi pi-eye" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.preview') }}</button>
+          </div>
+        </div>
+        <span class="admin-bezirk-info__label" id="verification-description-label">{{ i18n.t('admin.verificationSettings.description') }} · {{ i18n.t('lang.' + verificationLanguage() + 'Long') }}</span>
+        @if (verificationLanguage() !== 'de' && !verificationText().trim()) {
+          <small>{{ i18n.t('admin.bezirkInfo.fallbackHint') }}</small>
+        }
+        @if (verificationPreview()) {
+          <div class="admin-bezirk-info__preview">
+            @if (verificationText().trim() || verificationTexts().de.trim()) {
+              <app-markdown-view [markdown]="verificationText().trim() ? verificationText() : verificationTexts().de" />
+            } @else {
+              <p class="form-inline-note">{{ i18n.t('bezirkInfo.empty') }}</p>
+            }
+          </div>
+        } @else {
+          <textarea
+            pTextarea
+            class="admin-bezirk-info__editor"
+            aria-labelledby="verification-description-label"
+            rows="10"
+            spellcheck="true"
+            maxlength="32600"
+            [placeholder]="i18n.t('admin.verificationSettings.placeholder')"
+            [ngModel]="verificationText()"
+            (ngModelChange)="setVerificationText($event)"
+          ></textarea>
+        }
+        <small>{{ i18n.t('admin.verificationSettings.descriptionHint') }}</small>
+        <div class="dialog-actions admin-sticky-actions">
+          <button pButton type="button" icon="pi pi-save" [label]="i18n.t('admin.verificationSettings.save')" [loading]="settingsSaving()" (click)="saveBezirkSettings()"></button>
         </div>
       </div>
       }
@@ -1784,14 +1851,18 @@
 </ng-template>
 
 <ng-template #userStatusFlags let-user>
-  @if (isWaitingForUser(user) || user.fairteilerMissing || user.commentMissing || user.duplicateCategories?.length || user.duplicateTeachers?.length || (!user.user.verified && user.user.verificationMessageSentAt)) {
+  @if (isWaitingForUser(user) || user.fairteilerMissing || user.commentMissing || user.duplicateCategories?.length || user.duplicateTeachers?.length || (!user.user.verified && (user.user.verificationMessageSentAt || user.user.verificationAllowedAt))) {
     <span class="user-status-flags">
       @if (isWaitingForUser(user)) {
         <span class="user-progress__badge user-progress__badge--waiting" [attr.title]="i18n.t('admin.waitingForUserUntil').replace('{0}', (user.waitingForUserUntil | zurichDateTime: 'date'))"
           ><i class="pi pi-clock" aria-hidden="true"></i> {{ i18n.t('admin.waitingForUser') }} · {{ user.waitingForUserUntil | zurichDateTime: 'date' }}</span
         >
       }
-      @if (!user.user.verified && user.user.verificationMessageSentAt) {
+      @if (!user.user.verified && user.verificationBooking && user.verificationBooking.attended !== false) {
+        <span class="user-progress__badge user-progress__badge--message-sent"><i class="pi pi-calendar" aria-hidden="true"></i> {{ i18n.t('admin.verificationBookedBadge') }} · {{ user.verificationBooking.startDateTime | zurichDateTime: 'date' }}</span>
+      } @else if (!user.user.verified && user.user.verificationAllowedAt) {
+        <span class="user-progress__badge user-progress__badge--message-sent"><i class="pi pi-verified" aria-hidden="true"></i> {{ i18n.t('admin.verificationAllowedBadge') }}</span>
+      } @else if (!user.user.verified && user.user.verificationMessageSentAt) {
         <span class="user-progress__badge user-progress__badge--message-sent">{{ i18n.t('admin.verificationMessageSent') }} ✅</span>
       }
       @if (user.fairteilerMissing) {
@@ -1856,6 +1927,40 @@
         <dt>{{ i18n.t('admin.verificationMessageSent') }}</dt>
         <dd><ng-container *ngTemplateOutlet="verificationMessageToggle; context: { $implicit: user }"></ng-container></dd>
       </div>
+      @if (verificationsEnabledSaved() && !user.user.verified) {
+        <div class="kv-list__row">
+          <dt>{{ i18n.t('admin.verificationAllowed') }}</dt>
+          <dd>
+            <label class="filter-toggle admin-verification-message-toggle" [attr.title]="!user.readyToVerify && !user.user.verificationAllowedAt ? i18n.t('admin.verificationAllowedNotReady') : null">
+              <p-checkbox
+                [binary]="true"
+                [disabled]="!user.readyToVerify && !user.user.verificationAllowedAt"
+                [ngModel]="!!user.user.verificationAllowedAt"
+                (onChange)="setVerificationAllowed(user, $event.checked)"
+              ></p-checkbox>
+              <span>
+                @if (user.user.verificationAllowedAt) {
+                  {{ i18n.t('admin.verificationAllowedOn') }} {{ user.user.verificationAllowedAt | zurichDateTime }}
+                } @else if (user.readyToVerify) {
+                  {{ i18n.t('admin.verificationAllowedRelease') }}
+                } @else {
+                  {{ i18n.t('admin.verificationAllowedNotReady') }}
+                }
+              </span>
+            </label>
+          </dd>
+        </div>
+      }
+      @if (user.verificationBooking; as booking) {
+        <div class="kv-list__row">
+          <dt>{{ i18n.t('admin.verificationDate') }}</dt>
+          <dd>
+            {{ i18n.t('myBookings.dateTime').replace('{date}', booking.startDateTime | zurichDateTime: 'date').replace('{time}', booking.startDateTime | zurichDateTime: 'time') }}
+            @if (booking.attended === true) { <p-tag severity="success" [value]="i18n.t('adminVerifications.attended')"></p-tag> }
+            @if (booking.attended === false) { <p-tag severity="warn" [value]="i18n.t('adminVerifications.missed')"></p-tag> }
+          </dd>
+        </div>
+      }
       <div class="kv-list__row">
         <dt>{{ i18n.t('admin.lastLoginAt') }}</dt>
         <dd>{{ relativeTime(user.user.lastLoginAt) }}</dd>

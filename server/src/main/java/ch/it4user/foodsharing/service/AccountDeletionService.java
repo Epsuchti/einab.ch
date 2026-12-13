@@ -130,6 +130,7 @@ public class AccountDeletionService {
 
         // Notes of the EinAb-Gebenden about this person, and everything only needed to reach or sign in the person.
         execute("delete from BookingComment c where c.bookingUser = :user", "user", user);
+        execute("delete from VerificationBooking b where b.user = :user", "user", user);
         execute("delete from BookingCancellation c where c.bookingUser = :user", "user", user);
         execute("delete from NotificationSubscription n where n.user = :user", "user", user);
         execute("delete from UserRefreshJob j where j.user = :user", "user", user);
@@ -168,6 +169,7 @@ public class AccountDeletionService {
         user.setLastVerifiedAt(null);
         user.setLastLoginAt(null);
         user.setVerificationMessageSentAt(null);
+        user.setVerificationAllowedAt(null);
         user.setCanGiveEinAbs(false);
         user.setCanManageUsers(false);
         user.setCanUseAutomations(false);

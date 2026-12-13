@@ -116,8 +116,10 @@ public class AdminController implements AdminApi {
     private final FoodsharingMetricsService metricsService;
     private final ch.it4user.foodsharing.service.FoodsharingClient foodsharingClient;
     private final NewcomerProgressService newcomerProgressService;
+    private final ch.it4user.foodsharing.service.VerificationService verificationService;
 
     public AdminController(AdminService adminService,
+                           ch.it4user.foodsharing.service.VerificationService verificationService,
                            ApiModelMapper mapper,
                            FoodsharingPickupAutomationService foodsharingPickupAutomationService,
                            CurrentActorService currentActorService,
@@ -137,6 +139,7 @@ public class AdminController implements AdminApi {
         this.storeInfoService = storeInfoService;
         this.messageTelegramService = messageTelegramService;
         this.adminService = adminService;
+        this.verificationService = verificationService;
         this.mapper = mapper;
         this.foodsharingPickupAutomationService = foodsharingPickupAutomationService;
         this.currentActorService = currentActorService;
@@ -204,8 +207,7 @@ public class AdminController implements AdminApi {
         int resolvedSize = size == null ? 50 : size;
         boolean resolvedThreePickupsOnly = threePickupsOnly != null && threePickupsOnly;
         boolean resolvedActiveOnly = activeOnly == null || activeOnly;
-        return ResponseEntity.ok(mapper.toAdminBookingUserPageResponse(
-                adminService.getUsers(
+        AdminService.AdminUsersView view = adminService.getUsers(
                         bezirkSlug,
                         search,
                         Boolean.TRUE.equals(unassigned),
@@ -220,7 +222,20 @@ public class AdminController implements AdminApi {
                         Boolean.TRUE.equals(openTodosOnly),
                         Boolean.TRUE.equals(problemsOnly),
                         verifiedFrom,
-                        verifiedTo)));
+                        verifiedTo);
+        AdminBookingUserPageResponse response = mapper.toAdminBookingUserPageResponse(view);
+        var verificationBookings = verificationService.latestBookings(view.users().getContent());
+        response.getUsers().forEach(user -> {
+            var booking = verificationBookings.get(user.getUser().getId());
+            if (booking != null) {
+                user.setVerificationBooking(new ch.it4user.foodsharing.openapi.model.VerificationBookingSummary()
+                        .verificationId(booking.getVerification().getId())
+                        .startDateTime(booking.getVerification().getStartDateTime().atOffset(java.time.ZoneOffset.UTC))
+                        .location(booking.getVerification().getLocation())
+                        .attended(booking.getAttended()));
+            }
+        });
+        return ResponseEntity.ok(response);
     }
 
     @Override
@@ -432,6 +447,14 @@ public class AdminController implements AdminApi {
                         updateBezirkRequest.getInfoMarkdown(),
                         updateBezirkRequest.getInfoMarkdownEn(),
                         updateBezirkRequest.getInfoMarkdownGws());
+        if (updateBezirkRequest.getVerificationsEnabled() != null || updateBezirkRequest.getVerificationDescription() != null
+                || updateBezirkRequest.getVerificationDescriptionEn() != null || updateBezirkRequest.getVerificationDescriptionGws() != null) {
+            bezirk = bezirkService.updateVerificationSettings(bezirkSlug,
+                    updateBezirkRequest.getVerificationsEnabled(),
+                    updateBezirkRequest.getVerificationDescription(),
+                    updateBezirkRequest.getVerificationDescriptionEn(),
+                    updateBezirkRequest.getVerificationDescriptionGws());
+        }
         return ResponseEntity.ok(mapper.toAdminBezirkResponse(bezirk, messageConnectionService.status(bezirk),
                 foodsharingClient.hasUserInfoSource(bezirk)));
     }
