@@ -2,6 +2,7 @@ package ch.it4user.foodsharing.repository;
 
 import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.Verification;
+import ch.it4user.foodsharing.domain.entity.VerificationImage;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
@@ -23,4 +24,6 @@ public interface VerificationRepository extends JpaRepository<Verification, UUID
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Verification v where v.id = :id and v.bezirk = :bezirk")
     Optional<Verification> findForUpdateByIdAndBezirk(UUID id, Bezirk bezirk);
+
+    boolean existsByLocationImage(VerificationImage locationImage);
 }

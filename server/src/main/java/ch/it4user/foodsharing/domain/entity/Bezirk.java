@@ -10,6 +10,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import java.util.HashSet;
 import java.util.Set;
+import ch.it4user.foodsharing.domain.enumtype.CleaningStoreInvite;
 import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import lombok.Getter;
@@ -103,14 +104,60 @@ public class Bezirk extends BaseEntity {
     @Column(name = "verification_description_gws", length = 32600)
     private String verificationDescriptionGws;
 
+    /** Send a message when an admin releases someone for the verification. */
+    @Column(name = "verification_allowed_message_enabled", nullable = false)
+    private boolean verificationAllowedMessageEnabled = true;
+
+    /** Own text for that message (Markdown); empty uses the app's standard text. German, also the fallback. */
+    @Column(name = "verification_allowed_message", length = 32600)
+    private String verificationAllowedMessage;
+
+    @Column(name = "verification_allowed_message_en", length = 32600)
+    private String verificationAllowedMessageEn;
+
+    @Column(name = "verification_allowed_message_gws", length = 32600)
+    private String verificationAllowedMessageGws;
+
+    /** Send a message when someone is verified in einab.ch. */
+    @Column(name = "verified_message_enabled", nullable = false)
+    private boolean verifiedMessageEnabled = false;
+
+    /** Own text for that message (Markdown); empty uses the app's standard text. German, also the fallback. */
+    @Column(name = "verified_message", length = 32600)
+    private String verifiedMessage;
+
+    @Column(name = "verified_message_en", length = 32600)
+    private String verifiedMessageEn;
+
+    @Column(name = "verified_message_gws", length = 32600)
+    private String verifiedMessageGws;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "verification_cleaning_store_invite", nullable = false, length = 20)
+    private CleaningStoreInvite verificationCleaningStoreInvite = CleaningStoreInvite.ON_RELEASE;
+
     /** The verification description in the given language, falling back like {@link #infoMarkdown(LanguageCode)}. */
     public String verificationDescription(LanguageCode language) {
+        return localized(language, verificationDescription, verificationDescriptionEn, verificationDescriptionGws);
+    }
+
+    /** The admins' own release message in the given language; "" means the standard text. */
+    public String verificationAllowedMessage(LanguageCode language) {
+        return localized(language, verificationAllowedMessage, verificationAllowedMessageEn, verificationAllowedMessageGws);
+    }
+
+    /** The admins' own verified message in the given language; "" means the standard text. */
+    public String verifiedMessage(LanguageCode language) {
+        return localized(language, verifiedMessage, verifiedMessageEn, verifiedMessageGws);
+    }
+
+    private static String localized(LanguageCode language, String de, String en, String gws) {
         String own = switch (language == null ? LanguageCode.DE : language) {
-            case EN -> verificationDescriptionEn;
-            case GWS -> verificationDescriptionGws;
-            case DE -> verificationDescription;
+            case EN -> en;
+            case GWS -> gws;
+            case DE -> de;
         };
-        for (String candidate : new String[] {own, verificationDescription, verificationDescriptionGws, verificationDescriptionEn}) {
+        for (String candidate : new String[] {own, de, gws, en}) {
             if (candidate != null && !candidate.isBlank()) {
                 return candidate;
             }

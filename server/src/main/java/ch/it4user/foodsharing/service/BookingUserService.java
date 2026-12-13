@@ -2,6 +2,7 @@ package ch.it4user.foodsharing.service;
 
 import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.User;
+import ch.it4user.foodsharing.domain.enumtype.CleaningStoreInvite;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.repository.BezirkRepository;
 import ch.it4user.foodsharing.repository.NotificationSubscriptionRepository;
@@ -13,6 +14,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class BookingUserService {
@@ -23,15 +26,21 @@ public class BookingUserService {
     private final BezirkRepository bezirkRepository;
     private final FoodsharingClient foodsharingClient;
     private final NotificationSubscriptionRepository notificationSubscriptionRepository;
+    private final FoodsharingMessageService messageService;
+    private final MessageTemplateService messageTemplateService;
 
     public BookingUserService(UserRepository bookingUserRepository,
                               BezirkRepository bezirkRepository,
                               FoodsharingClient foodsharingClient,
-                              NotificationSubscriptionRepository notificationSubscriptionRepository) {
+                              NotificationSubscriptionRepository notificationSubscriptionRepository,
+                              FoodsharingMessageService messageService,
+                              MessageTemplateService messageTemplateService) {
         this.bookingUserRepository = bookingUserRepository;
         this.bezirkRepository = bezirkRepository;
         this.foodsharingClient = foodsharingClient;
         this.notificationSubscriptionRepository = notificationSubscriptionRepository;
+        this.messageService = messageService;
+        this.messageTemplateService = messageTemplateService;
     }
 
     @Transactional
@@ -103,13 +112,67 @@ public class BookingUserService {
         return bookingUser;
     }
 
+    /**
+     * Verifies the user in einab.ch (admin action or attended verification date). The first time, the Bezirk's
+     * settings decide whether the person gets the verified message and joins the cleaning store team. That also holds
+     * when a Foodsharing sync had already set the flag, so a later "Erschienen" still sends the message.
+     */
     @Transactional
     public User verify(UUID bookingUserId) {
         User bookingUser = bookingUserRepository.findWithBezirkById(bookingUserId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.BOOKING_USER_NOT_FOUND));
         bookingUser.setVerified(true);
         notificationSubscriptionRepository.deactivateByUser(bookingUser);
+        if (bookingUser.getVerifiedNotifiedAt() == null) {
+            bookingUser.setVerifiedNotifiedAt(Instant.now());
+            onVerified(bookingUser);
+        }
         return bookingUser;
+    }
+
+    /**
+     * The Bezirk's actions for a newly verified person. They reach Foodsharing, which a rollback cannot undo, so they
+     * run once the verification is saved.
+     */
+    private void onVerified(User user) {
+        Bezirk bezirk = user.getBezirk();
+        if (bezirk == null) {
+            return;
+        }
+        boolean invite = bezirk.getVerificationCleaningStoreInvite() == CleaningStoreInvite.ON_VERIFIED;
+        boolean message = bezirk.isVerifiedMessageEnabled();
+        if (!invite && !message) {
+            return;
+        }
+        LanguageCode language = user.getPreferredLanguage() == null ? LanguageCode.DE : user.getPreferredLanguage();
+        String subject = messageTemplateService.verifiedSubject(language);
+        String body = messageTemplateService.verifiedBody(language, user, bezirk.verifiedMessage(language));
+        String foodsharingId = user.getFoodsharingId();
+        afterCommit(() -> {
+            if (invite) {
+                log.info("Cleaning store team for verified user {}: {}", foodsharingId, addToCleaningStoreTeam(user));
+            }
+            if (message) {
+                try {
+                    messageService.send(foodsharingId, subject, body);
+                } catch (RuntimeException ex) {
+                    log.warn("Could not send the verified message to Foodsharing user {}: {}", foodsharingId, ex.getMessage());
+                }
+            }
+        });
+    }
+
+    private static void afterCommit(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            action.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
     }
 
     /**
@@ -126,7 +189,30 @@ public class BookingUserService {
     /** Outcome of adding a person to the team of the Bezirk's cleaning store. */
     public enum CleaningStoreTeam { ADDED, ALREADY_MEMBER, FAILED, NOT_CONFIGURED, SKIPPED }
 
-    public record VerificationMessageSentResult(User user, CleaningStoreTeam cleaningStoreTeam) {}
+    /** {@code messageSent}: whether the person got a message from this action (only the release reports it). */
+    public record VerificationMessageSentResult(User user, CleaningStoreTeam cleaningStoreTeam, boolean messageSent) {
+
+        public VerificationMessageSentResult(User user, CleaningStoreTeam cleaningStoreTeam) {
+            this(user, cleaningStoreTeam, false);
+        }
+
+        public VerificationMessageSentResult withMessageSent() {
+            return new VerificationMessageSentResult(user, cleaningStoreTeam, true);
+        }
+    }
+
+    /**
+     * Release without a message (the Bezirk switched it off): no "message sent" mark, but with ON_RELEASE the person
+     * still joins the cleaning store team.
+     */
+    @Transactional
+    public CleaningStoreTeam inviteOnRelease(User user) {
+        Bezirk bezirk = user.getBezirk();
+        if (bezirk == null || bezirk.getVerificationCleaningStoreInvite() != CleaningStoreInvite.ON_RELEASE) {
+            return CleaningStoreTeam.SKIPPED;
+        }
+        return addToCleaningStoreTeam(user);
+    }
 
     /**
      * Marks (or unmarks) that an admin sent the user a message about the verification. When newly marked, the person
@@ -145,6 +231,10 @@ public class BookingUserService {
             return new VerificationMessageSentResult(bookingUser, CleaningStoreTeam.SKIPPED);
         }
         bookingUser.setVerificationMessageSentAt(Instant.now());
+        Bezirk bezirk = bookingUser.getBezirk();
+        if (bezirk != null && bezirk.getVerificationCleaningStoreInvite() != CleaningStoreInvite.ON_RELEASE) {
+            return new VerificationMessageSentResult(bookingUser, CleaningStoreTeam.SKIPPED);
+        }
         return new VerificationMessageSentResult(bookingUser, addToCleaningStoreTeam(bookingUser));
     }
 

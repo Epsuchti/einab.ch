@@ -1,0 +1,27 @@
+databaseChangeLog:
+  - changeSet:
+      id: 072-admin-documents
+      author: claude
+      changes:
+        # Internal documents for admins (how-tos, templates, checklists): a title and Markdown content. Shared by all
+        # admins, whatever their Bezirk.
+        - createTable:
+            tableName: admin_documents
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: title, type: VARCHAR(200), constraints: {nullable: false}}
+              - column: {name: content, type: VARCHAR(32600)}
+              - column: {name: created_by_id, type: UUID, constraints: {foreignKeyName: fk_admin_documents_created_by, references: users(id)}}
+              - column: {name: updated_by_id, type: UUID, constraints: {foreignKeyName: fk_admin_documents_updated_by, references: users(id)}}
+  - changeSet:
+      id: 072-admin-documents-share-token
+      author: claude
+      changes:
+        # Secret token of the public read-only link (/dokument/{token}); null while the document is not shared.
+        - addColumn:
+            tableName: admin_documents
+            columns:
+              - column: {name: share_token, type: VARCHAR(64), constraints: {unique: true, uniqueConstraintName: uk_admin_documents_share_token}}

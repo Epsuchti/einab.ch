@@ -19,6 +19,39 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '92',
+    createdAt: '2026-12-13T21:40:00+01:00',
+    changes: {
+      de: [
+        'Verifikationstermine zeigen jetzt einen Link zur Karte, eine Beschreibung, wie man den Ort findet, und ein Bild vom Ort.',
+        'Tippe auf das Bild, um es gross anzusehen.',
+        'Admins übernehmen beim neuen Termin automatisch den Ort vom letzten Termin.',
+        'In den Verifikations-Einstellungen des Bezirks könnt ihr die Nachricht bei der Freigabe selbst schreiben oder ausschalten.',
+        'Neu gibt es eine Nachricht, wenn jemand in einab.ch verifiziert wird. Ihr schaltet sie ein und schreibt sie selbst.',
+        'Ihr wählt, wann Personen in den Reinigungs-Betrieb eingeladen werden: bei der Freigabe, bei der Verifizierung oder nie.',
+        'Im Admin-Bereich gibt es neu «Dokumente»: interne Anleitungen und Vorlagen, die alle Admins lesen und bearbeiten. Mit einem Link könnt ihr ein Dokument auch anderen zum Lesen schicken.'
+      ],
+      en: [
+        'Verification dates now show a map link, a description of how to find the place and a picture of it.',
+        'Tap the picture to see it large.',
+        'For a new date, admins start with the place of the last date.',
+        'In the Bezirk verification settings you can write your own release message or switch it off.',
+        'New: a message when someone is verified in einab.ch. You switch it on and write it yourselves.',
+        'You choose when people are invited to the cleaning store: on release, on verification or never.',
+        'The admin area has a new “Documents” tab: internal how-tos and templates that all admins read and edit. With a link you can also send a document to others to read.'
+      ],
+      gws: [
+        'Verifikationstermin zeigend jetzt en Link zur Charte, e Beschriibig, wie mer de Ort findet, und es Bild vom Ort.',
+        'Tipp ufs Bild, zum s gross aaluege.',
+        'Admins übernähnd bim neue Termin automatisch de Ort vom letschte Termin.',
+        'I de Verifikations-Iistellige vom Bezirk chönd ihr d Nachricht bi de Freigab sälber schriibe oder abstelle.',
+        'Neu gits e Nachricht, wänn öpper i einab.ch verifiziert wird. Ihr stelled si ii und schriibed si sälber.',
+        'Ihr wähled, wänn Persone in Reinigungs-Betrieb iiglade werded: bi de Freigab, bi de Verifizierig oder nie.',
+        'Im Admin-Bereich gits neu «Dokument»: interni Aaleitige und Vorlage, wo alli Admins läsed und bearbeited. Mit eme Link chönd ihr es Dokument au anderne zum Läse schicke.'
+      ]
+    }
+  },
+  {
     version: '91',
     createdAt: '2026-12-13T07:17:00+01:00',
     changes: {

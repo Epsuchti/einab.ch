@@ -5,12 +5,13 @@ import { TagModule } from 'primeng/tag';
 import { VerificationResponse } from '../../api';
 import { I18nService } from '../../core/i18n.service';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
+import { VerificationLocationComponent } from './verification-location.component';
 
 /** One verification date, as a card to book (Freie Verifikationen) or as the user's own booking (Meine Buchungen). */
 @Component({
   selector: 'app-verification-date-card',
   standalone: true,
-  imports: [ButtonModule, TagModule, ZurichDateTimePipe],
+  imports: [ButtonModule, TagModule, ZurichDateTimePipe, VerificationLocationComponent],
   templateUrl: './verification-date-card.component.html',
   styleUrl: './verification-date-card.component.scss'
 })

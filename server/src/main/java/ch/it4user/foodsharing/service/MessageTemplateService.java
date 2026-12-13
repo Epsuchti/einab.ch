@@ -72,12 +72,44 @@ public class MessageTemplateService {
         return message(language, "message.verification-allowed.subject");
     }
 
-    public String verificationAllowedBody(LanguageCode language, User user, String verificationsUrl) {
+    /**
+     * The release message. {@code ownText} is the Bezirk's own text (Markdown, may use {name} and {link}); when it is
+     * empty the standard text is used. The link to the verification dates is added unless the own text places it.
+     */
+    public String verificationAllowedBody(LanguageCode language, User user, String verificationsUrl, String ownText) {
+        String link = message(language, "message.verification-allowed.link", verificationsUrl);
+        if (ownText != null && !ownText.isBlank()) {
+            String text = fillPlaceholders(ownText.strip(), user, verificationsUrl);
+            return ownText.contains("{link}")
+                    ? String.join("\n\n", text, generalFooter(language))
+                    : String.join("\n\n", text, link, generalFooter(language));
+        }
         return String.join("\n\n",
                 message(language, "message.greeting.named", user.getName()),
                 message(language, "message.verification-allowed.intro"),
-                message(language, "message.verification-allowed.link", verificationsUrl),
+                link,
                 generalFooter(language));
+    }
+
+    public String verifiedSubject(LanguageCode language) {
+        return message(language, "message.verified.subject");
+    }
+
+    /** The verified message: the Bezirk's own text (Markdown, may use {name}) or the standard text. */
+    public String verifiedBody(LanguageCode language, User user, String ownText) {
+        if (ownText != null && !ownText.isBlank()) {
+            return String.join("\n\n", fillPlaceholders(ownText.strip(), user, null), generalFooter(language));
+        }
+        return String.join("\n\n",
+                message(language, "message.greeting.named", user.getName()),
+                message(language, "message.verified.intro"),
+                generalFooter(language));
+    }
+
+    private static String fillPlaceholders(String text, User user, String link) {
+        String name = user.getName() == null ? "" : user.getName();
+        String filled = text.replace("{name}", name);
+        return link == null ? filled : filled.replace("{link}", link);
     }
 
     public String einAbUpdatedSubject(LanguageCode language) {

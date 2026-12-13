@@ -1,0 +1,129 @@
+<section class="admin-documents" [class.admin-documents--document-open]="showingDocument()">
+  <div class="admin-documents__head">
+    <p class="admin-documents__intro">{{ i18n.t('adminDocuments.intro') }}</p>
+    <button pButton type="button" icon="pi pi-plus" [label]="i18n.t('adminDocuments.create')" (click)="startCreate()"></button>
+  </div>
+
+  <div class="admin-documents__layout">
+    <aside class="admin-documents__list" [attr.aria-label]="i18n.t('adminDocuments.listLabel')">
+      <span class="p-input-icon-left admin-documents__search">
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <input pInputText type="search" [placeholder]="i18n.t('adminDocuments.search')" [attr.aria-label]="i18n.t('adminDocuments.search')" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+      </span>
+      @if (loading()) {
+        <div class="admin-documents__items" appSkeletonRegion>
+          @for (row of [0, 1, 2]; track row) {
+            <app-skeleton height="3rem" />
+          }
+        </div>
+      } @else if (!documents().length) {
+        <p class="admin-documents__empty">{{ i18n.t('adminDocuments.empty') }}</p>
+      } @else if (!filtered().length) {
+        <p class="admin-documents__empty">{{ i18n.t('adminDocuments.noMatch') }}</p>
+      } @else {
+        <ul class="admin-documents__items">
+          @for (document of filtered(); track document.id) {
+            <li>
+              <button type="button" class="admin-documents__item" [class.is-active]="document.id === selectedId() && mode() !== 'create'" [attr.aria-current]="document.id === selectedId() ? 'true' : null" (click)="open(document)">
+                <i class="pi pi-file" aria-hidden="true"></i>
+                <span class="admin-documents__item-text">
+                  <strong>{{ document.title }}</strong>
+                  <small>{{ i18n.t('adminDocuments.updatedAt').replace('{date}', document.updatedAt | zurichDateTime: 'date') }}</small>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </aside>
+
+    <article class="admin-documents__document">
+      @if (editing()) {
+        <form class="stack-form admin-documents__form" (ngSubmit)="save()">
+          <button type="button" class="admin-documents__back" (click)="cancelEdit()"><i class="pi pi-arrow-left" aria-hidden="true"></i>{{ i18n.t('adminDocuments.backToList') }}</button>
+          <h3>{{ i18n.t(mode() === 'create' ? 'adminDocuments.create' : 'adminDocuments.editTitle') }}</h3>
+          <label>
+            {{ i18n.t('adminDocuments.title') }}
+            <input pInputText name="documentTitle" [maxlength]="maxTitleLength" [attr.aria-invalid]="submitted() && !draftTitle().trim() ? 'true' : null" [ngModel]="draftTitle()" (ngModelChange)="draftTitle.set($event)" />
+            @if (submitted() && !draftTitle().trim()) {
+              <small class="field-error" role="alert">{{ i18n.t('adminDocuments.titleRequired') }}</small>
+            }
+          </label>
+          <div class="admin-documents__editor-head">
+            <span class="admin-documents__label" id="document-content-label">{{ i18n.t('adminDocuments.content') }}</span>
+            <div class="segmented" role="group" [attr.aria-label]="i18n.t('adminDocuments.content')">
+              <button type="button" class="segmented__item" [class.is-active]="!preview()" [attr.aria-pressed]="!preview()" (click)="preview.set(false)"><i class="pi pi-pencil" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.edit') }}</button>
+              <button type="button" class="segmented__item" [class.is-active]="preview()" [attr.aria-pressed]="preview()" (click)="preview.set(true)"><i class="pi pi-eye" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.preview') }}</button>
+            </div>
+          </div>
+          @if (preview()) {
+            <div class="admin-documents__preview">
+              @if (draftContent().trim()) {
+                <app-markdown-view [markdown]="draftContent()" />
+              } @else {
+                <p class="admin-documents__empty">{{ i18n.t('adminDocuments.noContent') }}</p>
+              }
+            </div>
+          } @else {
+            <textarea pTextarea name="documentContent" class="admin-documents__textarea" aria-labelledby="document-content-label" rows="18" spellcheck="true" [maxlength]="maxContentLength" [placeholder]="i18n.t('adminDocuments.contentPlaceholder')" [ngModel]="draftContent()" (ngModelChange)="draftContent.set($event)"></textarea>
+          }
+          <small class="admin-documents__hint">{{ i18n.t('adminDocuments.markdownHint') }}</small>
+          <div class="dialog-actions admin-sticky-actions">
+            <button pButton type="button" severity="secondary" [outlined]="true" [label]="i18n.t('common.cancel')" (click)="cancelEdit()"></button>
+            <button pButton type="submit" icon="pi pi-save" [label]="i18n.t('common.save')" [loading]="saving()"></button>
+          </div>
+        </form>
+      } @else if (selected(); as document) {
+        <button type="button" class="admin-documents__back" (click)="backToList()"><i class="pi pi-arrow-left" aria-hidden="true"></i>{{ i18n.t('adminDocuments.backToList') }}</button>
+        <header class="admin-documents__document-head">
+          <div>
+            <h3>{{ document.title }}</h3>
+            <small>
+              {{ i18n.t('adminDocuments.updatedAt').replace('{date}', (document.updatedAt | zurichDateTime: 'date') + ' ' + (document.updatedAt | zurichDateTime: 'time')) }}
+              @if (authorLine(document); as author) { · {{ author }} }
+            </small>
+          </div>
+          <div class="admin-documents__actions">
+            <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="i18n.t('common.edit')" (click)="startEdit()"></button>
+            <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-trash" [attr.aria-label]="i18n.t('common.delete')" [attr.title]="i18n.t('common.delete')" (click)="confirmDelete()"></button>
+          </div>
+        </header>
+        <div class="admin-documents__share" [class.is-shared]="!!document.shareToken">
+          <i class="pi" [class.pi-link]="!!document.shareToken" [class.pi-lock]="!document.shareToken" aria-hidden="true"></i>
+          @if (document.shareToken) {
+            <div class="admin-documents__share-text">
+              <strong>{{ i18n.t('adminDocuments.sharedTitle') }}</strong>
+              <small>{{ i18n.t('adminDocuments.sharedHint') }}</small>
+              <input pInputText readonly class="admin-documents__share-url" [value]="shareLink(document)" [attr.aria-label]="i18n.t('adminDocuments.link')" (focus)="$any($event.target).select()" />
+            </div>
+            <div class="admin-documents__share-actions">
+              <button pButton type="button" size="small" icon="pi pi-copy" [label]="i18n.t('adminDocuments.copyLink')" (click)="copyLink(document)"></button>
+              <button pButton type="button" size="small" severity="secondary" [text]="true" icon="pi pi-refresh" [label]="i18n.t('adminDocuments.renewLink')" [disabled]="linkBusy()" (click)="confirmRenewLink(document)"></button>
+              <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-times" [label]="i18n.t('adminDocuments.revokeLink')" [disabled]="linkBusy()" (click)="confirmRevokeLink(document)"></button>
+            </div>
+          } @else {
+            <div class="admin-documents__share-text">
+              <strong>{{ i18n.t('adminDocuments.privateTitle') }}</strong>
+              <small>{{ i18n.t('adminDocuments.privateHint') }}</small>
+            </div>
+            <div class="admin-documents__share-actions">
+              <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-link" [label]="i18n.t('adminDocuments.createLink')" [loading]="linkBusy()" (click)="createLink(document)"></button>
+            </div>
+          }
+        </div>
+        <div class="admin-documents__content">
+          @if (document.content.trim()) {
+            <app-markdown-view [markdown]="document.content" />
+          } @else {
+            <p class="admin-documents__empty">{{ i18n.t('adminDocuments.noContent') }}</p>
+          }
+        </div>
+      } @else {
+        <div class="empty-state admin-documents__placeholder">
+          <i class="pi pi-book" aria-hidden="true"></i>
+          <p>{{ i18n.t(documents().length ? 'adminDocuments.pick' : 'adminDocuments.emptyHint') }}</p>
+        </div>
+      }
+    </article>
+  </div>
+</section>

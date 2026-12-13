@@ -4,10 +4,14 @@ import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.User;
 import ch.it4user.foodsharing.domain.entity.Verification;
 import ch.it4user.foodsharing.domain.entity.VerificationBooking;
+import ch.it4user.foodsharing.domain.entity.VerificationImage;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.repository.UserRepository;
 import ch.it4user.foodsharing.repository.VerificationBookingRepository;
+import ch.it4user.foodsharing.repository.VerificationImageRepository;
 import ch.it4user.foodsharing.repository.VerificationRepository;
+import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -15,6 +19,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -35,9 +40,15 @@ public class VerificationService {
 
     static final int MAX_PARTICIPANTS = 200;
     private static final int MAX_LOCATION_LENGTH = 500;
+    private static final int MAX_LOCATION_URL_LENGTH = 1000;
+    private static final int MAX_LOCATION_DESCRIPTION_LENGTH = 2000;
+    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
+    /** Pictures uploaded but never saved with a date are removed after this time. */
+    private static final Duration UNUSED_IMAGE_GRACE = Duration.ofDays(1);
 
     private final VerificationRepository verificationRepository;
     private final VerificationBookingRepository bookingRepository;
+    private final VerificationImageRepository imageRepository;
     private final BezirkService bezirkService;
     private final UserRepository userRepository;
     private final BookingUserService bookingUserService;
@@ -49,6 +60,7 @@ public class VerificationService {
 
     public VerificationService(VerificationRepository verificationRepository,
                                VerificationBookingRepository bookingRepository,
+                               VerificationImageRepository imageRepository,
                                BezirkService bezirkService,
                                UserRepository userRepository,
                                BookingUserService bookingUserService,
@@ -59,6 +71,7 @@ public class VerificationService {
                                AppProperties appProperties) {
         this.verificationRepository = verificationRepository;
         this.bookingRepository = bookingRepository;
+        this.imageRepository = imageRepository;
         this.bezirkService = bezirkService;
         this.userRepository = userRepository;
         this.bookingUserService = bookingUserService;
@@ -91,7 +104,8 @@ public class VerificationService {
     public record AdminDate(Verification verification, List<VerificationBooking> bookings, boolean past) {
     }
 
-    public record VerificationInput(Instant startDateTime, String location, Integer maxParticipants) {
+    public record VerificationInput(Instant startDateTime, String location, String locationUrl, String locationDescription,
+                                    UUID locationImageId, Integer maxParticipants) {
     }
 
     /**
@@ -234,7 +248,10 @@ public class VerificationService {
         Bezirk bezirk = requireEnabled(bezirkService.requireActive(bezirkSlug));
         Verification verification = verificationRepository.findForUpdateByIdAndBezirk(verificationId, bezirk)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.VERIFICATION_NOT_FOUND));
+        VerificationImage previousImage = verification.getLocationImage();
         apply(verification, input, (int) bookingRepository.countByVerification(verification));
+        verificationRepository.flush();
+        deleteIfUnused(previousImage);
         return adminDate(verification);
     }
 
@@ -246,7 +263,10 @@ public class VerificationService {
         if (bookingRepository.countByVerification(verification) > 0) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.VERIFICATION_HAS_PARTICIPANTS);
         }
+        VerificationImage image = verification.getLocationImage();
         verificationRepository.delete(verification);
+        verificationRepository.flush();
+        deleteIfUnused(image);
     }
 
     @Transactional
@@ -312,8 +332,11 @@ public class VerificationService {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.NOT_READY_FOR_VERIFICATION);
         }
         user.setVerificationAllowedAt(Instant.now());
+        if (!bezirk.isVerificationAllowedMessageEnabled()) {
+            return new BookingUserService.VerificationMessageSentResult(user, bookingUserService.inviteOnRelease(user));
+        }
         sendAllowedMessage(user, bezirk);
-        return bookingUserService.setVerificationMessageSent(user.getId(), true);
+        return bookingUserService.setVerificationMessageSent(user.getId(), true).withMessageSent();
     }
 
     /** The newest verification booking of each user (for the admin user list). */
@@ -334,7 +357,68 @@ public class VerificationService {
         String url = appProperties.getFrontend().getBaseUrl() + "/bezirke/" + bezirk.getSlug() + "/verifications";
         messageService.send(user.getFoodsharingId(),
                 messageTemplateService.verificationAllowedSubject(language),
-                messageTemplateService.verificationAllowedBody(language, user, url));
+                messageTemplateService.verificationAllowedBody(language, user, url, bezirk.verificationAllowedMessage(language)));
+    }
+
+    /** Stores a location picture for the Bezirk's dates; the browser already shrank it. */
+    @Transactional
+    public VerificationImage uploadImage(String bezirkSlug, String contentType, byte[] data) {
+        Bezirk bezirk = requireEnabled(bezirkService.requireActive(bezirkSlug));
+        String type = contentType == null ? "" : contentType.trim().toLowerCase();
+        if (!IMAGE_TYPES.contains(type) || data == null || data.length == 0 || data.length > VerificationImage.MAX_BYTES
+                || !looksLike(type, data)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VERIFICATION_IMAGE_INVALID, List.of("data"));
+        }
+        imageRepository.deleteUnusedBefore(bezirk, Instant.now().minus(UNUSED_IMAGE_GRACE));
+        VerificationImage image = new VerificationImage();
+        image.setBezirk(bezirk);
+        image.setContentType(type);
+        image.setData(data);
+        return imageRepository.saveAndFlush(image);
+    }
+
+    @Transactional(readOnly = true)
+    public VerificationImage image(UUID imageId) {
+        VerificationImage image = imageRepository.findById(imageId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+        image.getData();
+        return image;
+    }
+
+    private void deleteIfUnused(VerificationImage image) {
+        if (image != null && !verificationRepository.existsByLocationImage(image)) {
+            imageRepository.delete(image);
+        }
+    }
+
+    private static boolean looksLike(String type, byte[] data) {
+        return switch (type) {
+            case "image/jpeg" -> data.length > 3 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8;
+            case "image/png" -> data.length > 8 && (data[0] & 0xFF) == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G';
+            case "image/webp" -> data.length > 12 && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+                    && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P';
+            default -> false;
+        };
+    }
+
+    private static boolean isWebLink(String value) {
+        if (value.length() > MAX_LOCATION_URL_LENGTH) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(value);
+            return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) && uri.getHost() != null;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private void apply(Verification verification, VerificationInput input, int bookedCount) {
@@ -348,6 +432,20 @@ public class VerificationService {
         if (location != null && location.length() > MAX_LOCATION_LENGTH) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("location"));
         }
+        String locationUrl = blankToNull(input.locationUrl());
+        if (locationUrl != null && !isWebLink(locationUrl)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VERIFICATION_LOCATION_URL_INVALID, List.of("locationUrl"));
+        }
+        String locationDescription = blankToNull(input.locationDescription());
+        if (locationDescription != null && locationDescription.length() > MAX_LOCATION_DESCRIPTION_LENGTH) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("locationDescription"));
+        }
+        VerificationImage locationImage = null;
+        if (input.locationImageId() != null) {
+            locationImage = imageRepository.findById(input.locationImageId())
+                    .filter(image -> image.getBezirk().getId().equals(verification.getBezirk().getId()))
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VERIFICATION_IMAGE_INVALID, List.of("locationImageId")));
+        }
         boolean timeChanged = !input.startDateTime().equals(verification.getStartDateTime());
         if (timeChanged && !input.startDateTime().isAfter(Instant.now())) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.VERIFICATION_IN_PAST);
@@ -357,6 +455,9 @@ public class VerificationService {
         }
         verification.setStartDateTime(input.startDateTime());
         verification.setLocation(location == null || location.isEmpty() ? null : location);
+        verification.setLocationUrl(locationUrl);
+        verification.setLocationDescription(locationDescription);
+        verification.setLocationImage(locationImage);
         verification.setMaxParticipants(input.maxParticipants());
     }
 

@@ -139,6 +139,16 @@ public class ApiModelMapper {
         response.setVerificationDescription(bezirk.getVerificationDescription() == null ? "" : bezirk.getVerificationDescription());
         response.setVerificationDescriptionEn(bezirk.getVerificationDescriptionEn() == null ? "" : bezirk.getVerificationDescriptionEn());
         response.setVerificationDescriptionGws(bezirk.getVerificationDescriptionGws() == null ? "" : bezirk.getVerificationDescriptionGws());
+        response.setVerificationAllowedMessageEnabled(bezirk.isVerificationAllowedMessageEnabled());
+        response.setVerificationAllowedMessage(nullToEmpty(bezirk.getVerificationAllowedMessage()));
+        response.setVerificationAllowedMessageEn(nullToEmpty(bezirk.getVerificationAllowedMessageEn()));
+        response.setVerificationAllowedMessageGws(nullToEmpty(bezirk.getVerificationAllowedMessageGws()));
+        response.setVerifiedMessageEnabled(bezirk.isVerifiedMessageEnabled());
+        response.setVerifiedMessage(nullToEmpty(bezirk.getVerifiedMessage()));
+        response.setVerifiedMessageEn(nullToEmpty(bezirk.getVerifiedMessageEn()));
+        response.setVerifiedMessageGws(nullToEmpty(bezirk.getVerifiedMessageGws()));
+        response.setVerificationCleaningStoreInvite(ch.it4user.foodsharing.openapi.model.CleaningStoreInvite.fromValue(
+                bezirk.getVerificationCleaningStoreInvite().name()));
         return response;
     }
 
@@ -712,5 +722,9 @@ public class ApiModelMapper {
         user.setLastActivityAt(progress.lastActivityAt().atOffset(ZoneOffset.UTC));
         user.setStalled(progress.stalled());
         return user;
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 }
