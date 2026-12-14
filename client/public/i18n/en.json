@@ -1985,7 +1985,7 @@
   "admin.verificationSettings.verifiedMessage.enabled": "Send a message when someone is verified in einab.ch",
   "admin.verificationSettings.verifiedMessage.text": "Own text",
   "admin.verificationSettings.verifiedMessage.placeholder": "Hello {name}\n\nWelcome to foodsharing! …",
-  "admin.verificationSettings.verifiedMessage.hint": "Markdown. {name} becomes the person's name. We send it when you verify someone or mark them “Attended” at a date. Leave empty for the standard text.",
+  "admin.verificationSettings.verifiedMessage.hint": "Markdown. {name} becomes the person's name. We send it when you verify someone or mark them “Attended” at a date, and when we see a verification on foodsharing.network from the last 3 months (once per person). Leave empty for the standard text.",
   "admin.verificationSettings.verifiedMessage.off": "People who are verified get no message.",
   "admin.verificationSettings.standardText": "No own text: we send the app's standard text.",
   "admin.verificationSettings.cleaningStore.title": "Invite to the cleaning store",

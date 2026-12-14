@@ -1985,7 +1985,7 @@
   "admin.verificationSettings.verifiedMessage.enabled": "Nachricht schicke, wänn öpper i einab.ch verifiziert wird",
   "admin.verificationSettings.verifiedMessage.text": "Eigete Text",
   "admin.verificationSettings.verifiedMessage.placeholder": "Hoi {name}\n\nWillkomme bi foodsharing! …",
-  "admin.verificationSettings.verifiedMessage.hint": "Markdown. {name} wird dur de Name ersetzt. Mir schicked d Nachricht, wänn ihr öpper verifizieret oder bi me Termin «Erschiene» iitraged. Leer laa für de Standardtext.",
+  "admin.verificationSettings.verifiedMessage.hint": "Markdown. {name} wird dur de Name ersetzt. Mir schicked d Nachricht, wänn ihr öpper verifizieret oder bi me Termin «Erschiene» iitraged, und wänn mir e Verifizierig uf foodsharing.network us de letschte 3 Mönet gsehnd (jedi Person nume eimal). Leer laa für de Standardtext.",
   "admin.verificationSettings.verifiedMessage.off": "Wer verifiziert wird, überchunnt kei Nachricht.",
   "admin.verificationSettings.standardText": "Kei eigete Text: Mir schicked de Standardtext vo de App.",
   "admin.verificationSettings.cleaningStore.title": "Iiladig in Reinigungs-Betrieb",
