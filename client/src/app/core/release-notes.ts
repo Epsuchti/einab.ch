@@ -19,6 +19,21 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '97',
+    createdAt: '2026-12-14T16:32:00+01:00',
+    changes: {
+      de: [
+        'Bei «Was Neulinge jetzt brauchen» steht «Gibst du bereits» nur noch, wenn du in dieser Kategorie eine kommende EinAb anbietest. Vergangene EinAbs zählen nicht mehr.'
+      ],
+      en: [
+        'Under «What newcomers need now», «You already give these» only shows when you have an upcoming EinAb in that category. Past EinAbs no longer count.'
+      ],
+      gws: [
+        'Bi «Was Neulinge jetzt bruuched» staht «Gisch du scho» nur no, wenn du i dere Kategorie e chömmendi EinAb aabüütsch. Vergangeni EinAbs zälled nümm.'
+      ]
+    }
+  },
+  {
     version: '96',
     createdAt: '2026-12-14T14:00:00+01:00',
     changes: {
