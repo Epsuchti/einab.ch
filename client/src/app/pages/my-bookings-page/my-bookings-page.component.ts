@@ -3,7 +3,8 @@ import { Component, OnInit, computed, inject, signal, viewChild } from '@angular
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
-import { BookingDetailResponse, BookingListResponse, SlotStatus, UserService } from '../../api';
+import { BookingDetailResponse, BookingListResponse, MyVerificationOverviewResponse, SlotStatus, UserService, VerificationService } from '../../api';
+import { VerificationDateCardComponent } from '../verifications-page/verification-date-card.component';
 import { resolveApiError } from '../../core/api-error';
 import { BezirkContextService } from '../../core/bezirk-context.service';
 import { downloadBookingIcs } from '../../core/booking-ics';
@@ -36,6 +37,7 @@ import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton'
     TextareaModule,
     FormsModule,
     NewcomerProgressCardComponent,
+    VerificationDateCardComponent,
   ],
   templateUrl: './my-bookings-page.component.html',
   styleUrl: './my-bookings-page.component.scss',
@@ -64,12 +66,26 @@ export class MyBookingsPageComponent implements OnInit {
   private readonly progressCard = viewChild(NewcomerProgressCardComponent);
 
   private readonly userApi = inject(UserService);
+  private readonly verificationApi = inject(VerificationService);
+  /** The verification part of "Meine Buchungen": the booked date, or a hint to book one once released. */
+  protected readonly verification = signal<MyVerificationOverviewResponse | null>(null);
+  /** Released people book verification dates, not EinAbs, so they get no link to the free EinAbs. */
+  protected readonly releasedForVerification = computed(() => {
+    const overview = this.verification();
+    return !!overview && overview.enabled && overview.allowed && !overview.verified;
+  });
+  protected readonly showVerification = computed(() => {
+    const overview = this.verification();
+    return !!overview && overview.enabled && (!!overview.booking || (overview.allowed && !overview.verified));
+  });
   protected readonly bezirkContext = inject(BezirkContextService);
   private readonly messageService = inject(MessageService);
   private readonly dateTime = new ZurichDateTimePipe();
 
   ngOnInit(): void {
     this.reload();
+    this.verificationApi.getMyVerifications({ bezirkSlug: this.bezirkContext.currentSlug(), language: this.i18n.language() })
+      .subscribe({ next: (overview) => this.verification.set(overview), error: () => this.verification.set(null) });
   }
 
   /** Opens the cancel dialog; the person has to say why they cancel, the admins see the reason. */

@@ -16,6 +16,9 @@ import ch.it4user.foodsharing.service.EinAbCreatedEvent;
 import ch.it4user.foodsharing.repository.UserRepository;
 import ch.it4user.foodsharing.repository.SlotRepository;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -32,6 +35,7 @@ public class TeacherService {
 
     static final Set<SlotStatus> BLOCKING_STATUSES =Set.of(SlotStatus.BOOKED, SlotStatus.DONE);
     static final int TEACHER_HISTORICAL_EINAB_MAX_AGE_DAYS = 90;
+    private static final ZoneId ZURICH = ZoneId.of("Europe/Zurich");
 
     private final UserRepository userRepository;
     private final EinAbRepository einAbRepository;
@@ -221,6 +225,7 @@ public class TeacherService {
         String address = privateAddress == null ? location : privateAddress;
         String generalLocation = publicGeneralLocation == null ? publicLocation : publicGeneralLocation;
         validateEinAb(category, slotCount, address, generalLocation, businessName, onlineCallLink, minimumPickupCount);
+        ensureNotDuplicate(teacher, category, startDateTime, businessName, null);
         EinAb einAb = new EinAb();
         einAb.setBezirk(bezirk);
         einAb.setTeacher(teacher);
@@ -388,6 +393,7 @@ public class TeacherService {
         String address = privateAddress == null ? location : privateAddress;
         String generalLocation = publicGeneralLocation == null ? publicLocation : publicGeneralLocation;
         validateEinAb(category, slotCount, address, generalLocation, businessName, onlineCallLink, minimumPickupCount);
+        ensureNotDuplicate(einAb.getTeacher(), category, startDateTime, businessName, einAb.getId());
         List<Slot> activeSlots = slotRepository.findAllForUpdateByEinAb(einAb).stream()
                 .filter(slot -> slot.getStatus() != SlotStatus.CANCELLED)
                 .toList();
@@ -701,6 +707,30 @@ public class TeacherService {
             }
             normalizeMinimumPickupCount(minimumPickupCount);
         }
+    }
+
+    /**
+     * A giver may hold each EinAb only once: no second one of the same category at the same store on the same
+     * (Zurich) day. Online EinAbs have no store, so for them the category and day decide.
+     */
+    private void ensureNotDuplicate(User teacher, EinAbCategory category, Instant startDateTime, String businessName, UUID ignoredEinAbId) {
+        if (teacher == null || category == null || startDateTime == null) {
+            return;
+        }
+        LocalDate day = startDateTime.atZone(ZURICH).toLocalDate();
+        Instant from = day.atStartOfDay(ZURICH).toInstant();
+        Instant to = day.plusDays(1).atStartOfDay(ZURICH).toInstant();
+        String store = isOnline(category) ? "" : normalizeStore(businessName);
+        boolean duplicate = einAbRepository.findSameDayCandidates(teacher, category, from, to).stream()
+                .filter(existing -> !existing.getId().equals(ignoredEinAbId))
+                .anyMatch(existing -> isOnline(category) || store.equals(normalizeStore(existing.getBusinessName())));
+        if (duplicate) {
+            throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.DUPLICATE_EINAB);
+        }
+    }
+
+    private static String normalizeStore(String businessName) {
+        return businessName == null ? "" : businessName.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     private boolean isOnline(EinAbCategory category) {

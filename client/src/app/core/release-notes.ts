@@ -19,6 +19,114 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '93',
+    createdAt: '2026-12-14T09:30:00+01:00',
+    changes: {
+      de: [
+        'Die Nachricht bei Verifizierung und die Einladung in den Reinigungs-Betrieb gibt es jetzt auch, wenn jemand auf foodsharing.network verifiziert wurde, solange das weniger als 3 Monate her ist.',
+        'Wer schon länger verifiziert ist, bekommt keine Nachricht.'
+      ],
+      en: [
+        'The verification message and the invite to the cleaning store now also go out when someone was verified on foodsharing.network, as long as that was less than 3 months ago.',
+        'People verified longer ago get no message.'
+      ],
+      gws: [
+        'D Nachricht bi de Verifizierig und d Iiladig in Reinigungs-Betrieb gits jetzt au, wänn öpper uf foodsharing.network verifiziert worde isch, solang das weniger als 3 Mönet her isch.',
+        'Wer scho länger verifiziert isch, überchunnt kei Nachricht.'
+      ]
+    }
+  },
+  {
+    version: '92',
+    createdAt: '2026-12-13T21:40:00+01:00',
+    changes: {
+      de: [
+        'Verifikationstermine zeigen jetzt einen Link zur Karte, eine Beschreibung, wie man den Ort findet, und ein Bild vom Ort.',
+        'Tippe auf das Bild, um es gross anzusehen.',
+        'Admins übernehmen beim neuen Termin automatisch den Ort vom letzten Termin.',
+        'In den Verifikations-Einstellungen des Bezirks könnt ihr die Nachricht bei der Freigabe selbst schreiben oder ausschalten.',
+        'Neu gibt es eine Nachricht, wenn jemand in einab.ch verifiziert wird. Ihr schaltet sie ein und schreibt sie selbst.',
+        'Ihr wählt, wann Personen in den Reinigungs-Betrieb eingeladen werden: bei der Freigabe, bei der Verifizierung oder nie.',
+        'Im Admin-Bereich gibt es neu «Dokumente»: interne Anleitungen und Vorlagen, die alle Admins lesen und bearbeiten. Mit einem Link könnt ihr ein Dokument auch anderen zum Lesen schicken.'
+      ],
+      en: [
+        'Verification dates now show a map link, a description of how to find the place and a picture of it.',
+        'Tap the picture to see it large.',
+        'For a new date, admins start with the place of the last date.',
+        'In the Bezirk verification settings you can write your own release message or switch it off.',
+        'New: a message when someone is verified in einab.ch. You switch it on and write it yourselves.',
+        'You choose when people are invited to the cleaning store: on release, on verification or never.',
+        'The admin area has a new “Documents” tab: internal how-tos and templates that all admins read and edit. With a link you can also send a document to others to read.'
+      ],
+      gws: [
+        'Verifikationstermin zeigend jetzt en Link zur Charte, e Beschriibig, wie mer de Ort findet, und es Bild vom Ort.',
+        'Tipp ufs Bild, zum s gross aaluege.',
+        'Admins übernähnd bim neue Termin automatisch de Ort vom letschte Termin.',
+        'I de Verifikations-Iistellige vom Bezirk chönd ihr d Nachricht bi de Freigab sälber schriibe oder abstelle.',
+        'Neu gits e Nachricht, wänn öpper i einab.ch verifiziert wird. Ihr stelled si ii und schriibed si sälber.',
+        'Ihr wähled, wänn Persone in Reinigungs-Betrieb iiglade werded: bi de Freigab, bi de Verifizierig oder nie.',
+        'Im Admin-Bereich gits neu «Dokument»: interni Aaleitige und Vorlage, wo alli Admins läsed und bearbeited. Mit eme Link chönd ihr es Dokument au anderne zum Läse schicke.'
+      ]
+    }
+  },
+  {
+    version: '91',
+    createdAt: '2026-12-13T07:17:00+01:00',
+    changes: {
+      de: [
+        'Teacher und Admins sehen unter «Freie EinAbs» jetzt alle freien Plätze, auch solche mit einer Mindestanzahl Abholungen.',
+        'Für Foodsaver bleibt alles wie bisher: Sie sehen nur die EinAbs, die sie auch buchen dürfen.'
+      ],
+      en: [
+        'Teachers and admins now see every free slot under «Open EinAbs», including EinAbs that require a minimum number of pickups.',
+        'Nothing changes for foodsavers: they still only see the EinAbs they are allowed to book.'
+      ],
+      gws: [
+        'Teacher und Admins gsehnd under «Freii EinAbs» jetzt alli freie Plätz, au die mit ere Mindestaazahl Abholige.',
+        'Für Foodsaver bliibt alles wie bis jetzt: Si gsehnd nur d EinAbs, wo si au chönd bueche.'
+      ]
+    }
+  },
+  {
+    version: '90',
+    createdAt: '2026-12-12T15:59:00+01:00',
+    changes: {
+      de: [
+        'Bezirke können Verifikationstermine in der App anbieten. Admins schalten das in den Einstellungen ein und schreiben eine Beschreibung für alle Termine.',
+        'Wer die EinAbs abgeschlossen hat, wird von den Admins für die Verifikation freigegeben und bekommt eine Nachricht. Danach siehst du «Freie Verifikationen» statt «Freie EinAbs» und buchst einen Termin.',
+        'Admins legen die Termine mit Ort und maximaler Anzahl Personen an und tragen danach ein, wer da war. Damit ist die Person verifiziert.'
+      ],
+      en: [
+        'Bezirke can offer verification dates in the app. Admins switch this on in the settings and write one description for all dates.',
+        'Once you have completed your EinAbs, the admins release you for the verification and you get a message. You then see «Open verifications» instead of «Open EinAbs» and book a date.',
+        'Admins create the dates with a location and a maximum number of people, and afterwards record who attended. That verifies the person.'
+      ],
+      gws: [
+        'Bezirk chönd Verifikationstermin i de App aabiete. Admins schaltet das i de Iistellige ii und schriibed e Beschriibig für alli Termin.',
+        'Wer d EinAbs abgschlosse hät, wird vo de Admins für d Verifikation freigeh und überchunt e Nachricht. Dänn gsehsch «Freii Verifikatione» statt «Freii EinAbs» und buechsch en Termin.',
+        'Admins leged d Termin mit Ort und maximaler Aazahl Persone aa und treit nachher ii, wer da gsi isch. Dänn isch d Person verifiziert.'
+      ]
+    }
+  },
+  {
+    version: '89',
+    createdAt: '2026-12-12T15:16:00+01:00',
+    changes: {
+      de: [
+        'EinAb-Geber:innen können eine bestehende EinAb im Menü mit «EinAb duplizieren» kopieren. Alle Angaben sind übernommen, nur das Datum wählst du neu.',
+        'Die gleiche EinAb (gleiche Art, gleicher Betrieb) kann pro Tag nur noch einmal erfasst werden. So entstehen keine doppelten EinAbs mehr.'
+      ],
+      en: [
+        'EinAb givers can copy an existing EinAb with «Duplicate EinAb» in its menu. All details are copied, you only choose a new date.',
+        'The same EinAb (same type, same store) can now only be created once per day, so no more double EinAbs.'
+      ],
+      gws: [
+        'EinAb-Geber:inne chönd e bestehendi EinAb im Menü mit «EinAb dupliziere» kopiere. Alli Aagabe sind übernoh, nur s Datum wählsch neu.',
+        'Di gliich EinAb (gliichi Art, gliiche Betrieb) chasch pro Tag nur no eimal erfasse. So git s kei doppleti EinAbs meh.'
+      ]
+    }
+  },
+  {
     version: '88',
     createdAt: '2026-12-10T17:09:00+01:00',
     changes: {

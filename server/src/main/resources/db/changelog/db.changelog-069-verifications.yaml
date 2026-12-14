@@ -1,0 +1,58 @@
+databaseChangeLog:
+  - changeSet:
+      id: 069-verifications
+      author: claude
+      changes:
+        # Feature flag per Bezirk: verification dates that released newcomers book in the app. Off by default.
+        - addColumn:
+            tableName: bezirke
+            columns:
+              - column: {name: verifications_enabled, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+              # Public description shown above the verification dates, per app language (German is the fallback).
+              - column: {name: verification_description, type: VARCHAR(32600)}
+              - column: {name: verification_description_en, type: VARCHAR(32600)}
+              - column: {name: verification_description_gws, type: VARCHAR(32600)}
+        # Set by an admin once the user may book a verification; NULL means not released.
+        - addColumn:
+            tableName: users
+            columns:
+              - column: {name: verification_allowed_at, type: TIMESTAMP WITH TIME ZONE}
+        - createTable:
+            tableName: verifications
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: bezirk_id, type: UUID, constraints: {nullable: false, foreignKeyName: fk_verifications_bezirk, references: bezirke(id)}}
+              - column: {name: start_date_time, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: location, type: VARCHAR(500)}
+              - column: {name: max_participants, type: INT, constraints: {nullable: false}}
+              - column: {name: created_by_id, type: UUID, constraints: {foreignKeyName: fk_verifications_created_by, references: users(id)}}
+        - createIndex:
+            tableName: verifications
+            indexName: idx_verifications_bezirk_start
+            columns:
+              - column: {name: bezirk_id}
+              - column: {name: start_date_time}
+        - createTable:
+            tableName: verification_bookings
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: verification_id, type: UUID, constraints: {nullable: false, foreignKeyName: fk_verification_bookings_verification, references: verifications(id), deleteCascade: true}}
+              - column: {name: user_id, type: UUID, constraints: {nullable: false, foreignKeyName: fk_verification_bookings_user, references: users(id), deleteCascade: true}}
+              - column: {name: booked_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              # Recorded by an admin after the date: true attended (the user is verified), false missed, NULL open.
+              - column: {name: attended, type: BOOLEAN}
+        - addUniqueConstraint:
+            tableName: verification_bookings
+            columnNames: verification_id, user_id
+            constraintName: uq_verification_bookings_verification_user
+        - createIndex:
+            tableName: verification_bookings
+            indexName: idx_verification_bookings_user
+            columns:
+              - column: {name: user_id}

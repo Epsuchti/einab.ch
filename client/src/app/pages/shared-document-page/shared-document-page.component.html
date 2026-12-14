@@ -1,0 +1,27 @@
+<main class="page shared-document">
+  @if (loading()) {
+    <article class="shared-document__card" appSkeletonRegion>
+      <app-skeleton shape="title" width="60%" height="1.8rem" />
+      <app-skeleton width="30%" />
+      <app-skeleton shape="block" height="12rem" />
+    </article>
+  } @else if (document(); as doc) {
+    <article class="shared-document__card">
+      <header class="shared-document__head">
+        <h1>{{ doc.title }}</h1>
+        <small>{{ i18n.t('adminDocuments.updatedAt').replace('{date}', doc.updatedAt | zurichDateTime: 'date') }}</small>
+      </header>
+      @if (doc.content.trim()) {
+        <app-markdown-view [markdown]="doc.content" />
+      } @else {
+        <p class="shared-document__muted">{{ i18n.t('adminDocuments.noContent') }}</p>
+      }
+    </article>
+  } @else if (missing()) {
+    <div class="empty-state shared-document__card">
+      <i class="pi pi-lock" aria-hidden="true"></i>
+      <h1>{{ i18n.t('sharedDocument.missingTitle') }}</h1>
+      <p>{{ i18n.t('sharedDocument.missingText') }}</p>
+    </div>
+  }
+</main>

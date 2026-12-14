@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="notification_color">#25834A</color>
+    <!-- Same green as the header and tab bar of the web app on phones. -->
+    <color name="system_bars_background">#1F7442</color>
 </resources>
