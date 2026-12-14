@@ -212,3 +212,6 @@ databaseChangeLog:
   - include:
       file: db.changelog-072-admin-documents.yaml
       relativeToChangelogFile: true
+  - include:
+      file: db.changelog-073-support-reply-link.yaml
+      relativeToChangelogFile: true

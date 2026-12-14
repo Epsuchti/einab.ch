@@ -447,6 +447,11 @@
   font-size: 0.8rem;
 }
 
+.support-comment--reporter .support-comment__dot {
+  background: #e3edfb;
+  color: #1f5fae;
+}
+
 .support-comment--status .support-comment__dot {
   background: var(--app-surface-muted);
   color: var(--app-text-muted);

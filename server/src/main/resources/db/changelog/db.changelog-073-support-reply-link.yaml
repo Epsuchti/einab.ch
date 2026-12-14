@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: 073-support-reply-link
+      author: claude
+      changes:
+        # Secret token for the reporter's reply page (link in the support messages). Created when the first
+        # message goes to the reporter, so older requests get one on their next message.
+        - addColumn:
+            tableName: support_requests
+            columns:
+              - column: {name: reply_token, type: VARCHAR(64), constraints: {unique: true, uniqueConstraintName: uk_support_requests_reply_token}}
+        # Entries the reporter wrote on the reply page (author_user_id stays null).
+        - addColumn:
+            tableName: support_request_comments
+            columns:
+              - column: {name: from_reporter, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}

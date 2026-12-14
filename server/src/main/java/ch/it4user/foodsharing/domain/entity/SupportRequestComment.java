@@ -15,7 +15,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** An admin's comment on a support request, optionally also sent to the person who wrote it. */
+/**
+ * An admin's comment on a support request, optionally also sent to the person who wrote it, or a reply the reporter
+ * wrote on the reply page ({@link #fromReporter}).
+ */
 @Entity
 @Table(name = "support_request_comments")
 @Getter
@@ -55,4 +58,8 @@ public class SupportRequestComment extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "reporter_message", nullable = false, length = 20)
     private SupportCommentReporterMessage reporterMessage = SupportCommentReporterMessage.NOT_SENT;
+
+    /** Written by the reporter on the reply page; {@code author} is then null and {@code authorName} the reporter's name. */
+    @Column(name = "from_reporter", nullable = false)
+    private boolean fromReporter = false;
 }

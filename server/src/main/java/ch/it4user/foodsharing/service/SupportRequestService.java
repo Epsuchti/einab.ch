@@ -44,6 +44,7 @@ public class SupportRequestService {
     private static final Logger log = LoggerFactory.getLogger(SupportRequestService.class);
     private static final int MAX_REQUESTS_PER_IP = 5;
     private static final Duration RATE_WINDOW = Duration.ofHours(1);
+    private static final java.security.SecureRandom SECURE_RANDOM = new java.security.SecureRandom();
 
     private final SupportRequestRepository supportRequestRepository;
     private final SupportRequestCommentRepository commentRepository;
@@ -118,13 +119,8 @@ public class SupportRequestService {
             return;
         }
         Bezirk bezirk = request.getBezirk();
-        List<User> admins = bezirk == null ? List.of() : userRepository.findAllByCanManageUsersTrueAndActiveTrueAndBezirk(bezirk);
-        if (admins.isEmpty()) {
-            admins = userRepository.findAllByCanManageUsersTrueAndActiveTrue();
-        }
-        String supportUrl = appProperties.getFrontend().getBaseUrl() + "/bezirke/"
-                + (bezirk != null ? bezirk.getSlug() : admins.stream().map(User::getBezirk).filter(b -> b != null && b.isActive()).map(Bezirk::getSlug).findFirst().orElse(""))
-                + "/admin?tab=support";
+        List<User> admins = bezirkAdmins(bezirk);
+        String supportUrl = supportUrl(bezirk, admins);
         for (User admin : admins) {
             if (admin.getFoodsharingId() == null || admin.getFoodsharingId().equalsIgnoreCase(request.getContactFoodsharingId())) {
                 continue;
@@ -138,6 +134,111 @@ public class SupportRequestService {
                 log.warn("Could not tell admin {} about support request {}: {}", admin.getFoodsharingId(), request.getId(), exception.getMessage());
             }
         }
+    }
+
+    /** The Bezirk's admins, or all admins when the request has no Bezirk or the Bezirk has none. */
+    private List<User> bezirkAdmins(Bezirk bezirk) {
+        List<User> admins = bezirk == null ? List.of() : userRepository.findAllByCanManageUsersTrueAndActiveTrueAndBezirk(bezirk);
+        return admins.isEmpty() ? userRepository.findAllByCanManageUsersTrueAndActiveTrue() : admins;
+    }
+
+    private String supportUrl(Bezirk bezirk, List<User> admins) {
+        return appProperties.getFrontend().getBaseUrl() + "/bezirke/"
+                + (bezirk != null ? bezirk.getSlug() : admins.stream().map(User::getBezirk).filter(b -> b != null && b.isActive()).map(Bezirk::getSlug).findFirst().orElse(""))
+                + "/admin?tab=support";
+    }
+
+    /** The reporter's view of a request on the reply page: the request and the entries the reporter got or wrote. */
+    public record ReplyThread(SupportRequest request, List<SupportRequestComment> entries) {
+        /** The request text is shown only when it was sent signed in; see {@link MessageTemplateService} for why. */
+        public boolean showRequestText() {
+            return request.getUser() != null;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public ReplyThread replyThread(String token) {
+        SupportRequest request = findByToken(token);
+        List<SupportRequestComment> entries = commentRepository.findAllForRequests(List.of(request.getId())).stream()
+                .filter(entry -> entry.isFromReporter() || entry.getReporterMessage() == SupportCommentReporterMessage.SENT)
+                .toList();
+        return new ReplyThread(loaded(request), entries);
+    }
+
+    /**
+     * Stores the reporter's reply from the reply page and tells the admins: the assignee, or the Bezirk's admins when
+     * nobody has taken the request. A done request opens again (in progress when it still has an assignee).
+     */
+    @Transactional
+    public ReplyThread reply(String token, String message, String clientIp) {
+        SupportRequest request = findByToken(token);
+        String text = trimToNull(message, 4000);
+        if (text == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("message"));
+        }
+        checkRate(clientIp);
+        SupportRequestComment reply = new SupportRequestComment();
+        reply.setSupportRequest(request);
+        reply.setAuthorName(request.getContactName() == null ? request.getContactFoodsharingId() : request.getContactName());
+        reply.setMessage(text);
+        reply.setFromReporter(true);
+        commentRepository.save(reply);
+        if (request.getStatus() == SupportRequestStatus.DONE) {
+            request.setStatus(request.getAssignee() == null ? SupportRequestStatus.OPEN : SupportRequestStatus.IN_PROGRESS);
+            request.setDoneAt(null);
+            request.setDoneByName(null);
+        }
+        eventPublisher.publishEvent(new SupportRequestReplyEvent(request.getId(), reply.getId()));
+        return replyThread(token);
+    }
+
+    /** Tells the admins about a reply. A failed message never fails the reply; it is on the support page. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(readOnly = true, propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    public void notifyAdminsOfReply(SupportRequestReplyEvent event) {
+        SupportRequest request = supportRequestRepository.findById(event.supportRequestId()).orElse(null);
+        SupportRequestComment reply = commentRepository.findById(event.commentId()).orElse(null);
+        if (request == null || reply == null) {
+            return;
+        }
+        Bezirk bezirk = request.getBezirk();
+        List<User> bezirkAdmins = bezirkAdmins(bezirk);
+        List<User> recipients = request.getAssignee() != null && request.getAssignee().isActive()
+                ? List.of(request.getAssignee()) : bezirkAdmins;
+        String supportUrl = supportUrl(bezirk, bezirkAdmins);
+        for (User admin : recipients) {
+            if (admin.getFoodsharingId() == null || admin.getFoodsharingId().equalsIgnoreCase(request.getContactFoodsharingId())) {
+                continue;
+            }
+            LanguageCode language = admin.getPreferredLanguage() == null ? LanguageCode.DE : admin.getPreferredLanguage();
+            try {
+                foodsharingMessageService.send(admin.getFoodsharingId(),
+                        messageTemplateService.supportReplySubject(language),
+                        messageTemplateService.supportReplyBody(language, request, reply.getMessage(), supportUrl));
+            } catch (RuntimeException exception) {
+                log.warn("Could not tell admin {} about the reply to support request {}: {}", admin.getFoodsharingId(), request.getId(), exception.getMessage());
+            }
+        }
+    }
+
+    private SupportRequest findByToken(String token) {
+        String value = token == null ? null : token.trim();
+        if (value == null || value.isEmpty() || value.length() > 64) {
+            throw new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND);
+        }
+        return supportRequestRepository.findByReplyToken(value)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    /** Link to the reporter's reply page; creates the request's secret token on first use. */
+    private String replyUrl(SupportRequest request) {
+        if (request.getReplyToken() == null) {
+            byte[] bytes = new byte[24];
+            SECURE_RANDOM.nextBytes(bytes);
+            request.setReplyToken(java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes));
+            supportRequestRepository.saveAndFlush(request);
+        }
+        return appProperties.getFrontend().getBaseUrl() + "/support/" + request.getReplyToken();
     }
 
     /** Counts for the support page and the menu badge. {@code mine}: open requests plus the ones in progress assigned to the admin. */
@@ -261,7 +362,7 @@ public class SupportRequestService {
     private SupportCommentReporterMessage sendToReporter(SupportRequest request, User admin, String text) {
         LanguageCode language = reporterLanguage(request);
         return send(request, messageTemplateService.supportCommentSubject(language),
-                messageTemplateService.supportCommentBody(language, request, admin.getName(), text));
+                messageTemplateService.supportCommentBody(language, request, admin.getName(), text, replyUrl(request)));
     }
 
     /**
@@ -303,7 +404,7 @@ public class SupportRequestService {
                 ? request.getAssignee().getName() : admin.getName();
         LanguageCode language = reporterLanguage(request);
         return send(request, messageTemplateService.supportStatusSubject(language, status),
-                messageTemplateService.supportStatusBody(language, request, handlerName, status));
+                messageTemplateService.supportStatusBody(language, request, handlerName, status, replyUrl(request)));
     }
 
     private static LanguageCode reporterLanguage(SupportRequest request) {
