@@ -19,8 +19,8 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    version: '98',
-    createdAt: '2026-12-14T17:35:00+01:00',
+    version: '97',
+    createdAt: '2026-12-14T16:32:00+01:00',
     changes: {
       de: [
         'Unter «Was Neulinge jetzt brauchen» siehst du jetzt, woran es liegt, wenn Neulinge keinen Platz finden: zum Beispiel ein fehlender Fairteiler-Besuch oder keine freien Plätze in ihren Kategorien.',
@@ -36,21 +36,6 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         'Under «Was Neulinge jetzt bruuched» gsehsch jetzt, a was es liit, wänn Neulinge kei Platz finded: zum Biispiel en fehlende Fairteiler-Bsuech oder kei freii Plätz i ihrne Kategorie.',
         '«So hilfsch am meischte» zeigt zerscht d EinAb, mit dere die Neulinge wieder chönd bueche. Jedi Person wird nur eimal zellt. Wänn s hilft, wird e EinAb mit Fairteiler-Bsuech vorgschlage, wo allne uf eimal hilft.',
         'Kategorie, wo du scho chömendi EinAbs häsch, werded dir det nüme vorgschlage.'
-      ]
-    }
-  },
-  {
-    version: '97',
-    createdAt: '2026-12-14T16:32:00+01:00',
-    changes: {
-      de: [
-        'Bei «Was Neulinge jetzt brauchen» steht «Gibst du bereits» nur noch, wenn du in dieser Kategorie eine kommende EinAb anbietest. Vergangene EinAbs zählen nicht mehr.'
-      ],
-      en: [
-        'Under «What newcomers need now», «You already give these» only shows when you have an upcoming EinAb in that category. Past EinAbs no longer count.'
-      ],
-      gws: [
-        'Bi «Was Neulinge jetzt bruuched» staht «Gisch du scho» nur no, wenn du i dere Kategorie e chömmendi EinAb aabüütsch. Vergangeni EinAbs zälled nümm.'
       ]
     }
   },
