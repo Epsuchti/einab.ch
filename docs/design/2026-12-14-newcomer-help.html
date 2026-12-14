@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Was Neulinge jetzt brauchen (2026-12-14)</title>
+<style>
+  /* Tokens copied from client/src/styles.scss (:root). */
+  :root {
+    --app-canvas: #f5f8f4; --app-surface: #ffffff; --app-surface-muted: #f7faf7; --app-surface-strong: #edf5ee;
+    --app-border: #dce7dd; --app-border-strong: #c7d8c9; --app-text: #183126; --app-text-muted: #627167;
+    --app-primary: #25834a; --app-primary-strong: #195d35; --app-primary-soft: #e3f3e6;
+    --app-info: #1c6f91; --app-warning: #9a5a12; --app-danger: #b53c35;
+    --app-radius-sm: 0.625rem; --app-radius: 0.875rem; --app-radius-lg: 1.125rem;
+    --app-shadow: 0 12px 32px rgb(23 49 38 / 0.07);
+    --btn-text: #ffffff;
+  }
+  /* Exploration only: the product has no dark mode (darkModeSelector: 'none'). */
+  body.dark {
+    --app-canvas: #0f1a14; --app-surface: #16241c; --app-surface-muted: #1b2b22; --app-surface-strong: #203429;
+    --app-border: #2c4034; --app-border-strong: #3a5445; --app-text: #e6f0e9; --app-text-muted: #9db0a3;
+    --app-primary: #4cc07a; --app-primary-strong: #7ad79c; --app-primary-soft: #1d3a28;
+    --app-danger: #f0857d; --app-warning: #e0a458; --app-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+    --btn-text: #0f1a14;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--app-canvas); color: var(--app-text);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 0.975rem; line-height: 1.5;
+  }
+  p { margin: 0; }
+  :focus-visible { outline: 3px solid rgb(37 131 74 / 0.4); outline-offset: 2px; }
+
+  /* Mockup controls */
+  .ctl { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--app-border); background: var(--app-surface); position: sticky; top: 0; z-index: 2; }
+  .ctl fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin: 0; padding: 0; border: 0; }
+  .ctl legend { float: left; margin-right: 0.35rem; padding: 0; color: var(--app-text-muted); font-size: 0.7rem; font-weight: 750; letter-spacing: 0.055em; text-transform: uppercase; }
+  .ctl button { padding: 0.3rem 0.6rem; border: 1px solid var(--app-border-strong); border-radius: 999px; background: var(--app-surface); color: var(--app-text); font: inherit; font-size: 0.82rem; cursor: pointer; }
+  .ctl button[aria-pressed="true"] { border-color: var(--app-primary); background: var(--app-primary); color: var(--btn-text); font-weight: 700; }
+  .note { max-width: 46rem; margin: 0.9rem auto 0; padding: 0 1rem; color: var(--app-text-muted); font-size: 0.85rem; }
+
+  .stage { width: min(100%, 46rem); margin: 1rem auto 3rem; padding: 0 1rem; }
+  body.phone .stage { width: 412px; max-width: 100%; padding: 0; border: 1px solid var(--app-border-strong); border-radius: 1.5rem; overflow: hidden; background: var(--app-surface); }
+  .card { padding: 1.4rem; border: 1px solid var(--app-border); border-radius: var(--app-radius-lg); background: var(--app-surface); box-shadow: var(--app-shadow); }
+  body.phone .card { padding: 1rem; border: 0; border-radius: 0; box-shadow: none; }
+  .card__title { margin: 0 0 0.35rem; font-size: 1.3rem; font-weight: 700; letter-spacing: -0.025em; }
+  .placeholder { margin: 0.5rem 0 1rem; padding: 0.6rem; border: 1px dashed var(--app-border-strong); border-radius: var(--app-radius-sm); color: var(--app-text-muted); font-size: 0.8rem; text-align: center; }
+
+  /* Component: same class names and values as newcomer-needs.component.scss, new parts marked NEW. */
+  .needs { display: grid; gap: 0.5rem; }
+  .needs__label { color: var(--app-text-muted); font-size: 0.7rem; font-weight: 750; letter-spacing: 0.055em; text-transform: uppercase; }
+  .needs__label:not(:first-child) { margin-top: 0.6rem; }
+  .needs__headline { font-size: 1.15rem; font-weight: 700; line-height: 1.3; }
+  .needs__who { color: var(--app-danger); }
+  .needs__sub { color: var(--app-text-muted); font-size: 0.92rem; line-height: 1.4; }
+  .needs__bar { height: 0.7rem; margin-top: 0.25rem; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--app-danger) 16%, var(--app-surface)); }
+  .needs__bar i { display: block; height: 100%; min-width: 0.7rem; border-radius: 999px; background: var(--app-primary); }
+  .needs__legend { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--app-text-muted); font-size: 0.82rem; }
+  .needs__legend b { color: var(--app-text); font-variant-numeric: tabular-nums; }
+  .needs__ok, .needs__tip { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.75rem 0.9rem; border-radius: var(--app-radius-sm); background: var(--app-primary-soft); line-height: 1.4; }
+  .needs__tip { gap: 0.5rem; padding: 0.6rem 0.8rem; font-size: 0.9rem; }
+  .needs__ok svg, .needs__tip svg { flex: none; margin-top: 0.15rem; color: var(--app-primary); }
+  .needs__foot { margin-top: 0.2rem; color: var(--app-text-muted); font-size: 0.8rem; line-height: 1.4; }
+  .needs__actions { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+
+  /* NEW: why the newcomers without a place are blocked, each person once */
+  .needs__why { display: grid; gap: 0.3rem; margin: 0; padding: 0.6rem 0.8rem; list-style: none; border-left: 3px solid var(--app-danger); border-radius: 0 var(--app-radius-sm) var(--app-radius-sm) 0; background: color-mix(in srgb, var(--app-danger) 5%, var(--app-surface)); }
+  .needs__why-title { color: var(--app-text-muted); font-size: 0.82rem; font-weight: 650; }
+  .needs__why li { display: grid; grid-template-columns: 1.7rem 1.1rem minmax(0, 1fr); align-items: start; gap: 0.45rem; font-size: 0.92rem; line-height: 1.4; }
+  .needs__why b { color: var(--app-danger); font-variant-numeric: tabular-nums; text-align: right; }
+  .needs__why svg { margin-top: 0.2rem; color: var(--app-text-muted); }
+
+  .need { display: grid; gap: 0.3rem; padding: 0.75rem 0.9rem; border: 1px solid var(--app-border); border-radius: var(--app-radius); background: var(--app-surface); }
+  .need--unblocks { border-color: color-mix(in srgb, var(--app-danger) 35%, var(--app-border)); background: color-mix(in srgb, var(--app-danger) 4%, var(--app-surface)); }
+  .need__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; }
+  .need__head strong { min-width: 0; font-size: 1rem; overflow-wrap: anywhere; }
+  .need__rank { display: grid; flex: none; width: 1.45rem; height: 1.45rem; place-items: center; border-radius: 50%; background: var(--app-text); color: var(--app-surface); font-size: 0.78rem; font-weight: 700; }
+  .need__main, .need__facts { line-height: 1.4; }
+  .need__main { font-size: 0.95rem; }
+  .need__facts { color: var(--app-text-muted); font-size: 0.88rem; }
+  /* NEW: the unique count, with an icon so it does not rely on colour */
+  .need__unblocks { display: flex; align-items: flex-start; gap: 0.4rem; font-size: 0.98rem; font-weight: 700; line-height: 1.35; }
+  .need__unblocks svg { flex: none; margin-top: 0.15rem; color: var(--app-danger); }
+  .need__unblocks small { display: block; color: var(--app-text-muted); font-size: 0.85rem; font-weight: 500; }
+  /* NEW: the two single EinAbs behind the combined suggestion */
+  .need__alt { display: grid; gap: 0.2rem; margin: 0.35rem 0 0; padding: 0.5rem 0 0; border-top: 1px dashed var(--app-border-strong); list-style: none; color: var(--app-text-muted); font-size: 0.86rem; line-height: 1.4; }
+  .need__alt a { color: var(--app-primary-strong); font-weight: 600; text-underline-offset: 0.16em; }
+  .need__alt span.t { color: var(--app-text); font-weight: 600; }
+  .needs__rest { color: var(--app-text-muted); font-size: 0.86rem; line-height: 1.4; }
+
+  .tag { padding: 0.1rem 0.45rem; border-radius: 6px; background: var(--app-primary-soft); color: var(--app-primary-strong); font-size: 0.75rem; font-weight: 700; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; margin-top: 0.35rem; padding: 0.45rem 0.8rem; border: 1px solid var(--app-primary); border-radius: 8px; background: var(--app-primary); color: var(--btn-text); font: inherit; font-size: 0.875rem; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; justify-self: start; min-width: 16rem; }
+  .btn--outlined { background: transparent; color: var(--app-primary); }
+  .btn svg { flex: none; }
+
+  /* Phones: as today, only the highlighted cards keep the full button. */
+  body.phone .need__head { flex-wrap: nowrap; align-items: flex-start; }
+  body.phone .need__rank { margin-top: 0.1rem; }
+  body.phone .btn { justify-self: stretch; min-width: 0; }
+  body.phone .need--compact { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; padding: 0.65rem 0.75rem; }
+  body.phone .need--compact > :not(.btn) { grid-column: 1; }
+  body.phone .need--compact .need__main { font-size: 0.88rem; }
+  body.phone .need--compact .btn { grid-row: 1 / span 4; grid-column: 2; align-self: center; width: 2.75rem; height: 2.75rem; margin: 0; padding: 0; border-radius: 50%; }
+  body.phone .need--compact .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="ctl" id="ctl"></div>
+<p class="note" id="note"></p>
+<div class="stage">
+  <div class="card">
+    <h2 class="card__title" id="cardTitle"></h2>
+    <div class="placeholder">Stepper und Zusammenfassung bleiben wie heute</div>
+    <div id="out"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- wording: existing keys copied from client/public/i18n, new keys marked NEW ---------- */
+var L = {
+  de: {
+    'cat.grossabholung': 'Grossabholung', 'cat.market': 'Markt', 'cat.takeout': 'Takeout', 'widget': 'Neulinge',
+    'needs.title': 'Was Neulinge jetzt brauchen',
+    'needs.newcomersOne': '{count} Neuling', 'needs.newcomersMany': '{count} Neulinge',
+    'needs.headlineWithoutPlaceOne': 'findet gerade keinen einzigen Platz, den er oder sie buchen darf.',
+    'needs.headlineWithoutPlaceMany': 'finden gerade keinen einzigen Platz, den sie buchen dürfen.',
+    'needs.headlineShort': 'Alle Neulinge finden einen Platz, aber es wird knapp.',
+    'needs.missingPlacesOne': 'Insgesamt fehlt 1 EinAb-Platz in den nächsten {days} Tagen.',
+    'needs.missingPlacesMany': 'Insgesamt fehlen {count} EinAb-Plätze in den nächsten {days} Tagen.',
+    'needs.placesButWrongKind': 'Insgesamt gibt es genug freie Plätze, aber nicht überall in den Kategorien, die Neulinge noch buchen dürfen.',
+    'needs.barLabel': '{free} Plätze frei, {needed} werden gebraucht',
+    'needs.freeOne': 'Platz frei', 'needs.freeMany': 'Plätze frei', 'needs.needed': 'werden gebraucht',
+    'needs.howToHelp': 'So hilfst du am meisten',
+    'needs.actionCategory': '{category}-EinAb anbieten',
+    'needs.actionFairteiler': 'EinAb mit Fairteiler-Besuch anbieten', /* CHANGED */
+    'needs.helpsOne': 'Hilft {count} Neuling', 'needs.helpsMany': 'Hilft {count} Neulingen',
+    'needs.fairteilerNewcomersOne': '{count} Neuling braucht ihn als Nächstes', 'needs.fairteilerNewcomersMany': '{count} Neulinge brauchen ihn als Nächstes',
+    'needs.ofThemWithoutPlaceMany': '{count} davon können sonst nichts buchen', /* today only */
+    'needs.placesFreeOne': '{count} Platz frei', 'needs.placesFreeMany': '{count} Plätze frei',
+    'needs.placesOne': '{count} Platz', 'needs.placesMany': '{count} Plätze',
+    'needs.waitingLongOne': '{count} wartet seit über {days} Tagen', 'needs.waitingLongMany': '{count} warten seit über {days} Tagen',
+    'needs.fairteilerHint': 'Hake bei deiner nächsten EinAb «Fairteiler-Besuch» an.',
+    'needs.givesAlready': 'Gibst du bereits',
+    'needs.createCategory': '{category}-EinAb erstellen', 'needs.createFairteiler': 'EinAb mit Fairteiler-Besuch erstellen',
+    'needs.footnote': 'Ein Neuling kann bei mehreren Kategorien mitgezählt sein. Die rote Zahl in der Überschrift (Neulinge ohne Platz) zählt jede Person nur einmal.',
+    'needs.covered': 'Alle Neulinge finden einen Platz.', 'needs.coveredDetail': '{free} frei, {needed} werden in den nächsten {days} Tagen gebraucht.',
+    'needs.nobody': 'Zurzeit braucht kein Neuling mehr EinAbs.',
+    'needs.fairteilerTip': 'Tipp: Eine EinAb mit Fairteiler-Besuch hilft immer, egal in welcher Kategorie. Jeder Neuling muss den Fairteiler-Besuch einmal machen.',
+    /* NEW */
+    'needs.blockedTitle': 'Woran es liegt',
+    'needs.blockedFairteilerOne': 'braucht als Nächstes einen Fairteiler-Besuch, dafür ist kein Platz frei',
+    'needs.blockedFairteilerMany': 'brauchen als Nächstes einen Fairteiler-Besuch, dafür ist kein Platz frei',
+    'needs.blockedNoPlaceInCategoryOne': 'findet keinen freien Platz in den Kategorien, die ihm oder ihr noch fehlen',
+    'needs.blockedNoPlaceInCategoryMany': 'finden keinen freien Platz in den Kategorien, die ihnen noch fehlen',
+    'needs.blockedExperienceOne': 'findet nur Plätze, für die mehr Erfahrung nötig ist',
+    'needs.blockedExperienceMany': 'finden nur Plätze, für die mehr Erfahrung nötig ist',
+    'needs.blockedGiverOne': 'findet nur Plätze bei EinAb-Gebenden, bei denen er oder sie schon war',
+    'needs.blockedGiverMany': 'finden nur Plätze bei EinAb-Gebenden, bei denen sie schon waren',
+    'needs.unblocksAllOne': 'Damit kann er oder sie wieder buchen',
+    'needs.unblocksAllMany': 'Alle {total} können damit wieder buchen',
+    'needs.unblocksOne': '{count} der {total} kann damit wieder buchen', 'needs.unblocksMany': '{count} der {total} können damit wieder buchen',
+    'needs.unblocksMoreOne': '{count} weitere Person kann damit wieder buchen', 'needs.unblocksMoreMany': '{count} weitere können damit wieder buchen',
+    'needs.unblockRestOne': 'Für {count} weitere Person reicht eine neue EinAb allein nicht.', 'needs.unblockRestMany': 'Für {count} weitere reicht eine neue EinAb allein nicht.',
+    'needs.helpsTotalOne': 'Hilft insgesamt {count} Neuling', 'needs.helpsTotalMany': 'Hilft insgesamt {count} Neulingen',
+    'needs.actionCombined': '{category}-EinAb mit Fairteiler-Besuch anbieten',
+    'needs.createCombined': '{category}-EinAb mit Fairteiler erstellen',
+    'needs.combinedSplit': '{categoryCount} über die Kategorie, {fairteilerCount} über den Fairteiler-Besuch',
+    'needs.orSeparately': 'Oder einzeln:',
+    'needs.alsoShort': 'Auch hier fehlen Plätze'
+  },
+  en: {
+    'cat.grossabholung': 'Large pickup', 'cat.market': 'Market', 'cat.takeout': 'Takeout', 'widget': 'Newcomers',
+    'needs.title': 'What newcomers need now',
+    'needs.newcomersOne': '{count} newcomer', 'needs.newcomersMany': '{count} newcomers',
+    'needs.headlineWithoutPlaceOne': "can't find a single place they're allowed to book right now.",
+    'needs.headlineWithoutPlaceMany': "can't find a single place they're allowed to book right now.",
+    'needs.headlineShort': "Every newcomer can find a place, but it's getting tight.",
+    'needs.missingPlacesOne': 'In total, 1 EinAb place is missing in the next {days} days.',
+    'needs.missingPlacesMany': 'In total, {count} EinAb places are missing in the next {days} days.',
+    'needs.placesButWrongKind': 'There are enough free places overall, but not in every category newcomers may still book.',
+    'needs.barLabel': '{free} places free, {needed} needed',
+    'needs.freeOne': 'place free', 'needs.freeMany': 'places free', 'needs.needed': 'needed',
+    'needs.howToHelp': 'How you can help most',
+    'needs.actionCategory': 'Offer a {category} EinAb',
+    'needs.actionFairteiler': 'Offer an EinAb with a Fairteiler visit',
+    'needs.helpsOne': 'Helps {count} newcomer', 'needs.helpsMany': 'Helps {count} newcomers',
+    'needs.fairteilerNewcomersOne': '{count} newcomer needs it next', 'needs.fairteilerNewcomersMany': '{count} newcomers need it next',
+    'needs.ofThemWithoutPlaceMany': "{count} of them can't book anything else",
+    'needs.placesFreeOne': '{count} place free', 'needs.placesFreeMany': '{count} places free',
+    'needs.placesOne': '{count} place', 'needs.placesMany': '{count} places',
+    'needs.waitingLongOne': '{count} waiting for over {days} days', 'needs.waitingLongMany': '{count} waiting for over {days} days',
+    'needs.fairteilerHint': 'Tick «Fairteiler visit» on your next EinAb.',
+    'needs.givesAlready': 'You already give these',
+    'needs.createCategory': 'Create {category} EinAb', 'needs.createFairteiler': 'Create EinAb with Fairteiler visit',
+    'needs.footnote': 'A newcomer can be counted in several categories. The red number in the headline (newcomers without a place) counts each person once.',
+    'needs.covered': 'Every newcomer can find a place.', 'needs.coveredDetail': '{free} free, {needed} needed in the next {days} days.',
+    'needs.nobody': 'No newcomer needs EinAbs right now.',
+    'needs.fairteilerTip': 'Tip: An EinAb with a Fairteiler visit always helps, whatever the category. Every newcomer has to do the Fairteiler visit once.',
+    'needs.blockedTitle': "What's in the way",
+    'needs.blockedFairteilerOne': 'needs a Fairteiler visit next, and no such place is free',
+    'needs.blockedFairteilerMany': 'need a Fairteiler visit next, and no such place is free',
+    'needs.blockedNoPlaceInCategoryOne': 'finds no free place in the categories they still need',
+    'needs.blockedNoPlaceInCategoryMany': 'find no free place in the categories they still need',
+    'needs.blockedExperienceOne': 'only finds places that require more experience',
+    'needs.blockedExperienceMany': 'only find places that require more experience',
+    'needs.blockedGiverOne': 'only finds places with EinAb givers they have already had',
+    'needs.blockedGiverMany': 'only find places with EinAb givers they have already had',
+    'needs.unblocksAllOne': 'They can book again with this',
+    'needs.unblocksAllMany': 'All {total} can book again with this',
+    'needs.unblocksOne': '{count} of the {total} can book again with this', 'needs.unblocksMany': '{count} of the {total} can book again with this',
+    'needs.unblocksMoreOne': '{count} more can book again with this', 'needs.unblocksMoreMany': '{count} more can book again with this',
+    'needs.unblockRestOne': 'For {count} more, a new EinAb alone is not enough.', 'needs.unblockRestMany': 'For {count} more, a new EinAb alone is not enough.',
+    'needs.helpsTotalOne': 'Helps {count} newcomer in total', 'needs.helpsTotalMany': 'Helps {count} newcomers in total',
+    'needs.actionCombined': 'Offer a {category} EinAb with a Fairteiler visit',
+    'needs.createCombined': 'Create {category} EinAb with Fairteiler',
+    'needs.combinedSplit': '{categoryCount} through the category, {fairteilerCount} through the Fairteiler visit',
+    'needs.orSeparately': 'Or separately:',
+    'needs.alsoShort': 'Places are short here too'
+  },
+  gws: {
+    'cat.grossabholung': 'Grossabholig', 'cat.market': 'Määrt', 'cat.takeout': 'Takeout', 'widget': 'Neulinge',
+    'needs.title': 'Was Neulinge jetzt bruuched',
+    'needs.newcomersOne': '{count} Neuling', 'needs.newcomersMany': '{count} Neulinge',
+    'needs.headlineWithoutPlaceOne': 'findet grad kein einzige Platz, wo er oder sie darf bueche.',
+    'needs.headlineWithoutPlaceMany': 'findet grad kein einzige Platz, wo sie dörfed bueche.',
+    'needs.headlineShort': 'Alli Neulinge findet en Platz, aber es wird knapp.',
+    'needs.missingPlacesOne': 'Insgesamt fehlt 1 EinAb-Platz i de nächschte {days} Täg.',
+    'needs.missingPlacesMany': 'Insgesamt fehlet {count} EinAb-Plätz i de nächschte {days} Täg.',
+    'needs.placesButWrongKind': 'Insgesamt hets gnueg freii Plätz, aber nöd überall i de Kategorie, wo Neulinge no dörfed bueche.',
+    'needs.barLabel': '{free} Plätz frei, {needed} werdet bruucht',
+    'needs.freeOne': 'Platz frei', 'needs.freeMany': 'Plätz frei', 'needs.needed': 'werdet bruucht',
+    'needs.howToHelp': 'So hilfsch am meischte',
+    'needs.actionCategory': '{category}-EinAb abiete',
+    'needs.actionFairteiler': 'EinAb mit Fairteiler-Bsuech abiete',
+    'needs.helpsOne': 'Hilft {count} Neuling', 'needs.helpsMany': 'Hilft {count} Neulinge',
+    'needs.fairteilerNewcomersOne': '{count} Neuling bruucht en als Nächschts', 'needs.fairteilerNewcomersMany': '{count} Neulinge bruuched en als Nächschts',
+    'needs.ofThemWithoutPlaceMany': '{count} devo chönd susch nüt bueche',
+    'needs.placesFreeOne': '{count} Platz frei', 'needs.placesFreeMany': '{count} Plätz frei',
+    'needs.placesOne': '{count} Platz', 'needs.placesMany': '{count} Plätz',
+    'needs.waitingLongOne': '{count} wartet sit über {days} Täg', 'needs.waitingLongMany': '{count} wartet sit über {days} Täg',
+    'needs.fairteilerHint': 'Mach bi dinere nächschte EinAb es Häkli bi «Fairteiler-Bsuech».',
+    'needs.givesAlready': 'Gisch du scho',
+    'needs.createCategory': '{category}-EinAb erstelle', 'needs.createFairteiler': 'EinAb mit Fairteiler-Bsuech erstelle',
+    'needs.footnote': 'En Neuling cha i mehrere Kategorie mitzellt si. D rot Zahl i de Überschrift (Neulinge ohni Platz) zellt jedi Person nur eimal.',
+    'needs.covered': 'Alli Neulinge findet en Platz.', 'needs.coveredDetail': '{free} frei, {needed} werdet i de nächschte {days} Täg bruucht.',
+    'needs.nobody': 'Momentan bruucht kein Neuling meh EinAbs.',
+    'needs.fairteilerTip': 'Tipp: E EinAb mit Fairteiler-Bsuech hilft immer, egal i welere Kategorie. Jede Neuling muess de Fairteiler-Bsuech eimal mache.',
+    'needs.blockedTitle': 'A was es liit',
+    'needs.blockedFairteilerOne': 'bruucht als Nächschts en Fairteiler-Bsuech, defür isch kei Platz frei',
+    'needs.blockedFairteilerMany': 'bruuched als Nächschts en Fairteiler-Bsuech, defür isch kei Platz frei',
+    'needs.blockedNoPlaceInCategoryOne': 'findet kei freie Platz i de Kategorie, wo ihm oder ihre no fehled',
+    'needs.blockedNoPlaceInCategoryMany': 'findet kei freie Platz i de Kategorie, wo ine no fehled',
+    'needs.blockedExperienceOne': 'findet nur Plätz, wo meh Erfahrig bruuched',
+    'needs.blockedExperienceMany': 'findet nur Plätz, wo meh Erfahrig bruuched',
+    'needs.blockedGiverOne': 'findet nur Plätz bi EinAb-Gebende, wo er oder sie scho gsi isch',
+    'needs.blockedGiverMany': 'findet nur Plätz bi EinAb-Gebende, wo sie scho gsi sind',
+    'needs.unblocksAllOne': 'Demit cha er oder sie wieder bueche',
+    'needs.unblocksAllMany': 'Alli {total} chönd demit wieder bueche',
+    'needs.unblocksOne': '{count} vo de {total} cha demit wieder bueche', 'needs.unblocksMany': '{count} vo de {total} chönd demit wieder bueche',
+    'needs.unblocksMoreOne': '{count} wiiteri Person cha demit wieder bueche', 'needs.unblocksMoreMany': '{count} wiiteri chönd demit wieder bueche',
+    'needs.unblockRestOne': 'Für {count} wiiteri Person langet e neui EinAb elei nöd.', 'needs.unblockRestMany': 'Für {count} wiiteri langet e neui EinAb elei nöd.',
+    'needs.helpsTotalOne': 'Hilft insgesamt {count} Neuling', 'needs.helpsTotalMany': 'Hilft insgesamt {count} Neulinge',
+    'needs.actionCombined': '{category}-EinAb mit Fairteiler-Bsuech abiete',
+    'needs.createCombined': '{category}-EinAb mit Fairteiler erstelle',
+    'needs.combinedSplit': '{categoryCount} über d Kategorie, {fairteilerCount} über de Fairteiler-Bsuech',
+    'needs.orSeparately': 'Oder einzeln:',
+    'needs.alsoShort': 'Au da fehlet Plätz'
+  }
+};
+
+/* ---------- scenarios (NewcomerFunnelResponse, shortened field names) ---------- */
+var C = 'CATEGORY', F = 'FAIRTEILER';
+var SC = {
+  mixed: { label: 'Blockiert: 4 + 3', days: 30, waitDays: 14, needing: 62, withoutPlace: 7, needed: 129, open: 6, ftRequired: true, viewerCats: ['market'],
+    blocked: [{ r: 'NoPlaceInCategory', n: 4 }, { r: 'Fairteiler', n: 3 }],
+    needs: [{ k: C, c: 'grossabholung', n: 55, wp: 4, ub: 4, wl: 39, os: 0 }, { k: F, n: 21, wp: 3, ub: 3, wl: 6, os: 0 },
+            { k: C, c: 'market', n: 53, wp: 4, ub: 0, wl: 37, os: 2 }, { k: C, c: 'takeout', n: 50, wp: 4, ub: 0, wl: 35, os: 4 }],
+    today: [0, 2, 3] },
+  rest: { label: 'Blockiert: alle 4 Gründe', days: 30, waitDays: 14, needing: 64, withoutPlace: 9, needed: 133, open: 6, ftRequired: true, viewerCats: [],
+    blocked: [{ r: 'NoPlaceInCategory', n: 4 }, { r: 'Fairteiler', n: 3 }, { r: 'Experience', n: 1 }, { r: 'Giver', n: 1 }],
+    needs: [{ k: C, c: 'grossabholung', n: 56, wp: 5, ub: 5, wl: 39, os: 0 }, { k: F, n: 21, wp: 3, ub: 3, wl: 6, os: 0 },
+            { k: C, c: 'market', n: 53, wp: 5, ub: 0, wl: 37, os: 2 }, { k: C, c: 'takeout', n: 50, wp: 4, ub: 0, wl: 35, os: 4 }],
+    today: [0, 2, 3] },
+  cats: { label: 'Blockiert: nur Kategorien', days: 30, waitDays: 14, needing: 40, withoutPlace: 5, needed: 71, open: 4, ftRequired: true, viewerCats: ['grossabholung'],
+    blocked: [{ r: 'NoPlaceInCategory', n: 3 }, { r: 'Giver', n: 2 }],
+    needs: [{ k: C, c: 'grossabholung', n: 31, wp: 3, ub: 3, wl: 12, os: 0 }, { k: C, c: 'market', n: 28, wp: 4, ub: 2, wl: 9, os: 1 },
+            { k: C, c: 'takeout', n: 22, wp: 2, ub: 0, wl: 5, os: 3 }],
+    today: [0, 1, 2] },
+  one: { label: 'Blockiert: 1 Neuling', days: 30, waitDays: 14, needing: 18, withoutPlace: 1, needed: 26, open: 9, ftRequired: true, viewerCats: [],
+    blocked: [{ r: 'Fairteiler', n: 1 }],
+    needs: [{ k: F, n: 6, wp: 1, ub: 1, wl: 1, os: 0 }, { k: C, c: 'takeout', n: 11, wp: 0, ub: 0, wl: 2, os: 2 }],
+    today: [0, 1] },
+  short: { label: 'Knapp, niemand blockiert', days: 30, waitDays: 14, needing: 38, withoutPlace: 0, needed: 60, open: 19, ftRequired: true, viewerCats: ['takeout'],
+    blocked: [],
+    needs: [{ k: C, c: 'market', n: 33, wp: 0, ub: 0, wl: 12, os: 2 }, { k: C, c: 'takeout', n: 29, wp: 0, ub: 0, wl: 9, os: 3 },
+            { k: C, c: 'grossabholung', n: 20, wp: 0, ub: 0, wl: 0, os: 5 }],
+    today: [0, 1, 2] },
+  covered: { label: 'Gedeckt', days: 30, waitDays: 14, needing: 9, withoutPlace: 0, needed: 12, open: 14, ftRequired: true, viewerCats: [], blocked: [], needs: [], today: [] },
+  nobody: { label: 'Niemand braucht EinAbs', days: 30, waitDays: 14, needing: 0, withoutPlace: 0, needed: 0, open: 3, ftRequired: true, viewerCats: [], blocked: [], needs: [], today: [] }
+};
+
+var S = { view: 'new', sc: 'mixed', role: 'giver', lang: 'de', theme: 'light', device: 'desktop' };
+var CONTROLS = [
+  ['view', 'Ansicht', [['new', 'Vorschlag'], ['today', 'Heute']]],
+  ['sc', 'Zustand', Object.keys(SC).map(function (k) { return [k, SC[k].label]; })],
+  ['role', 'Rolle', [['giver', 'EinAb-Geber:in'], ['viewer', 'Nur ansehen']]],
+  ['lang', 'Sprache', [['de', 'de'], ['en', 'en'], ['gws', 'gws']]],
+  ['theme', 'Thema', [['light', 'Hell'], ['dark', 'Dunkel']]],
+  ['device', 'Gerät', [['desktop', 'Desktop'], ['phone', 'Handy 412px']]]
+];
+
+var ICON = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  unlock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
+  NoPlaceInCategory: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9.5 13l5 4M14.5 13l-5 4"/>',
+  Experience: '<path d="M12 4l2.5 5.2 5.5.8-4 4 1 5.6-5-2.7-5 2.7 1-5.6-4-4 5.5-.8z"/>',
+  Giver: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/>'
+};
+ICON.Fairteiler = ICON.heart;
+function icon(name) {
+  return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICON[name] + '</svg>';
+}
+
+function t(key, params) {
+  var s = L[S.lang][key];
+  if (s === undefined) { return '[' + key + ']'; }
+  Object.keys(params || {}).forEach(function (k) { s = s.split('{' + k + '}').join(String(params[k])); });
+  return s;
+}
+function p(key, count, params) {
+  var all = { count: count };
+  Object.keys(params || {}).forEach(function (k) { all[k] = params[k]; });
+  return t(key + (count === 1 ? 'One' : 'Many'), all);
+}
+function cat(need) { return t('cat.' + need.c); }
+function title(need) { return need.k === F ? t('needs.actionFairteiler') : t('needs.actionCategory', { category: cat(need) }); }
+function createLabel(need) { return need.k === F ? t('needs.createFairteiler') : t('needs.createCategory', { category: cat(need) }); }
+function facts(sc, need) {
+  var parts = [p('needs.placesFree', need.os)];
+  if (need.wl > 0) { parts.push(p('needs.waitingLong', need.wl, { days: sc.waitDays })); }
+  return parts.join(' · ');
+}
+function button(label, primary) {
+  if (S.role !== 'giver') { return ''; }
+  return '<a href="#" class="btn' + (primary ? '' : ' btn--outlined') + '" data-testid="need-cta">' + icon('plus') + '<span>' + label + '</span></a>';
+}
+function givesTag(sc, need) {
+  return need.k === C && sc.viewerCats.indexOf(need.c) >= 0 ? '<span class="tag">' + t('needs.givesAlready') + '</span>' : '';
+}
+function head(rank, text, tag) {
+  return '<div class="need__head"><span class="need__rank" aria-hidden="true">' + rank + '</span><strong>' + text + '</strong>' + tag + '</div>';
+}
+function unblockText(u, total, before) {
+  if (before === 0 && u === total) { return total === 1 ? t('needs.unblocksAllOne') : t('needs.unblocksAllMany', { total: total }); }
+  return before === 0 ? p('needs.unblocks', u, { total: total }) : p('needs.unblocksMore', u);
+}
+function unblockLine(text, small) {
+  return '<p class="need__unblocks" data-testid="need-unblocks">' + icon('unlock') + '<span>' + text + (small ? '<small>' + small + '</small>' : '') + '</span></p>';
+}
+
+function topPart(sc) {
+  var missing = Math.max(0, sc.needed - sc.open);
+  var coverage = sc.needed <= 0 ? 100 : Math.min(100, Math.round(sc.open / sc.needed * 100));
+  return {
+    sub: '<p class="needs__sub">' + (missing > 0 ? p('needs.missingPlaces', missing, { days: sc.days }) : t('needs.placesButWrongKind')) + '</p>',
+    bar: '<div class="needs__bar" role="img" aria-label="' + t('needs.barLabel', { free: sc.open, needed: sc.needed }) + '"><i style="width:' + coverage + '%"></i></div>' +
+      '<div class="needs__legend"><span><b>' + sc.open + '</b> ' + t(sc.open === 1 ? 'needs.freeOne' : 'needs.freeMany') + '</span><span><b>' + sc.needed + '</b> ' + t('needs.needed') + '</span></div>'
+  };
+}
+function okBox(sc) {
+  if (sc.needing === 0) { return '<div class="needs__ok">' + icon('check') + '<span><strong>' + t('needs.nobody') + '</strong></span></div>'; }
+  if (sc.withoutPlace === 0 && !sc.needs.length) {
+    return '<div class="needs__ok">' + icon('check') + '<span><strong>' + t('needs.covered') + '</strong><br>' +
+      t('needs.coveredDetail', { free: p('needs.places', sc.open), needed: sc.needed, days: sc.days }) + '</span></div>';
+  }
+  return null;
+}
+function headline(sc) {
+  return sc.withoutPlace > 0
+    ? '<p class="needs__headline" data-testid="needs-headline"><b class="needs__who">' + p('needs.newcomers', sc.withoutPlace) + '</b> ' + p('needs.headlineWithoutPlace', sc.withoutPlace) + '</p>'
+    : '<p class="needs__headline" data-testid="needs-headline">' + t('needs.headlineShort') + '</p>';
+}
+
+/* ---------- proposal ---------- */
+function renderNew(sc) {
+  var h = '<section class="needs" aria-label="' + t('needs.title') + '" data-testid="needs"><span class="needs__label">' + t('needs.title') + '</span>';
+  var ok = okBox(sc);
+  if (ok) { return h + ok + '</section>'; }
+  var parts = topPart(sc);
+  h += headline(sc);
+  if (sc.blocked.length) {
+    h += '<ul class="needs__why" aria-label="' + t('needs.blockedTitle') + '" data-testid="needs-blocked"><li class="needs__why-title" style="display:block" aria-hidden="true">' + t('needs.blockedTitle') + '</li>';
+    sc.blocked.forEach(function (b) {
+      h += '<li data-testid="needs-blocked-' + b.r + '"><b>' + b.n + '</b>' + icon(b.r) + '<span>' + p('needs.blocked' + b.r, b.n) + '</span></li>';
+    });
+    h += '</ul>';
+  }
+  h += parts.sub + parts.bar;
+
+  var total = sc.withoutPlace;
+  var ft = sc.needs.filter(function (n) { return n.k === F && n.ub > 0; })[0];
+  var ct = sc.needs.filter(function (n) { return n.k === C && n.ub > 0; })[0];
+  var combo = ft && ct;
+  var rest = sc.needs.filter(function (n) { return !(combo && (n === ft || n === ct)); });
+  var hasFtCard = sc.needs.some(function (n) { return n.k === F; });
+  var cards = [], before = 0, rank = 0;
+
+  if (combo) {
+    var sum = ct.ub + ft.ub;
+    rank += 1;
+    var alt = function (need) {
+      var name = S.role === 'giver' ? '<a href="#">' + createLabel(need) + '</a>' : '<span class="t">' + title(need) + '</span>';
+      return '<li>' + name + ' · ' + p('needs.unblocks', need.ub, { total: total }) + '</li>';
+    };
+    cards.push('<li class="need need--unblocks" data-testid="need-combined">' +
+      head(rank, t('needs.actionCombined', { category: cat(ct) }), givesTag(sc, ct)) +
+      unblockLine(unblockText(sum, total, 0), t('needs.combinedSplit', { categoryCount: ct.ub, fairteilerCount: ft.ub })) +
+      '<p class="need__main">' + p('needs.helpsTotal', ct.n) + '</p>' +
+      '<p class="need__facts">' + facts(sc, ct) + '</p>' +
+      button(t('needs.createCombined', { category: cat(ct) }), true) +
+      '<ul class="need__alt" aria-label="' + t('needs.orSeparately') + '"><li aria-hidden="true">' + t('needs.orSeparately') + '</li>' + alt(ct) + alt(ft) + '</ul></li>');
+    before = sum;
+  }
+  var unblocking = [], others = [];
+  rest.forEach(function (need) {
+    rank += 1;
+    var hit = need.ub > 0;
+    var main = need.k === F ? p('needs.fairteilerNewcomers', need.n) : p(hit ? 'needs.helpsTotal' : 'needs.helps', need.n);
+    var card = '<li class="need ' + (hit ? 'need--unblocks' : 'need--compact') + '" data-testid="need-' + need.k + (need.c || '') + '">' +
+      head(rank, title(need), givesTag(sc, need)) +
+      (hit ? unblockLine(unblockText(need.ub, total, before)) : '') +
+      '<p class="need__main">' + main + '</p>' +
+      '<p class="need__facts">' + facts(sc, need) + '</p>' +
+      (need.k === F ? '<p class="need__facts">' + t('needs.fairteilerHint') + '</p>' : '') +
+      button(createLabel(need), rank === 1) + '</li>';
+    if (hit) { before += need.ub; unblocking.push(card); } else { others.push(card); }
+  });
+  var first = cards.concat(unblocking);
+  var max = 3; /* dashboard widget; the full page shows all */
+  var shownFirst = first.slice(0, max);
+  var shownOthers = others.slice(0, Math.max(0, max - shownFirst.length));
+
+  if (first.length || others.length) {
+    h += '<span class="needs__label">' + t('needs.howToHelp') + '</span>';
+    if (sc.ftRequired && !hasFtCard) { h += '<p class="needs__tip">' + icon('heart') + '<span>' + t('needs.fairteilerTip') + '</span></p>'; }
+    if (shownFirst.length) {
+      h += '<ol class="needs__actions">' + shownFirst.join('') + '</ol>';
+      if (total - before > 0) { h += '<p class="needs__rest" data-testid="needs-rest">' + p('needs.unblockRest', total - before) + '</p>'; }
+    }
+    if (shownOthers.length) {
+      if (shownFirst.length) { h += '<span class="needs__label">' + t('needs.alsoShort') + '</span>'; }
+      h += '<ol class="needs__actions" start="' + (shownFirst.length + 1) + '">' + shownOthers.join('') + '</ol>';
+    }
+  }
+  return h + '</section>';
+}
+
+/* ---------- today (current component, for comparison) ---------- */
+function renderToday(sc) {
+  var h = '<section class="needs" aria-label="' + t('needs.title') + '"><span class="needs__label">' + t('needs.title') + '</span>';
+  var ok = okBox(sc);
+  if (ok) { return h + ok + '</section>'; }
+  var parts = topPart(sc);
+  h += headline(sc) + parts.sub + parts.bar;
+  if (sc.today.length) {
+    h += '<span class="needs__label">' + t('needs.howToHelp') + '</span>';
+    if (sc.ftRequired) { h += '<p class="needs__tip">' + icon('heart') + '<span>' + t('needs.fairteilerTip') + '</span></p>'; }
+    h += '<ol class="needs__actions">';
+    sc.today.forEach(function (i, index) {
+      var need = sc.needs[i];
+      var titleToday = need.k === F ? (S.lang === 'de' ? 'Fairteiler-Besuch einplanen' : S.lang === 'en' ? 'Plan a Fairteiler visit' : 'Fairteiler-Bsuech iiplane') : title(need);
+      h += '<li class="need ' + (index === 0 && need.wp > 0 ? 'need--unblocks' : index === 0 ? '' : 'need--compact') + '">' + head(index + 1, titleToday, givesTag(sc, need)) +
+        '<p class="need__main">' + p(need.k === F ? 'needs.fairteilerNewcomers' : 'needs.helps', need.n) +
+        (need.wp > 0 ? ', ' + t('needs.ofThemWithoutPlaceMany', { count: need.wp }) : '') + '</p>' +
+        '<p class="need__facts">' + facts(sc, need) + '</p>' + button(createLabel(need), index === 0) + '</li>';
+    });
+    h += '</ol><p class="needs__foot">' + t('needs.footnote') + '</p>';
+  }
+  return h + '</section>';
+}
+
+function render() {
+  document.body.className = (S.theme === 'dark' ? 'dark ' : '') + (S.device === 'phone' ? 'phone' : '');
+  document.documentElement.lang = S.lang === 'gws' ? 'gsw' : S.lang;
+  document.getElementById('ctl').innerHTML = CONTROLS.map(function (c) {
+    return '<fieldset><legend>' + c[1] + '</legend>' + c[2].map(function (o) {
+      return '<button type="button" data-k="' + c[0] + '" data-v="' + o[0] + '" aria-pressed="' + (S[c[0]] === o[0]) + '">' + o[1] + '</button>';
+    }).join('') + '</fieldset>';
+  }).join('');
+  document.getElementById('cardTitle').textContent = t('widget');
+  document.getElementById('note').textContent = S.view === 'today'
+    ? 'Heute: jede Karte nennt dieselben blockierten Neulinge noch einmal («4 davon»), die Fairteiler-Gruppe fehlt, die Fussnote muss es erklären.'
+    : 'Vorschlag: Gründe direkt unter der Überschrift, jede blockierte Person genau einmal gezählt, keine Fussnote. Dashboard-Karte mit höchstens 3 Karten. Dunkel ist nur eine Skizze, die App hat kein dunkles Thema.';
+  document.getElementById('out').innerHTML = (S.view === 'today' ? renderToday : renderNew)(SC[S.sc]);
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-k]');
+  if (b) { S[b.dataset.k] = b.dataset.v; render(); return; }
+  if (e.target.closest('a[href="#"]')) { e.preventDefault(); }
+});
+render();
+</script>
+</body>
+</html>

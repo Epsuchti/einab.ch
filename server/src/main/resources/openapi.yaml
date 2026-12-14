@@ -6772,11 +6772,31 @@ components:
           $ref: '#/components/schemas/NewcomerGapSeverity'
     NewcomerNeedKind:
       type: string
-      enum: [CATEGORY, FAIRTEILER]
+      description: CATEGORY is an EinAb of the category, FAIRTEILER an EinAb with a Fairteiler visit in any category, COMBINED an EinAb of the category with a Fairteiler visit (listed only when it lets newcomers of both groups book again).
+      enum: [CATEGORY, FAIRTEILER, COMBINED]
+    NewcomerBlockReason:
+      type: string
+      description: |
+        Why a newcomer who still needs EinAbs cannot book any open place.
+        FAIRTEILER: the next EinAb must include a Fairteiler visit and no such place is open.
+        NO_PLACE_IN_CATEGORY: no open place in any category the newcomer may still book.
+        EXPERIENCE: open places in their categories all require more experience.
+        GIVER: open places in their categories are only with givers they already had.
+      enum: [FAIRTEILER, NO_PLACE_IN_CATEGORY, EXPERIENCE, GIVER]
+    NewcomerBlocked:
+      type: object
+      description: How many newcomers without a place are blocked for one reason. Each newcomer counts once.
+      required: [reason, newcomers]
+      properties:
+        reason:
+          $ref: '#/components/schemas/NewcomerBlockReason'
+        newcomers:
+          type: integer
+          format: int32
     NewcomerNeed:
       type: object
-      description: What one more EinAb would do for the newcomers in training. category is set for CATEGORY needs only.
-      required: [kind, newcomers, withoutPlace, waitingLong, openSlots, severity]
+      description: What one more EinAb would do for the newcomers in training. category is set for CATEGORY and COMBINED needs only.
+      required: [kind, newcomers, withoutPlace, unblocks, unblocksViaFairteiler, waitingLong, openSlots, severity]
       properties:
         kind:
           $ref: '#/components/schemas/NewcomerNeedKind'
@@ -6790,6 +6810,14 @@ components:
           type: integer
           format: int32
           description: Of those, newcomers who cannot book any open place at the moment.
+        unblocks:
+          type: integer
+          format: int32
+          description: Newcomers without a place that this need lets book again and that no need ranked above it already does. Summed over all needs this counts each newcomer once.
+        unblocksViaFairteiler:
+          type: integer
+          format: int32
+          description: Of unblocks, the newcomers who need the Fairteiler visit next.
         waitingLong:
           type: integer
           format: int32
@@ -6802,7 +6830,7 @@ components:
           $ref: '#/components/schemas/NewcomerGapSeverity'
     NewcomerFunnelResponse:
       type: object
-      required: [targetEinAbs, fairteilerRequired, totalUsers, inTrainingUsers, stalledUsers, einAbsStillNeeded, openSlots, fairteilerVisitsStillNeeded, openFairteilerSlots, gapHorizonDays, newcomersNeedingEinAbs, newcomersWithoutPlace, waitingLongDays, steps, gaps, needs, viewerCategories]
+      required: [targetEinAbs, fairteilerRequired, totalUsers, inTrainingUsers, stalledUsers, einAbsStillNeeded, openSlots, fairteilerVisitsStillNeeded, openFairteilerSlots, gapHorizonDays, newcomersNeedingEinAbs, newcomersWithoutPlace, waitingLongDays, steps, gaps, needs, blocked]
       properties:
         targetEinAbs:
           type: integer
@@ -6863,11 +6891,11 @@ components:
           description: Ranked, most urgent first.
           items:
             $ref: '#/components/schemas/NewcomerNeed'
-        viewerCategories:
+        blocked:
           type: array
-          description: Categories the requesting EinAb giver has upcoming EinAbs in, in this Bezirk.
+          description: Why the newcomers without a place cannot book, most frequent first.
           items:
-            $ref: '#/components/schemas/EinAbCategory'
+            $ref: '#/components/schemas/NewcomerBlocked'
     FoodsharingMetricsOverview:
       type: object
       required: [periodDays, fromDay, toDay, counts, daily, advertsWaiting, coverage]

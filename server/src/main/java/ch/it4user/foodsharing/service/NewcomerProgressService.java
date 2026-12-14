@@ -11,10 +11,13 @@ import ch.it4user.foodsharing.repository.UserRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -89,7 +92,27 @@ public class NewcomerProgressService {
         /** An EinAb of the need's category would help. */
         CATEGORY,
         /** An EinAb with a Fairteiler visit would help, in any category the newcomers may still book. */
-        FAIRTEILER
+        FAIRTEILER,
+        /**
+         * An EinAb of the need's category with a Fairteiler visit: helps the newcomers of the category and those who need
+         * the Fairteiler visit next and may book the category. Only listed when it lets newcomers of both groups book again.
+         */
+        COMBINED
+    }
+
+    /** Why a newcomer who still needs EinAbs cannot book any open place, checked in this order. */
+    public enum BlockReason {
+        /** The next EinAb must include a Fairteiler visit and no such place is open to them. */
+        FAIRTEILER,
+        /** No open place in any category the newcomer may still book. */
+        NO_PLACE_IN_CATEGORY,
+        /** Open places in their categories exist, but all require more experience (and some giver is still possible). */
+        EXPERIENCE,
+        /** Open places in their categories exist, but only with givers they already had. */
+        GIVER
+    }
+
+    public record Blocked(BlockReason reason, int newcomers) {
     }
 
     public record Progress(User user,
@@ -147,12 +170,16 @@ public class NewcomerProgressService {
     /**
      * What one more EinAb would do for the newcomers. {@code newcomers} counts the newcomers in training who still need
      * EinAbs and could book it, {@code withoutPlace} those of them who cannot book any open place at the moment, and
-     * {@code waitingLong} those of them without progress for {@link #WAITING_LONG_AFTER}.
+     * {@code waitingLong} those of them without progress for {@link #WAITING_LONG_AFTER}. {@code unblocks} counts the
+     * newcomers without a place this need lets book again that no need ranked above it already does, and
+     * {@code unblocksViaFairteiler} those of them who need the Fairteiler visit next.
      */
     public record Need(NeedKind kind,
                        EinAbCategory category,
                        int newcomers,
                        int withoutPlace,
+                       int unblocks,
+                       int unblocksViaFairteiler,
                        int waitingLong,
                        int openSlots,
                        GapSeverity severity) {
@@ -175,7 +202,7 @@ public class NewcomerProgressService {
                          List<FunnelStep> steps,
                          List<Gap> gaps,
                          List<Need> needs,
-                         Set<EinAbCategory> viewerCategories) {
+                         List<Blocked> blocked) {
     }
 
     @Transactional(readOnly = true)
@@ -197,7 +224,7 @@ public class NewcomerProgressService {
      *
      * @param days       only users registered in the last {@code days} days, or all when {@code null}
      * @param withNames  whether each step lists its users (admins) or only counts (EinAb givers)
-     * @param viewer     the EinAb giver looking at the funnel, to mark the categories they have upcoming EinAbs in
+     * @param viewer     the EinAb giver looking at the funnel, whose upcoming EinAb categories are not recommended to them again
      */
     @Transactional(readOnly = true)
     public Funnel getFunnel(String bezirkSlug, Integer days, boolean withNames, Optional<User> viewer) {
@@ -256,8 +283,8 @@ public class NewcomerProgressService {
                 (int) WAITING_LONG_AFTER.toDays(),
                 steps,
                 computeGaps(bezirk, inTraining, openSlots, fairteilerRequired),
-                computeNeeds(bezirk, needingEinAbs, openSlots, withoutPlace, viewer, now),
-                viewerCategories);
+                computeNeeds(bezirk, needingEinAbs, openSlots, withoutPlace, viewer, viewerCategories, now),
+                computeBlocked(bezirk, needingEinAbs, openSlots, withoutPlace));
     }
 
     /**
@@ -272,6 +299,33 @@ public class NewcomerProgressService {
                 && (minimumPickupCount == null || experienceBefore(progress, slot.getEinAb().getStartDateTime()) >= minimumPickupCount)
                 && !blockedByGiver(bezirk, progress, slot.getTeacher())
                 && !progress.bookedEinAbIds().contains(slot.getEinAb().getId());
+    }
+
+    /** Counts the newcomers without a place by the reason they cannot book, most frequent first. */
+    private static List<Blocked> computeBlocked(Bezirk bezirk, List<Progress> needingEinAbs, List<Slot> openSlots, Set<UUID> withoutPlace) {
+        Map<BlockReason, Integer> counts = new EnumMap<>(BlockReason.class);
+        needingEinAbs.stream()
+                .filter(progress -> withoutPlace.contains(progress.user().getId()))
+                .forEach(progress -> counts.merge(blockReason(bezirk, progress, openSlots), 1, Integer::sum));
+        return counts.entrySet().stream()
+                .map(entry -> new Blocked(entry.getKey(), entry.getValue()))
+                .sorted(Comparator.comparing(Blocked::newcomers, Comparator.reverseOrder()).thenComparing(Blocked::reason))
+                .toList();
+    }
+
+    /** The main reason a newcomer who can book no open place is stuck; see {@link #canBook}. */
+    private static BlockReason blockReason(Bezirk bezirk, Progress progress, List<Slot> openSlots) {
+        List<Slot> candidates = openSlots.stream()
+                .filter(slot -> progress.bookableCategories().contains(slot.getEinAb().getCategory()))
+                .filter(slot -> !progress.bookedEinAbIds().contains(slot.getEinAb().getId()))
+                .filter(slot -> !progress.restrictedToFairteiler() || slot.getEinAb().isVisitFairteiler())
+                .toList();
+        if (candidates.isEmpty()) {
+            return progress.restrictedToFairteiler() ? BlockReason.FAIRTEILER : BlockReason.NO_PLACE_IN_CATEGORY;
+        }
+        return candidates.stream().anyMatch(slot -> !blockedByGiver(bezirk, progress, slot.getTeacher()))
+                ? BlockReason.EXPERIENCE
+                : BlockReason.GIVER;
     }
 
     /** Experience for "Erforderliche Erfahrung": the newcomer's EinAbs that start before this one (done by then). */
@@ -289,12 +343,14 @@ public class NewcomerProgressService {
     /**
      * Ranks what an EinAb giver can offer: one need per category the newcomers may still book (an EinAb without a
      * Fairteiler visit, so newcomers who now need the Fairteiler visit are left out there) and one need for Fairteiler
-     * visits. Needs that leave newcomers without any place come first, then those with the largest shortage.
+     * visits. Needs that let the most newcomers without a place book again come first, each such newcomer counted
+     * for the first need that helps them only, then those with the largest shortage.
      * When one EinAb per giver is switched on, newcomers who already had an EinAb with the viewer are left out,
-     * since a new EinAb of the viewer would not help them.
+     * since a new EinAb of the viewer would not help them. Categories the viewer already has upcoming EinAbs in are
+     * left out, since they already offer those.
      */
     private List<Need> computeNeeds(Bezirk bezirk, List<Progress> needingEinAbs, List<Slot> openSlots, Set<UUID> withoutPlace,
-                                    Optional<User> viewer, Instant now) {
+                                    Optional<User> viewer, Set<EinAbCategory> viewerCategories, Instant now) {
         // A new EinAb by the viewer only helps newcomers who may still book with them.
         List<Progress> reachable = viewer
                 .map(user -> needingEinAbs.stream().filter(progress -> !blockedByGiver(bezirk, progress, user)).toList())
@@ -303,35 +359,111 @@ public class NewcomerProgressService {
         Map<EinAbCategory, Integer> slots = new EnumMap<>(EinAbCategory.class);
         openSlots.forEach(slot -> slots.merge(slot.getEinAb().getCategory(), 1, Integer::sum));
 
+        Map<Need, Set<UUID>> stuckByNeed = new HashMap<>();
         List<Need> needs = new ArrayList<>();
-        for (EinAbCategory category : EinAbCategory.values()) {
+        // Categories the viewer already has upcoming EinAbs in are not recommended to them again.
+        List<EinAbCategory> candidates = Arrays.stream(EinAbCategory.values())
+                .filter(category -> !viewerCategories.contains(category))
+                .toList();
+        for (EinAbCategory category : candidates) {
             List<Progress> helped = reachable.stream()
                     .filter(progress -> !progress.restrictedToFairteiler())
                     .filter(progress -> progress.bookableCategories().contains(category))
                     .toList();
             if (!helped.isEmpty()) {
-                needs.add(need(NeedKind.CATEGORY, category, helped, withoutPlace, waitingSince, slots.getOrDefault(category, 0)));
+                Need need = need(NeedKind.CATEGORY, category, helped, withoutPlace, waitingSince, slots.getOrDefault(category, 0));
+                needs.add(need);
+                stuckByNeed.put(need, stuckIds(helped, withoutPlace));
             }
         }
         List<Progress> fairteiler = reachable.stream().filter(Progress::restrictedToFairteiler).toList();
         if (!fairteiler.isEmpty()) {
             int fairteilerSlots = (int) openSlots.stream().filter(slot -> slot.getEinAb().isVisitFairteiler()).count();
-            needs.add(need(NeedKind.FAIRTEILER, null, fairteiler, withoutPlace, waitingSince, fairteilerSlots));
+            Need need = need(NeedKind.FAIRTEILER, null, fairteiler, withoutPlace, waitingSince, fairteilerSlots);
+            needs.add(need);
+            stuckByNeed.put(need, stuckIds(fairteiler, withoutPlace));
         }
+        // One EinAb of a category with a Fairteiler visit can free both groups at once.
+        for (EinAbCategory category : candidates) {
+            List<Progress> byCategory = reachable.stream()
+                    .filter(progress -> progress.bookableCategories().contains(category))
+                    .toList();
+            Set<UUID> stuck = stuckIds(byCategory, withoutPlace);
+            boolean freesBoth = byCategory.stream().anyMatch(progress -> progress.restrictedToFairteiler() && stuck.contains(progress.user().getId()))
+                    && byCategory.stream().anyMatch(progress -> !progress.restrictedToFairteiler() && stuck.contains(progress.user().getId()));
+            if (freesBoth) {
+                int combinedSlots = (int) openSlots.stream()
+                        .filter(slot -> slot.getEinAb().getCategory() == category && slot.getEinAb().isVisitFairteiler())
+                        .count();
+                Need need = need(NeedKind.COMBINED, category, byCategory, withoutPlace, waitingSince, combinedSlots);
+                needs.add(need);
+                stuckByNeed.put(need, stuck);
+            }
+        }
+        Set<UUID> needFairteiler = reachable.stream()
+                .filter(Progress::restrictedToFairteiler)
+                .map(progress -> progress.user().getId())
+                .collect(Collectors.toSet());
         needs.sort(Comparator
                 .comparing(Need::withoutPlace, Comparator.reverseOrder())
                 .thenComparing(Need::severity)
                 .thenComparing((Need need) -> need.newcomers() - need.openSlots(), Comparator.reverseOrder())
                 .thenComparing(Need::waitingLong, Comparator.reverseOrder())
                 .thenComparing(Need::kind));
-        return needs;
+        return rankByUnblocked(needs, stuckByNeed, needFairteiler).stream()
+                .filter(need -> need.kind() != NeedKind.COMBINED || need.unblocks() > 0)
+                .toList();
+    }
+
+    /**
+     * Greedy ranking: repeatedly takes the need that lets the most not yet counted newcomers without a place book
+     * again (ties keep the order of {@code needs}), so {@link Need#unblocks} adds up to each newcomer once.
+     * Needs that unblock nobody new follow in their original order.
+     */
+    private static List<Need> rankByUnblocked(List<Need> needs, Map<Need, Set<UUID>> stuckByNeed, Set<UUID> needFairteiler) {
+        List<Need> remaining = new ArrayList<>(needs);
+        List<Need> ranked = new ArrayList<>();
+        Set<UUID> counted = new HashSet<>();
+        while (!remaining.isEmpty()) {
+            Need best = null;
+            int bestCount = 0;
+            for (Need need : remaining) {
+                int count = (int) stuckByNeed.get(need).stream().filter(id -> !counted.contains(id)).count();
+                if (count > bestCount) {
+                    best = need;
+                    bestCount = count;
+                }
+            }
+            if (best == null) {
+                break;
+            }
+            Set<UUID> freed = stuckByNeed.get(best).stream().filter(id -> !counted.contains(id)).collect(Collectors.toSet());
+            int viaFairteiler = (int) freed.stream().filter(needFairteiler::contains).count();
+            remaining.remove(best);
+            counted.addAll(freed);
+            ranked.add(withUnblocks(best, freed.size(), viaFairteiler));
+        }
+        remaining.forEach(need -> ranked.add(withUnblocks(need, 0, 0)));
+        return ranked;
+    }
+
+    private static Need withUnblocks(Need need, int unblocks, int viaFairteiler) {
+        return new Need(need.kind(), need.category(), need.newcomers(), need.withoutPlace(), unblocks, viaFairteiler,
+                need.waitingLong(), need.openSlots(), need.severity());
+    }
+
+    private static Set<UUID> stuckIds(List<Progress> helped, Set<UUID> withoutPlace) {
+        return helped.stream()
+                .map(progress -> progress.user().getId())
+                .filter(withoutPlace::contains)
+                .collect(Collectors.toSet());
     }
 
     private static Need need(NeedKind kind, EinAbCategory category, List<Progress> helped, Set<UUID> withoutPlace,
                              Instant waitingSince, int openSlots) {
         int stuck = (int) helped.stream().filter(progress -> withoutPlace.contains(progress.user().getId())).count();
         int waiting = (int) helped.stream().filter(progress -> progress.lastActivityAt().isBefore(waitingSince)).count();
-        return new Need(kind, category, helped.size(), stuck, waiting, openSlots, severity(helped.size(), openSlots));
+        return new Need(kind, category, helped.size(), stuck, 0, 0, waiting, openSlots, severity(helped.size(), openSlots));
     }
 
     private Progress progress(User user, Collection<Slot> bookings, Bezirk bezirk, Instant now) {
