@@ -1985,7 +1985,7 @@
   "admin.verificationSettings.verifiedMessage.enabled": "Nachricht schicken, wenn jemand in einab.ch verifiziert wird",
   "admin.verificationSettings.verifiedMessage.text": "Eigener Text",
   "admin.verificationSettings.verifiedMessage.placeholder": "Hallo {name}\n\nWillkommen bei foodsharing! …",
-  "admin.verificationSettings.verifiedMessage.hint": "Markdown. {name} wird durch den Namen ersetzt. Wir schicken die Nachricht, wenn ihr jemanden verifiziert oder bei einem Termin «Erschienen» eintragt. Leer lassen für den Standardtext.",
+  "admin.verificationSettings.verifiedMessage.hint": "Markdown. {name} wird durch den Namen ersetzt. Wir schicken die Nachricht, wenn ihr jemanden verifiziert oder bei einem Termin «Erschienen» eintragt, und wenn wir eine Verifizierung auf foodsharing.network aus den letzten 3 Monaten sehen (jede Person nur einmal). Leer lassen für den Standardtext.",
   "admin.verificationSettings.verifiedMessage.off": "Wer verifiziert wird, bekommt keine Nachricht.",
   "admin.verificationSettings.standardText": "Kein eigener Text: Wir schicken den Standardtext der App.",
   "admin.verificationSettings.cleaningStore.title": "Einladung in den Reinigungs-Betrieb",

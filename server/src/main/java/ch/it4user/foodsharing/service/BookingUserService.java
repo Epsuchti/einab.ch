@@ -7,6 +7,7 @@ import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.repository.BezirkRepository;
 import ch.it4user.foodsharing.repository.NotificationSubscriptionRepository;
 import ch.it4user.foodsharing.repository.UserRepository;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -42,6 +43,9 @@ public class BookingUserService {
         this.messageService = messageService;
         this.messageTemplateService = messageTemplateService;
     }
+
+    /** A Foodsharing verification this recent still gets the Bezirk's verified message and invite. */
+    private static final Duration RECENT_VERIFICATION = Duration.ofDays(90);
 
     @Transactional
     public User getOrCreate(String foodsharingId, LanguageCode language, Bezirk selectedBezirk) {
@@ -83,6 +87,7 @@ public class BookingUserService {
         // People of a disabled Bezirk move to the Bezirk they use next (login, booking, assignment by an admin).
         if (bookingUser.getBezirk() == null || !bookingUser.getBezirk().isActive()) {
             bookingUser.setBezirk(bezirk);
+            notifyIfRecentlyVerified(bookingUser);
             return;
         }
         if (!bookingUser.getBezirk().getId().equals(bezirk.getId())) {
@@ -114,8 +119,8 @@ public class BookingUserService {
 
     /**
      * Verifies the user in einab.ch (admin action or attended verification date). The first time, the Bezirk's
-     * settings decide whether the person gets the verified message and joins the cleaning store team. That also holds
-     * when a Foodsharing sync had already set the flag, so a later "Erschienen" still sends the message.
+     * settings decide whether the person gets the verified message and joins the cleaning store team. A Foodsharing
+     * sync does the same for verifications of the last 90 days ({@link #applyVerification}).
      */
     @Transactional
     public User verify(UUID bookingUserId) {
@@ -276,6 +281,22 @@ public class BookingUserService {
                 && (user.getLastVerifiedAt() == null || userInfo.lastVerificationDate().isAfter(user.getLastVerifiedAt()))) {
             user.setLastVerifiedAt(userInfo.lastVerificationDate());
         }
+        notifyIfRecentlyVerified(user);
+    }
+
+    /**
+     * Runs the Bezirk's actions for a verification Foodsharing reports, but only when it is recent: people verified
+     * long ago get no message on their next login or when a bulk import picks them up. Without a Bezirk yet (first
+     * login) it waits until the person has one.
+     */
+    private void notifyIfRecentlyVerified(User user) {
+        if (!user.isVerified() || user.getVerifiedNotifiedAt() != null || user.getBezirk() == null
+                || user.getLastVerifiedAt() == null
+                || user.getLastVerifiedAt().isBefore(Instant.now().minus(RECENT_VERIFICATION))) {
+            return;
+        }
+        user.setVerifiedNotifiedAt(Instant.now());
+        onVerified(user);
     }
 
     @Transactional

@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '93',
+    createdAt: '2026-12-14T09:30:00+01:00',
+    changes: {
+      de: [
+        'Die Nachricht bei Verifizierung und die Einladung in den Reinigungs-Betrieb gibt es jetzt auch, wenn jemand auf foodsharing.network verifiziert wurde, solange das weniger als 3 Monate her ist.',
+        'Wer schon länger verifiziert ist, bekommt keine Nachricht.'
+      ],
+      en: [
+        'The verification message and the invite to the cleaning store now also go out when someone was verified on foodsharing.network, as long as that was less than 3 months ago.',
+        'People verified longer ago get no message.'
+      ],
+      gws: [
+        'D Nachricht bi de Verifizierig und d Iiladig in Reinigungs-Betrieb gits jetzt au, wänn öpper uf foodsharing.network verifiziert worde isch, solang das weniger als 3 Mönet her isch.',
+        'Wer scho länger verifiziert isch, überchunnt kei Nachricht.'
+      ]
+    }
+  },
+  {
     version: '92',
     createdAt: '2026-12-13T21:40:00+01:00',
     changes: {
