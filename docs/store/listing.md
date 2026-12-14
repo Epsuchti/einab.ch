@@ -12,6 +12,7 @@ Texts for Google Play Console and App Store Connect, German (main language) and 
 | Package / Bundle ID | `ch.einab.app` |
 | Category | Play: *Lifestyle* · Apple: *Lifestyle* (secondary: *Productivity*) |
 | Price | Free, no in-app purchases, no ads |
+| Availability | Apple: all countries except China mainland (2026-12-10: China needs a security assessment and an AIGC declaration) · Play: all countries |
 | Privacy policy | https://einab.ch/privacy |
 | Delete account (Play "Data deletion" URL) | https://einab.ch/konto-loeschen |
 | Support URL | https://einab.ch/help |
@@ -167,6 +168,6 @@ purchases, sensitive info. (Push tokens are not a separate Apple privacy categor
 | Folder | Size | Store slot |
 | --- | --- | --- |
 | `play/` | 1080 × 1920 | Play Console → Main store listing → Phone screenshots (2–8) |
-| `appstore/` | 1290 × 2796 | App Store Connect → iPhone 6.9" display (required; smaller sizes are scaled) |
+| `appstore/` | 1206 × 2622 | App Store Connect → App Previews and Screenshots → "iPhone with Dynamic Island (medium display)" 6.1"/6.3" (required; other sizes are scaled) |
 
 Play also needs a **feature graphic** 1024 × 500 and the **app icon** 512 × 512 (from `client/assets`).
