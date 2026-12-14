@@ -698,7 +698,7 @@ paths:
       tags: [support]
       operationId: replyToSupportRequest
       summary: Add the reporter's reply to the support request
-      description: The assignee (or the Bezirk admins when nobody has taken the request) get a Foodsharing message. A done request opens again. Limited per IP address.
+      description: The assignee (or the Bezirk admins when nobody has taken the request) get a Foodsharing message. A done request opens again. Limited per request (30 replies an hour).
       parameters:
         - $ref: '#/components/parameters/SupportReplyToken'
       requestBody:

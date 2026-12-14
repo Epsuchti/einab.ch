@@ -12,7 +12,15 @@ import { marked } from 'marked';
   encapsulation: ViewEncapsulation.None,
   template: `<div class="markdown-view" [innerHTML]="html()"></div>`,
   styles: `
+    /* Grid and flex parents size items to their content by default; a long code line or wide table would then widen
+       the whole page on phones. min-width: 0 keeps the view at the parent's width and lets pre/table scroll inside. */
+    app-markdown-view {
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+    }
     .markdown-view {
+      min-width: 0;
       color: var(--app-text);
       line-height: 1.6;
       overflow-wrap: anywhere;

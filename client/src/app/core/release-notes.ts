@@ -19,6 +19,27 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '96',
+    createdAt: '2026-12-14T14:00:00+01:00',
+    changes: {
+      de: [
+        'Geteilte Dokumente mit langen Codezeilen oder breiten Tabellen passen jetzt auf dem Handy auf den Bildschirm. Auch die Buttons «Bearbeiten» und «Löschen» bei den Dokumenten bleiben sichtbar.',
+        'Ältere EinAbs am gleichen Tag und Ort lassen sich wieder bearbeiten, solange Tag, Kategorie und Betrieb gleich bleiben.',
+        'Auf der Antwortseite einer Support-Anfrage kannst du jetzt mehr als ein paar Nachrichten pro Stunde schreiben.'
+      ],
+      en: [
+        'Shared documents with long code lines or wide tables now fit the screen on phones. The «Edit» and «Delete» buttons on documents stay visible too.',
+        'Older EinAbs on the same day and at the same place can be edited again, as long as the day, category and business stay the same.',
+        'On the reply page of a support request you can now write more than a few messages an hour.'
+      ],
+      gws: [
+        'Teilti Dokumänt mit lange Codezeile oder breite Tabälle passed jetzt ufem Handy uf de Bildschirm. Au d Knöpf «Bearbeite» und «Lösche» bi de Dokumänt bliibed sichtbar.',
+        'Älteri EinAbs am gliiche Tag und Ort chasch wieder bearbeite, solang Tag, Kategorie und Betrieb gliich bliibed.',
+        'Uf de Antwortsiite vo ere Support-Aafrag chasch jetzt meh als es paar Nachrichte pro Stund schriibe.'
+      ]
+    }
+  },
+  {
     version: '95',
     createdAt: '2026-12-14T13:33:00+01:00',
     changes: {

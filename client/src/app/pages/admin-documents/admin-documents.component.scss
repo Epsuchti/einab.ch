@@ -118,6 +118,8 @@
 
 .admin-documents__document {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 1rem;
   padding: 1.25rem 1.4rem;
 }
@@ -257,7 +259,7 @@
 
 @media (max-width: 760px) {
   .admin-documents__layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-documents__list {

@@ -43,6 +43,8 @@ public class SupportRequestService {
 
     private static final Logger log = LoggerFactory.getLogger(SupportRequestService.class);
     private static final int MAX_REQUESTS_PER_IP = 5;
+    /** Replies on the reply page, per request: a conversation, so far more than new requests, but still bounded. */
+    private static final int MAX_REPLIES_PER_REQUEST = 30;
     private static final Duration RATE_WINDOW = Duration.ofHours(1);
     private static final java.security.SecureRandom SECURE_RANDOM = new java.security.SecureRandom();
 
@@ -57,6 +59,7 @@ public class SupportRequestService {
     private final MessageTemplateService messageTemplateService;
     private final AppProperties appProperties;
     private final Map<String, Deque<Instant>> requestsByIp = new ConcurrentHashMap<>();
+    private final Map<String, Deque<Instant>> repliesByToken = new ConcurrentHashMap<>();
 
     public SupportRequestService(SupportRequestRepository supportRequestRepository, SupportRequestCommentRepository commentRepository, UserRepository userRepository,
             BezirkRepository bezirkRepository, CurrentActorService currentActorService, AppVersionResolver appVersionResolver,
@@ -176,7 +179,8 @@ public class SupportRequestService {
         if (text == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("message"));
         }
-        checkRate(clientIp);
+        // Own limit per request, apart from the per-IP limit for new requests: replies are a conversation.
+        checkRate(repliesByToken, request.getReplyToken(), MAX_REPLIES_PER_REQUEST);
         SupportRequestComment reply = new SupportRequestComment();
         reply.setSupportRequest(request);
         reply.setAuthorName(request.getContactName() == null ? request.getContactFoodsharingId() : request.getContactName());
@@ -443,25 +447,30 @@ public class SupportRequestService {
     }
 
     private void checkRate(String clientIp) {
-        if (clientIp == null) {
+        checkRate(requestsByIp, clientIp, MAX_REQUESTS_PER_IP);
+    }
+
+    /** At most {@code max} entries per key within {@link #RATE_WINDOW}; a null key is not limited. */
+    private static void checkRate(Map<String, Deque<Instant>> entriesByKey, String key, int max) {
+        if (key == null) {
             return;
         }
         Instant now = Instant.now();
         Instant windowStart = now.minus(RATE_WINDOW);
         boolean[] allowed = {true};
-        requestsByIp.compute(clientIp, (ip, requests) -> {
-            Deque<Instant> queue = requests == null ? new ArrayDeque<>() : requests;
+        entriesByKey.compute(key, (ignored, entries) -> {
+            Deque<Instant> queue = entries == null ? new ArrayDeque<>() : entries;
             while (!queue.isEmpty() && queue.peekFirst().isBefore(windowStart)) {
                 queue.pollFirst();
             }
-            if (queue.size() >= MAX_REQUESTS_PER_IP) {
+            if (queue.size() >= max) {
                 allowed[0] = false;
             } else {
                 queue.addLast(now);
             }
             return queue;
         });
-        requestsByIp.entrySet().removeIf(entry -> entry.getValue().isEmpty());
+        entriesByKey.entrySet().removeIf(entry -> entry.getValue().isEmpty());
         if (!allowed[0]) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, ApiErrorCode.TOO_MANY_SUPPORT_REQUESTS);
         }

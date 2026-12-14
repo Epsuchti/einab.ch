@@ -393,7 +393,11 @@ public class TeacherService {
         String address = privateAddress == null ? location : privateAddress;
         String generalLocation = publicGeneralLocation == null ? publicLocation : publicGeneralLocation;
         validateEinAb(category, slotCount, address, generalLocation, businessName, onlineCallLink, minimumPickupCount);
-        ensureNotDuplicate(einAb.getTeacher(), category, startDateTime, businessName, einAb.getId());
+        // Only when the day, category or store changes: EinAbs created before the check existed may already
+        // share a day, and editing their text or slot count must keep working.
+        if (changesDuplicateKey(einAb, category, startDateTime, businessName)) {
+            ensureNotDuplicate(einAb.getTeacher(), category, startDateTime, businessName, einAb.getId());
+        }
         List<Slot> activeSlots = slotRepository.findAllForUpdateByEinAb(einAb).stream()
                 .filter(slot -> slot.getStatus() != SlotStatus.CANCELLED)
                 .toList();
@@ -727,6 +731,18 @@ public class TeacherService {
         if (duplicate) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.DUPLICATE_EINAB);
         }
+    }
+
+    private boolean changesDuplicateKey(EinAb einAb, EinAbCategory category, Instant startDateTime, String businessName) {
+        if (category != einAb.getCategory()) {
+            return true;
+        }
+        LocalDate oldDay = einAb.getStartDateTime() == null ? null : einAb.getStartDateTime().atZone(ZURICH).toLocalDate();
+        LocalDate newDay = startDateTime == null ? null : startDateTime.atZone(ZURICH).toLocalDate();
+        if (!java.util.Objects.equals(oldDay, newDay)) {
+            return true;
+        }
+        return !isOnline(category) && !normalizeStore(businessName).equals(normalizeStore(einAb.getBusinessName()));
     }
 
     private static String normalizeStore(String businessName) {
