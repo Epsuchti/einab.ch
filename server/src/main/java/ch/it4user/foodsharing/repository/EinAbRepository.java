@@ -71,8 +71,11 @@ public interface EinAbRepository extends JpaRepository<EinAb, UUID> {
                                       @Param("from") java.time.Instant from,
                                       @Param("to") java.time.Instant to);
 
-    @Query("select distinct e.category from EinAb e where e.teacher = :teacher and e.bezirk = :bezirk")
-    List<EinAbCategory> findCategoriesByTeacherAndBezirk(@Param("teacher") User teacher, @Param("bezirk") Bezirk bezirk);
+    /** Categories the giver has EinAbs in that start at or after {@code from}, in this Bezirk. */
+    @Query("select distinct e.category from EinAb e where e.teacher = :teacher and e.bezirk = :bezirk and e.startDateTime >= :from")
+    List<EinAbCategory> findUpcomingCategoriesByTeacherAndBezirk(@Param("teacher") User teacher,
+                                                                 @Param("bezirk") Bezirk bezirk,
+                                                                 @Param("from") java.time.Instant from);
 
     @EntityGraph(attributePaths = {"bezirk", "teacher", "teacher.bezirk"})
     Page<EinAb> findAllByBezirkOrderByStartDateTimeAsc(Bezirk bezirk, Pageable pageable);

@@ -6865,7 +6865,7 @@ components:
             $ref: '#/components/schemas/NewcomerNeed'
         viewerCategories:
           type: array
-          description: Categories the requesting EinAb giver has given EinAbs in, in this Bezirk.
+          description: Categories the requesting EinAb giver has upcoming EinAbs in, in this Bezirk.
           items:
             $ref: '#/components/schemas/EinAbCategory'
     FoodsharingMetricsOverview:

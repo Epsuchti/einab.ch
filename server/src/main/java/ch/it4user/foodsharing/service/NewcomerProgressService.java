@@ -197,7 +197,7 @@ public class NewcomerProgressService {
      *
      * @param days       only users registered in the last {@code days} days, or all when {@code null}
      * @param withNames  whether each step lists its users (admins) or only counts (EinAb givers)
-     * @param viewer     the EinAb giver looking at the funnel, to mark the categories they have given EinAbs in
+     * @param viewer     the EinAb giver looking at the funnel, to mark the categories they have upcoming EinAbs in
      */
     @Transactional(readOnly = true)
     public Funnel getFunnel(String bezirkSlug, Integer days, boolean withNames, Optional<User> viewer) {
@@ -235,7 +235,7 @@ public class NewcomerProgressService {
                 .map(progress -> progress.user().getId())
                 .collect(Collectors.toSet());
         Set<EinAbCategory> viewerCategories = viewer
-                .map(user -> einAbRepository.findCategoriesByTeacherAndBezirk(user, bezirk))
+                .map(user -> einAbRepository.findUpcomingCategoriesByTeacherAndBezirk(user, bezirk, now))
                 .<Set<EinAbCategory>>map(categories -> categories.isEmpty() ? EnumSet.noneOf(EinAbCategory.class) : EnumSet.copyOf(categories))
                 .orElseGet(() -> EnumSet.noneOf(EinAbCategory.class));
 
