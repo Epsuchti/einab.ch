@@ -32,6 +32,9 @@
       <div class="progress-card__text">
         <span class="progress-card__eyebrow">{{ i18n.t('progress.title') }}</span>
         <h2>{{ nextStepText() }}</h2>
+        @if (waitingForRelease()) {
+          <p class="progress-card__waiting"><i class="pi pi-hourglass" aria-hidden="true"></i>{{ i18n.t('progress.waitingForReleaseHint') }}</p>
+        }
         @if (p.upcomingEinAbs > 0 && !p.verified) {
           <p>{{ i18n.t('progress.upcoming').replace('{count}', '' + p.upcomingEinAbs) }}</p>
         }
@@ -57,6 +60,8 @@
               <i class="pi pi-heart"></i>
             } @else if (step.state === 'booked') {
               <i class="pi pi-clock"></i>
+            } @else if (step.state === 'waiting') {
+              <i class="pi pi-hourglass"></i>
             }
           </span>
           <span class="progress-step__label">{{ step.label }}</span>

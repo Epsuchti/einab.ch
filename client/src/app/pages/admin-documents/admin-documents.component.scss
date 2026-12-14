@@ -1,0 +1,284 @@
+.admin-documents {
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-documents__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.admin-documents__intro {
+  flex: 1 1 22rem;
+  margin: 0;
+  color: var(--app-text-muted);
+}
+
+.admin-documents__layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.admin-documents__list,
+.admin-documents__document {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: #fff;
+  box-shadow: var(--app-shadow);
+}
+
+.admin-documents__list {
+  position: sticky;
+  top: 5rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin-documents__search {
+  display: block;
+  position: relative;
+}
+
+.admin-documents__search .pi {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  transform: translateY(-50%);
+  color: var(--app-text-muted);
+}
+
+.admin-documents__search input {
+  width: 100%;
+  padding-left: 2.2rem;
+}
+
+.admin-documents__items {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-documents__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.6rem 0.65rem;
+  border: 0;
+  border-radius: var(--app-radius-sm);
+  background: transparent;
+  color: var(--app-text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.admin-documents__item:hover {
+  background: var(--app-surface-muted);
+}
+
+.admin-documents__item.is-active {
+  background: var(--app-primary-soft);
+  color: var(--app-primary-strong);
+}
+
+.admin-documents__item .pi {
+  margin-top: 0.2rem;
+  color: var(--app-primary);
+}
+
+.admin-documents__item-text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.admin-documents__item-text strong {
+  overflow-wrap: anywhere;
+}
+
+.admin-documents__item-text small {
+  color: var(--app-text-muted);
+  font-size: 0.78rem;
+}
+
+.admin-documents__empty {
+  margin: 0;
+  color: var(--app-text-muted);
+}
+
+.admin-documents__document {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1.4rem;
+}
+
+.admin-documents__document-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.admin-documents__document-head h3,
+.admin-documents__form h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-documents__document-head small {
+  color: var(--app-text-muted);
+}
+
+.admin-documents__actions {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.admin-documents__editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.admin-documents__label {
+  color: var(--app-text);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.admin-documents__textarea {
+  width: 100%;
+  min-height: 22rem;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.admin-documents__preview {
+  min-height: 22rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface);
+}
+
+.admin-documents__hint {
+  color: var(--app-text-muted);
+  font-size: 0.8rem;
+}
+
+.admin-documents__placeholder {
+  min-height: 14rem;
+  align-content: center;
+}
+
+/* Public link: who can read the document. Amber while anyone with the link can. */
+.admin-documents__share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.6rem 0.85rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface-muted);
+}
+
+.admin-documents__share > .pi {
+  margin-top: 0.2rem;
+  color: var(--app-text-muted);
+}
+
+.admin-documents__share.is-shared {
+  border-color: color-mix(in srgb, var(--app-warning) 35%, transparent);
+  background: color-mix(in srgb, var(--app-warning) 7%, #fff);
+}
+
+.admin-documents__share.is-shared > .pi {
+  color: var(--app-warning);
+}
+
+.admin-documents__share-text {
+  display: grid;
+  flex: 1 1 18rem;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.admin-documents__share-text small {
+  color: var(--app-text-muted);
+}
+
+.admin-documents__share-url {
+  width: 100%;
+  margin-top: 0.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+}
+
+.admin-documents__share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* "Back to the list" only matters on phones, where list and document take turns. */
+.admin-documents__back {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--app-primary-strong);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .admin-documents__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-documents__list {
+    position: static;
+  }
+
+  .admin-documents--document-open .admin-documents__list,
+  .admin-documents:not(.admin-documents--document-open) .admin-documents__document {
+    display: none;
+  }
+
+  .admin-documents__back {
+    display: inline-flex;
+  }
+
+  /* No room beside the text on phones; the title already says whether it is shared. */
+  .admin-documents__share > .pi {
+    display: none;
+  }
+
+  .admin-documents__document {
+    padding: 1rem;
+  }
+}

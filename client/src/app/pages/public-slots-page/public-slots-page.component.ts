@@ -131,6 +131,8 @@ export class PublicSlotsPageComponent implements OnInit {
   ]);
   protected readonly notificationStatus = signal<NotificationStatusResponse | null>(null);
   protected readonly isAuthenticated = computed(() => this.sessionService.isAuthenticated());
+  /** Released for the verification: point to "Freie Verifikationen" instead of the EinAbs. */
+  protected readonly verificationOpen = computed(() => this.sessionService.verificationBookingOpenIn(this.bezirkContext.selectedBezirk()?.slug));
 
   private readonly publicApi = inject(PublicService);
   private readonly userApi = inject(UserService);

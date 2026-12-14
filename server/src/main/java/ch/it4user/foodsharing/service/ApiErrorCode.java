@@ -43,6 +43,8 @@ public enum ApiErrorCode {
     ASSIGNABLE_TEACHER_NOT_FOUND,
     EINAB_NOT_FOUND,
     PAST_EINAB_NOT_EDITABLE,
+    /** The giver already has an EinAb of this category at the same store on the same day. */
+    DUPLICATE_EINAB,
     FAIRTEILER_VISIT_NOT_EDITABLE,
     PAST_EINAB_NOT_DELETABLE,
     PAST_EINAB_NOT_REASSIGNABLE,
@@ -79,5 +81,23 @@ public enum ApiErrorCode {
     STORE_PORTAL_PICKUP_TIME_TAKEN,
     STORE_PORTAL_REASON_REQUIRED,
     STORE_PORTAL_INVALID_SCHEDULE,
-    STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE
+    STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE,
+    VERIFICATIONS_DISABLED,
+    VERIFICATION_NOT_FOUND,
+    /** The user was not released for a verification by an admin. */
+    VERIFICATION_NOT_ALLOWED,
+    VERIFICATION_FULL,
+    /** A user books at most one verification (unless the earlier one was marked as missed). */
+    VERIFICATION_ALREADY_BOOKED,
+    VERIFICATION_IN_PAST,
+    VERIFICATION_NOT_STARTED,
+    VERIFICATION_HAS_PARTICIPANTS,
+    VERIFICATION_MAX_BELOW_PARTICIPANTS,
+    VERIFICATION_BOOKING_NOT_FOUND,
+    /** Releasing for a verification needs the "Bereit zum Verifizieren" condition. */
+    NOT_READY_FOR_VERIFICATION,
+    VERIFICATION_LOCATION_URL_INVALID,
+    VERIFICATION_IMAGE_INVALID,
+    ADMIN_DOCUMENT_NOT_FOUND,
+    ADMIN_DOCUMENT_CHANGED
 }

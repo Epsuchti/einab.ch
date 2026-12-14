@@ -58,6 +58,19 @@ public interface EinAbRepository extends JpaRepository<EinAb, UUID> {
     List<EinAb> findAllByTeacherWithBookings(@Param("teacher") User teacher,
                                              @Param("statuses") Collection<SlotStatus> statuses);
 
+    /** EinAbs of one giver in one category starting in [from, to): the candidates for the duplicate check. */
+    @Query("""
+        select e from EinAb e
+        where e.teacher = :teacher
+          and e.category = :category
+          and e.startDateTime >= :from
+          and e.startDateTime < :to
+        """)
+    List<EinAb> findSameDayCandidates(@Param("teacher") User teacher,
+                                      @Param("category") EinAbCategory category,
+                                      @Param("from") java.time.Instant from,
+                                      @Param("to") java.time.Instant to);
+
     @Query("select distinct e.category from EinAb e where e.teacher = :teacher and e.bezirk = :bezirk")
     List<EinAbCategory> findCategoriesByTeacherAndBezirk(@Param("teacher") User teacher, @Param("bezirk") Bezirk bezirk);
 

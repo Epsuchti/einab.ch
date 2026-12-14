@@ -1,0 +1,31 @@
+databaseChangeLog:
+  - changeSet:
+      id: 071-verification-messages
+      author: claude
+      changes:
+        - addColumn:
+            tableName: bezirke
+            columns:
+              # Message when an admin releases someone for the verification. On by default, as before; an empty text
+              # uses the app's standard text. The link to the verification dates is always added.
+              - column: {name: verification_allowed_message_enabled, type: BOOLEAN, defaultValueBoolean: true, constraints: {nullable: false}}
+              - column: {name: verification_allowed_message, type: VARCHAR(32600)}
+              - column: {name: verification_allowed_message_en, type: VARCHAR(32600)}
+              - column: {name: verification_allowed_message_gws, type: VARCHAR(32600)}
+              # Message when someone is verified in einab.ch (admin action or attended verification date). Off by default.
+              - column: {name: verified_message_enabled, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+              - column: {name: verified_message, type: VARCHAR(32600)}
+              - column: {name: verified_message_en, type: VARCHAR(32600)}
+              - column: {name: verified_message_gws, type: VARCHAR(32600)}
+              # When people join the team of the Bezirk's cleaning store: ON_RELEASE (as before), ON_VERIFIED or NEVER.
+              - column: {name: verification_cleaning_store_invite, type: VARCHAR(20), defaultValue: ON_RELEASE, constraints: {nullable: false}}
+  - changeSet:
+      id: 071-verified-notified-at
+      author: claude
+      changes:
+        # When the verified message / cleaning store invite of the Bezirk ran for this person: it runs only once, even
+        # if the verification is taken back and given again.
+        - addColumn:
+            tableName: users
+            columns:
+              - column: {name: verified_notified_at, type: TIMESTAMP WITH TIME ZONE}

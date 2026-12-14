@@ -87,10 +87,14 @@ public class PublicController implements PublicApi {
             Integer size) {
         User currentUser = currentActorService.findCurrentUser().orElse(null);
         boolean includeTeacherDetails = currentUser != null && currentUser.isCanGiveEinAbs();
+        // Teachers and admins see every free slot: the per-user booking rules (minimum pickups, duplicate
+        // teacher/category) only filter the list for foodsavers. Booking itself still enforces them.
+        boolean skipBookingRules = currentUser != null
+                && (currentUser.isCanGiveEinAbs() || currentUser.isCanManageUsers());
         return ResponseEntity.ok(mapper.toAvailableSlotListResponse(
                 publicService.findAvailableSlots(bezirkSlug, search, mapCategory(category), visitFairteiler,
                         page == null ? 0 : page, size == null ? 20 : size,
-                        currentUser),
+                        skipBookingRules ? null : currentUser),
                 includeTeacherDetails));
     }
 

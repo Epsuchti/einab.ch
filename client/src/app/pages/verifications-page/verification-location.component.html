@@ -1,0 +1,39 @@
+<p class="location-line">
+  <i class="pi pi-map-marker" aria-hidden="true"></i>
+  <span>
+    {{ location() || i18n.t('verifications.locationInDescription') }}
+    @if (locationUrl(); as url) {
+      <a class="location-map-link" [href]="url" target="_blank" rel="noopener noreferrer">{{ i18n.t('verifications.openMap') }}<i class="pi pi-external-link" aria-hidden="true"></i></a>
+    }
+  </span>
+</p>
+@if (locationDescription(); as description) {
+  <p class="location-description">
+    <i class="pi pi-directions" aria-hidden="true"></i>
+    <span>{{ description }}</span>
+  </p>
+}
+@if (locationImageId()) {
+  <button type="button" class="location-image" [attr.aria-label]="i18n.t('verifications.enlargeImage')" (click)="enlarged.set(true)">
+    @if (imageUrl(); as url) {
+      <img [src]="url" [alt]="i18n.t('verifications.imageAlt')" loading="lazy" />
+      <span class="location-image__zoom" aria-hidden="true"><i class="pi pi-search-plus"></i></span>
+    } @else {
+      <span class="location-image__placeholder" aria-hidden="true"><i class="pi pi-image"></i></span>
+    }
+  </button>
+  <p-dialog
+    [visible]="enlarged()"
+    (visibleChange)="enlarged.set($event)"
+    [modal]="true"
+    [draggable]="false"
+    [dismissableMask]="true"
+    [focusOnShow]="false"
+    [header]="location() || i18n.t('verifications.imageAlt')"
+    [style]="{ width: 'min(56rem, calc(100vw - 1.5rem))' }"
+  >
+    @if (imageUrl(); as url) {
+      <img class="location-image__large" [src]="url" [alt]="i18n.t('verifications.imageAlt')" />
+    }
+  </p-dialog>
+}

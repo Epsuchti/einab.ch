@@ -43,6 +43,7 @@ export const routes: Routes = [
       { path: 'profile', component: ProfilePageComponent, canActivate: [authGuard] },
       { path: 'unsubscribe', component: UnsubscribePageComponent },
       { path: 'my-bookings', component: MyBookingsPageComponent, canActivate: [authGuard] },
+      { path: 'verifications', loadComponent: () => import('./pages/verifications-page/verifications-page.component').then((m) => m.VerificationsPageComponent), canActivate: [authGuard] },
       { path: 'pickups', component: MyPickupsPageComponent, canActivate: [authGuard] },
       { path: 'teacher', component: TeacherDashboardPageComponent, canActivate: [authGuard], data: { permissions: [UserPermission.CanGiveEinAbs] } },
       { path: 'teacher/bookings', redirectTo: 'teacher', pathMatch: 'full' },
@@ -63,6 +64,7 @@ export const routes: Routes = [
     ]
   },
   { path: 'firmenportal/:token', loadComponent: () => import('./pages/store-portal-page/store-portal-page.component').then((m) => m.StorePortalPageComponent) },
+  { path: 'dokument/:token', loadComponent: () => import('./pages/shared-document-page/shared-document-page.component').then((m) => m.SharedDocumentPageComponent) },
   { path: 'privacy', component: PrivacyPolicyPageComponent },
   { path: 'konto-loeschen', component: DeleteAccountPageComponent },
   { path: 'help', component: HelpPageComponent, canActivate: [onboardingGuard] },

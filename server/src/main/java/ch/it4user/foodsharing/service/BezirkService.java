@@ -298,4 +298,59 @@ public class BezirkService {
         }
         return bezirkRepository.save(bezirk);
     }
+
+    /** The Bezirk's verification settings; null leaves a value as it is, a blank text clears it. */
+    public record VerificationSettings(Boolean enabled, String description, String descriptionEn, String descriptionGws,
+                                       Boolean allowedMessageEnabled, String allowedMessage, String allowedMessageEn,
+                                       String allowedMessageGws, Boolean verifiedMessageEnabled, String verifiedMessage,
+                                       String verifiedMessageEn, String verifiedMessageGws,
+                                       ch.it4user.foodsharing.domain.enumtype.CleaningStoreInvite cleaningStoreInvite) {
+
+        public boolean isEmpty() {
+            return java.util.stream.Stream.of(enabled, description, descriptionEn, descriptionGws, allowedMessageEnabled,
+                    allowedMessage, allowedMessageEn, allowedMessageGws, verifiedMessageEnabled, verifiedMessage,
+                    verifiedMessageEn, verifiedMessageGws, cleaningStoreInvite).allMatch(java.util.Objects::isNull);
+        }
+    }
+
+    /** Verification feature flag, public description, messages and the cleaning store invite. */
+    @Transactional
+    public Bezirk updateVerificationSettings(String slug, VerificationSettings settings) {
+        if (java.util.stream.Stream.of(settings.description(), settings.descriptionEn(), settings.descriptionGws(),
+                        settings.allowedMessage(), settings.allowedMessageEn(), settings.allowedMessageGws(),
+                        settings.verifiedMessage(), settings.verifiedMessageEn(), settings.verifiedMessageGws())
+                .anyMatch(text -> text != null && text.length() > 32600)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("A verification text is too long."));
+        }
+        Bezirk bezirk = requireActive(slug);
+        if (settings.enabled() != null) {
+            bezirk.setVerificationsEnabled(settings.enabled());
+        }
+        setText(settings.description(), bezirk::setVerificationDescription);
+        setText(settings.descriptionEn(), bezirk::setVerificationDescriptionEn);
+        setText(settings.descriptionGws(), bezirk::setVerificationDescriptionGws);
+        if (settings.allowedMessageEnabled() != null) {
+            bezirk.setVerificationAllowedMessageEnabled(settings.allowedMessageEnabled());
+        }
+        setText(settings.allowedMessage(), bezirk::setVerificationAllowedMessage);
+        setText(settings.allowedMessageEn(), bezirk::setVerificationAllowedMessageEn);
+        setText(settings.allowedMessageGws(), bezirk::setVerificationAllowedMessageGws);
+        if (settings.verifiedMessageEnabled() != null) {
+            bezirk.setVerifiedMessageEnabled(settings.verifiedMessageEnabled());
+        }
+        setText(settings.verifiedMessage(), bezirk::setVerifiedMessage);
+        setText(settings.verifiedMessageEn(), bezirk::setVerifiedMessageEn);
+        setText(settings.verifiedMessageGws(), bezirk::setVerifiedMessageGws);
+        if (settings.cleaningStoreInvite() != null) {
+            bezirk.setVerificationCleaningStoreInvite(settings.cleaningStoreInvite());
+        }
+        return bezirk;
+    }
+
+    private static void setText(String value, java.util.function.Consumer<String> setter) {
+        if (value != null) {
+            setter.accept(value.isBlank() ? null : value);
+        }
+    }
 }

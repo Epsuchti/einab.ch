@@ -31,14 +31,19 @@ import {
   CreateBookingCommentRequest,
   PublicService,
   SlotStatus,
-  AdminVerificationMessageSentResponseCleaningStoreTeamEnum
+  AdminVerificationMessageSentResponseCleaningStoreTeamEnum,
+  CleaningStoreInvite,
+  VerificationService
 } from '../../api';
+import { AdminVerificationsComponent } from '../admin-verifications/admin-verifications.component';
+import { AdminDocumentsComponent } from '../admin-documents/admin-documents.component';
 import { resolveApiError } from '../../core/api-error';
 import { BezirkContextService } from '../../core/bezirk-context.service';
 import { ErrorNotifierService } from '../../core/error-notifier.service';
 import { confirmAction } from '../../core/confirm-action';
 import { I18nService } from '../../core/i18n.service';
 import { MarkdownViewComponent } from '../../core/markdown-view.component';
+import { LanguageTexts, MarkdownTextsEditorComponent } from './markdown-texts-editor.component';
 import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 import { FairteilerVisitToggleComponent } from '../../core/fairteiler-visit-toggle.component';
 import { SessionService } from '../../core/session.service';
@@ -81,7 +86,7 @@ interface AdminUserEinAbRow {
   cancellation?: AdminBookingCancellationResponse;
 }
 
-type AdminTab = 'users' | 'einabs' | 'record' | 'add' | 'settings' | 'bezirke' | 'notes' | 'support';
+type AdminTab = 'users' | 'einabs' | 'verifications' | 'record' | 'settings' | 'bezirke' | 'notes' | 'documents' | 'support';
 
 type InfoLanguage = 'de' | 'gws' | 'en';
 
@@ -93,7 +98,10 @@ type VerificationFilter = 'unverified' | 'verified' | 'all';
   imports: [FairteilerVisitToggleComponent, SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent,
     AdminSupportPageComponent,
     AdminInfoNotesComponent,
+    AdminVerificationsComponent,
     MarkdownViewComponent,
+    MarkdownTextsEditorComponent,
+    AdminDocumentsComponent,
     CopyIdButtonComponent,
     CommonModule,
     ZurichDateTimePipe,
@@ -126,13 +134,16 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly adminTabs: { key: AdminTab; label: string; icon: string }[] = [
     { key: 'users', label: 'admin.tabUsers', icon: 'pi pi-users' },
     { key: 'einabs', label: 'admin.tabEinAbs', icon: 'pi pi-calendar' },
+    { key: 'verifications', label: 'admin.tabVerifications', icon: 'pi pi-verified' },
     { key: 'record', label: 'admin.tabRecord', icon: 'pi pi-history' },
-    { key: 'add', label: 'admin.tabAdd', icon: 'pi pi-user-plus' },
     { key: 'settings', label: 'admin.tabSettings', icon: 'pi pi-cog' },
     { key: 'bezirke', label: 'admin.tabBezirke', icon: 'pi pi-map' },
     { key: 'notes', label: 'admin.tabInfoNotes', icon: 'pi pi-megaphone' },
+    { key: 'documents', label: 'admin.tabDocuments', icon: 'pi pi-book' },
     { key: 'support', label: 'admin.tabSupport', icon: 'pi pi-inbox' }
   ];
+  /** The Verifikationen tab only shows when the Bezirk has the feature switched on. */
+  protected readonly visibleAdminTabs = computed(() => this.adminTabs.filter((tab) => tab.key !== 'verifications' || this.verificationsEnabledSaved()));
   protected readonly activeTab = signal<AdminTab>('users');
   protected readonly supportBadge = inject(SupportBadgeService);
   /** Rare or risky account actions (deactivate, remove verification) live in a menu, away from Verify. */
@@ -202,6 +213,24 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly hasAnyInfoText = computed(() => Object.values(this.infoTexts()).some((text) => text.trim()));
   protected readonly infoPreview = signal(false);
   protected readonly requireFairteilerVisitByThirdEinAb = signal(false);
+  /** Verification feature: the switch as edited, and as saved (drives the tab and the user actions). */
+  protected readonly verificationsEnabled = signal(false);
+  protected readonly verificationsEnabledSaved = computed(() => this.bezirkSettings()?.verificationsEnabled === true);
+  protected readonly verificationTexts = signal<Record<InfoLanguage, string>>({ de: '', gws: '', en: '' });
+  protected readonly verificationLanguage = signal<InfoLanguage>('de');
+  protected readonly verificationText = computed(() => this.verificationTexts()[this.verificationLanguage()]);
+  protected readonly verificationPreview = signal(false);
+  protected readonly verificationAllowedMessageEnabled = signal(true);
+  protected readonly verificationAllowedMessages = signal<LanguageTexts>({ de: '', gws: '', en: '' });
+  protected readonly verifiedMessageEnabled = signal(false);
+  protected readonly verifiedMessages = signal<LanguageTexts>({ de: '', gws: '', en: '' });
+  protected readonly cleaningStoreInvite = signal<CleaningStoreInvite>(CleaningStoreInvite.OnRelease);
+  protected readonly CleaningStoreInvite = CleaningStoreInvite;
+  protected readonly cleaningStoreInviteOptions: readonly { value: CleaningStoreInvite; labelKey: string }[] = [
+    { value: CleaningStoreInvite.OnRelease, labelKey: 'admin.verificationSettings.cleaningStore.ON_RELEASE' },
+    { value: CleaningStoreInvite.OnVerified, labelKey: 'admin.verificationSettings.cleaningStore.ON_VERIFIED' },
+    { value: CleaningStoreInvite.Never, labelKey: 'admin.verificationSettings.cleaningStore.NEVER' }
+  ];
   protected readonly useFoodsharingUserInfoApi = signal(false);
   protected readonly ignoredCategories = signal<EinAbCategory[]>([]);
   protected readonly disabledCategories = signal<EinAbCategory[]>([]);
@@ -240,6 +269,8 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly selectedBezirkFilter = signal('');
   protected readonly userSearch = signal('');
   protected readonly newUserFoodsharingId = signal('');
+  /** "Nutzer erstellen" is a dialog in the Nutzer:innen tab, no longer a tab of its own. */
+  protected readonly createUsersDialogVisible = signal(false);
   protected readonly creatingUser = signal(false);
   protected readonly bulkTeacherIdsText = signal('');
   protected readonly bulkTeacherIds = computed(() => parseFoodsharingIds(this.bulkTeacherIdsText()));
@@ -282,6 +313,7 @@ export class AdminDashboardPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly adminApi = inject(AdminService);
+  private readonly verificationApi = inject(VerificationService);
   private readonly publicApi = inject(PublicService);
   private readonly bezirkContext = inject(BezirkContextService);
   private readonly confirmationService = inject(ConfirmationService);
@@ -302,7 +334,10 @@ export class AdminDashboardPageComponent implements OnInit {
     this.loadAdminBezirke();
     // The Foodsharing message about a new support request links to ?tab=support.
     const presetTab = this.route.snapshot.queryParamMap.get('tab');
-    if (presetTab && this.adminTabs.some((tab) => tab.key === presetTab)) {
+    if (presetTab === 'add') {
+      // Old links to the former "Nutzer erstellen" tab open the dialog in the Nutzer:innen tab.
+      this.createUsersDialogVisible.set(true);
+    } else if (presetTab && this.adminTabs.some((tab) => tab.key === presetTab)) {
       // Through selectTab, so a link to ?tab=einabs also loads the EinAbs instead of spinning forever.
       this.selectTab(presetTab as AdminTab);
     }
@@ -722,7 +757,20 @@ export class AdminDashboardPageComponent implements OnInit {
         infoStepOnlyUnverified: this.infoStepOnlyUnverified(),
         infoMarkdown: this.infoTexts().de,
         infoMarkdownGws: this.infoTexts().gws,
-        infoMarkdownEn: this.infoTexts().en
+        infoMarkdownEn: this.infoTexts().en,
+        verificationsEnabled: this.verificationsEnabled(),
+        verificationDescription: this.verificationTexts().de,
+        verificationDescriptionGws: this.verificationTexts().gws,
+        verificationDescriptionEn: this.verificationTexts().en,
+        verificationAllowedMessageEnabled: this.verificationAllowedMessageEnabled(),
+        verificationAllowedMessage: this.verificationAllowedMessages().de,
+        verificationAllowedMessageGws: this.verificationAllowedMessages().gws,
+        verificationAllowedMessageEn: this.verificationAllowedMessages().en,
+        verifiedMessageEnabled: this.verifiedMessageEnabled(),
+        verifiedMessage: this.verifiedMessages().de,
+        verifiedMessageGws: this.verifiedMessages().gws,
+        verifiedMessageEn: this.verifiedMessages().en,
+        verificationCleaningStoreInvite: this.cleaningStoreInvite()
       }
     }).subscribe({
       next: (response) => {
@@ -1408,6 +1456,65 @@ export class AdminDashboardPageComponent implements OnInit {
     this.infoStepEnabled.set(response.infoStepEnabled ?? false);
     this.infoStepOnlyUnverified.set(response.infoStepOnlyUnverified ?? false);
     this.infoTexts.set({ de: response.infoMarkdown ?? '', gws: response.infoMarkdownGws ?? '', en: response.infoMarkdownEn ?? '' });
+    this.verificationsEnabled.set(response.verificationsEnabled === true);
+    this.verificationAllowedMessageEnabled.set(response.verificationAllowedMessageEnabled !== false);
+    this.verificationAllowedMessages.set({
+      de: response.verificationAllowedMessage ?? '',
+      gws: response.verificationAllowedMessageGws ?? '',
+      en: response.verificationAllowedMessageEn ?? ''
+    });
+    this.verifiedMessageEnabled.set(response.verifiedMessageEnabled === true);
+    this.verifiedMessages.set({
+      de: response.verifiedMessage ?? '',
+      gws: response.verifiedMessageGws ?? '',
+      en: response.verifiedMessageEn ?? ''
+    });
+    this.cleaningStoreInvite.set(response.verificationCleaningStoreInvite ?? CleaningStoreInvite.OnRelease);
+    this.verificationTexts.set({
+      de: response.verificationDescription ?? '',
+      gws: response.verificationDescriptionGws ?? '',
+      en: response.verificationDescriptionEn ?? ''
+    });
+    if (!response.verificationsEnabled && this.activeTab() === 'verifications') {
+      this.activeTab.set('settings');
+    }
+  }
+
+  protected setVerificationText(text: string): void {
+    const language = this.verificationLanguage();
+    this.verificationTexts.update((texts) => ({ ...texts, [language]: text }));
+  }
+
+  /** Releases a person for a verification date (sends them a message) or takes the release back. */
+  setVerificationAllowed(user: AdminBookingUserResponse, allowed: boolean): void {
+    const run = () => this.verificationApi
+      .setAdminBookingUserVerificationAllowed({ bookingUserId: user.user.id, adminVerificationAllowedRequest: { allowed } })
+      .subscribe({
+        next: (response) => {
+          this.patchUser(response.user);
+          if (allowed) {
+            const toast = response.messageSent ? 'admin.verificationAllowedToast' : 'admin.verificationAllowedToastSilent';
+            this.messageService.add({ severity: 'success', summary: this.i18n.t(toast).replace('{0}', user.user.name) });
+            this.showCleaningStoreTeamResult(response.cleaningStoreTeam);
+          }
+        },
+        error: (error) => {
+          this.toastError(resolveApiError(error, this.i18n));
+          this.refreshUsersPage();
+        }
+      });
+    if (allowed) {
+      run();
+      return;
+    }
+    confirmAction(this.confirmationService, this.i18n, {
+      header: this.i18n.t('admin.verificationAllowedRevokeTitle'),
+      acceptLabel: this.i18n.t('admin.verificationAllowedRevoke'),
+      message: this.i18n.t('admin.verificationAllowedRevokeMessage'),
+      destructive: true,
+      accept: run,
+      reject: () => this.refreshUsersPage()
+    });
   }
 
   protected setInfoText(text: string): void {

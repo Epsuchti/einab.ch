@@ -749,6 +749,17 @@ public class AdminService {
                 .orElse(null);
     }
 
+    /** The "Bereit zum Verifizieren" condition for one user in their own Bezirk (release for a verification date). */
+    @Transactional(readOnly = true)
+    public boolean isReadyToVerify(User user) {
+        Bezirk bezirk = user.getBezirk();
+        if (bezirk == null) {
+            return false;
+        }
+        List<User> users = List.of(user);
+        return isReadyToVerify(user, bezirk, groupBookings(users, bezirk, false), groupComments(users));
+    }
+
     /**
      * The "Bereit zum Verifizieren" condition: enough past EinAbs (as many as the Bezirk's limit, without ignored
      * categories), each with its own comment, and a past Fairteiler visit when the Bezirk requires one.

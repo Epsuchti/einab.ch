@@ -1,6 +1,6 @@
 <section class="page-shell page-stack">
   <nav class="admin-tabs" role="tablist" [attr.aria-label]="i18n.t('nav.admin')">
-    @for (tab of adminTabs; track tab.key) {
+    @for (tab of visibleAdminTabs(); track tab.key) {
       <button type="button" role="tab" class="admin-tabs__tab" [class.is-active]="activeTab() === tab.key" [attr.aria-selected]="activeTab() === tab.key" (click)="selectTab(tab.key)">
         <span>{{ i18n.t(tab.label) }}</span>
         @if (tab.key === 'support' && supportBadge.count() > 0) {<span class="nav-badge" [attr.aria-label]="i18n.t('admin.supportOpenBadge').replace('{0}', '' + supportBadge.count())">{{ supportBadge.count() }}</span>}
@@ -34,9 +34,12 @@
             [placeholder]="i18n.t('admin.searchUsersPlaceholder')"
           />
         </label>
-        <span class="admin-users-count"
-          >{{ usersPage()?.totalElements ?? 0 }} {{ i18n.t('admin.users') }}</span
-        >
+        <div class="admin-users-toolbar__end">
+          <span class="admin-users-count"
+            >{{ usersPage()?.totalElements ?? 0 }} {{ i18n.t('admin.users') }}</span
+          >
+          <button pButton type="button" icon="pi pi-user-plus" [label]="i18n.t('admin.tabAdd')" (click)="createUsersDialogVisible.set(true)"></button>
+        </div>
       </div>
       <div class="admin-users-filters" role="group" [attr.aria-label]="i18n.t('admin.filters')">
         <span class="admin-users-filters__label"><i class="pi pi-filter" aria-hidden="true"></i>{{ i18n.t('admin.filters') }}</span>
@@ -859,82 +862,18 @@
       <app-past-einab-import></app-past-einab-import>
     </p-card>
   }
-  @if (activeTab() === 'add') {
-  <p-card class="page-card--flat">
-    <div class="form-grid">
-      <label>
-        {{ i18n.t('common.foodsharingId') }}
-        <input
-          pInputText
-          type="text"
-          [ngModel]="newUserFoodsharingId()"
-          (ngModelChange)="newUserFoodsharingId.set($event)"
-          [placeholder]="i18n.t('common.foodsharingId')"
-          (keyup.enter)="createBookingUser()"
-        />
-      </label>
-      <div class="dialog-actions">
-        <button
-          pButton
-          type="button"
-          icon="pi pi-user-plus"
-          [label]="i18n.t('admin.createUser')"
-          [loading]="creatingUser()"
-          [disabled]="!newUserFoodsharingId().trim()"
-          (click)="createBookingUser()"
-        ></button>
-      </div>
-    </div>
-
-    <div class="bulk-teachers">
-      <h3>{{ i18n.t('admin.bulkTeachers.title') }}</h3>
-      <p class="bulk-teachers__hint">{{ i18n.t('admin.bulkTeachers.hint') }}</p>
-      <div class="form-grid">
-        <label>
-          {{ i18n.t('admin.bulkTeachers.ids') }}
-          <textarea
-            pTextarea
-            rows="6"
-            [ngModel]="bulkTeacherIdsText()"
-            (ngModelChange)="bulkTeacherIdsText.set($event)"
-            placeholder="876792&#10;328434&#10;481450"
-          ></textarea>
-        </label>
-        <div class="dialog-actions">
-          <button
-            pButton
-            type="button"
-            icon="pi pi-users"
-            [label]="i18n.t('admin.bulkTeachers.submit').replace('{count}', '' + bulkTeacherIds().length)"
-            [loading]="bulkTeachersSaving()"
-            [disabled]="bulkTeacherIds().length === 0"
-            (click)="addBulkTeachers()"
-          ></button>
-        </div>
-      </div>
-      @if (bulkTeacherResults().length > 0) {
-        <ul class="bulk-teachers__results" aria-live="polite">
-          @for (result of bulkTeacherResults(); track result.foodsharingId) {
-            <li>
-              <span class="bulk-teachers__id">{{ result.foodsharingId }}<app-copy-id-button [value]="result.foodsharingId" /></span>
-              <span class="bulk-teachers__name">
-                {{ result.name && result.name !== result.foodsharingId ? result.name : '' }}
-                @if (result.errorCode) {
-                  <small>{{ bulkTeacherError(result) }}</small>
-                }
-              </span>
-              <p-tag [severity]="bulkTeacherSeverity(result)" [value]="i18n.t('admin.bulkTeachers.status.' + result.status)"></p-tag>
-            </li>
-          }
-        </ul>
-        @if (bulkTeacherRefreshQueued() > 0) {
-          <p class="bulk-teachers__hint">
-            {{ i18n.t('admin.bulkTeachers.refreshQueued').replace('{count}', '' + bulkTeacherRefreshQueued()) }}
-          </p>
-        }
-      }
-    </div>
-  </p-card>
+  @if (activeTab() === 'verifications' && verificationsEnabledSaved()) {
+    <h2 class="admin-section-title"><i class="pi pi-verified title-icon" aria-hidden="true"></i>{{ i18n.t('adminVerifications.title') }}: {{ bezirkSettings()?.name }}</h2>
+    <app-admin-verifications />
+  }
+  @if (activeTab() === 'documents') {
+    <h2 class="admin-section-title"><i class="pi pi-book title-icon" aria-hidden="true"></i>{{ i18n.t('adminDocuments.heading') }}</h2>
+    <!-- Its own chunk: only admins who open the tab load the documents code. -->
+    @defer {
+      <app-admin-documents />
+    } @placeholder {
+      <div class="admin-documents-placeholder" aria-hidden="true"></div>
+    }
   }
   @if (activeTab() === 'notes') {
     <app-admin-info-notes />
@@ -1204,6 +1143,124 @@
         <small>{{ i18n.t('admin.bezirkInfo.markdownHint') }}</small>
         <div class="dialog-actions admin-sticky-actions">
           <button pButton type="button" icon="pi pi-save" [label]="i18n.t('admin.bezirkInfo.save')" [loading]="settingsSaving()" (click)="saveBezirkSettings()"></button>
+        </div>
+      </div>
+      }
+    </p-card>
+    <h2 class="admin-section-title"><i class="pi pi-verified title-icon" aria-hidden="true"></i>{{ i18n.t('admin.verificationSettings.title') }}</h2>
+    <p-card class="page-card--flat" styleClass="admin-settings-card">
+      @if (bezirkSettingsLoading()) {
+        <div class="stack-form" appSkeletonRegion>
+          <app-skeleton width="75%" />
+          <app-skeleton shape="block" height="9rem" />
+        </div>
+      } @else {
+      <div class="stack-form admin-bezirk-info">
+        <p class="form-inline-note">{{ i18n.t('admin.verificationSettings.intro') }}</p>
+        <div class="admin-bezirk-info__option">
+          <label class="admin-booking-settings__toggle">
+            <p-checkbox [binary]="true" [ngModel]="verificationsEnabled()" (onChange)="verificationsEnabled.set($event.checked)"></p-checkbox>
+            <span>{{ i18n.t('admin.verificationSettings.enabled') }}</span>
+          </label>
+          <small>{{ i18n.t('admin.verificationSettings.enabledHint') }}</small>
+        </div>
+        <div class="admin-bezirk-info__head">
+          <div class="segmented admin-bezirk-info__languages" role="group" [attr.aria-label]="i18n.t('admin.bezirkInfo.language')">
+            @for (language of infoLanguages; track language.value) {
+              <button type="button" class="segmented__item" [class.is-active]="verificationLanguage() === language.value" [attr.aria-pressed]="verificationLanguage() === language.value" (click)="verificationLanguage.set(language.value)">
+                {{ i18n.t(language.label) }}
+                @if (verificationTexts()[language.value].trim()) { <i class="pi pi-check admin-bezirk-info__filled" [attr.aria-label]="i18n.t('admin.bezirkInfo.filled')"></i> }
+              </button>
+            }
+          </div>
+          <div class="segmented" role="group" [attr.aria-label]="i18n.t('admin.verificationSettings.description')">
+            <button type="button" class="segmented__item" [class.is-active]="!verificationPreview()" [attr.aria-pressed]="!verificationPreview()" (click)="verificationPreview.set(false)"><i class="pi pi-pencil" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.edit') }}</button>
+            <button type="button" class="segmented__item" [class.is-active]="verificationPreview()" [attr.aria-pressed]="verificationPreview()" (click)="verificationPreview.set(true)"><i class="pi pi-eye" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.preview') }}</button>
+          </div>
+        </div>
+        <span class="admin-bezirk-info__label" id="verification-description-label">{{ i18n.t('admin.verificationSettings.description') }} · {{ i18n.t('lang.' + verificationLanguage() + 'Long') }}</span>
+        @if (verificationLanguage() !== 'de' && !verificationText().trim()) {
+          <small>{{ i18n.t('admin.bezirkInfo.fallbackHint') }}</small>
+        }
+        @if (verificationPreview()) {
+          <div class="admin-bezirk-info__preview">
+            @if (verificationText().trim() || verificationTexts().de.trim()) {
+              <app-markdown-view [markdown]="verificationText().trim() ? verificationText() : verificationTexts().de" />
+            } @else {
+              <p class="form-inline-note">{{ i18n.t('bezirkInfo.empty') }}</p>
+            }
+          </div>
+        } @else {
+          <textarea
+            pTextarea
+            class="admin-bezirk-info__editor"
+            aria-labelledby="verification-description-label"
+            rows="10"
+            spellcheck="true"
+            maxlength="32600"
+            [placeholder]="i18n.t('admin.verificationSettings.placeholder')"
+            [ngModel]="verificationText()"
+            (ngModelChange)="setVerificationText($event)"
+          ></textarea>
+        }
+        <small>{{ i18n.t('admin.verificationSettings.descriptionHint') }}</small>
+
+        <div class="admin-verification-setting">
+          <h3>{{ i18n.t('admin.verificationSettings.allowedMessage.title') }}</h3>
+          <label class="admin-booking-settings__toggle">
+            <p-checkbox [binary]="true" [ngModel]="verificationAllowedMessageEnabled()" (onChange)="verificationAllowedMessageEnabled.set($event.checked)"></p-checkbox>
+            <span>{{ i18n.t('admin.verificationSettings.allowedMessage.enabled') }}</span>
+          </label>
+          @if (verificationAllowedMessageEnabled()) {
+            <app-markdown-texts-editor
+              [texts]="verificationAllowedMessages()"
+              (textsChange)="verificationAllowedMessages.set($event)"
+              [label]="i18n.t('admin.verificationSettings.allowedMessage.text')"
+              [placeholder]="i18n.t('admin.verificationSettings.allowedMessage.placeholder')"
+              [emptyPreview]="i18n.t('admin.verificationSettings.standardText')"
+            />
+            <small>{{ i18n.t('admin.verificationSettings.allowedMessage.hint') }}</small>
+          } @else {
+            <small>{{ i18n.t('admin.verificationSettings.allowedMessage.off') }}</small>
+          }
+        </div>
+
+        <div class="admin-verification-setting">
+          <h3>{{ i18n.t('admin.verificationSettings.verifiedMessage.title') }}</h3>
+          <label class="admin-booking-settings__toggle">
+            <p-checkbox [binary]="true" [ngModel]="verifiedMessageEnabled()" (onChange)="verifiedMessageEnabled.set($event.checked)"></p-checkbox>
+            <span>{{ i18n.t('admin.verificationSettings.verifiedMessage.enabled') }}</span>
+          </label>
+          @if (verifiedMessageEnabled()) {
+            <app-markdown-texts-editor
+              [texts]="verifiedMessages()"
+              (textsChange)="verifiedMessages.set($event)"
+              [label]="i18n.t('admin.verificationSettings.verifiedMessage.text')"
+              [placeholder]="i18n.t('admin.verificationSettings.verifiedMessage.placeholder')"
+              [emptyPreview]="i18n.t('admin.verificationSettings.standardText')"
+            />
+            <small>{{ i18n.t('admin.verificationSettings.verifiedMessage.hint') }}</small>
+          } @else {
+            <small>{{ i18n.t('admin.verificationSettings.verifiedMessage.off') }}</small>
+          }
+        </div>
+
+        <div class="admin-verification-setting">
+          <h3>{{ i18n.t('admin.verificationSettings.cleaningStore.title') }}</h3>
+          <div class="segmented admin-verification-setting__choice" role="group" [attr.aria-label]="i18n.t('admin.verificationSettings.cleaningStore.title')">
+            @for (option of cleaningStoreInviteOptions; track option.value) {
+              <button type="button" class="segmented__item" [class.is-active]="cleaningStoreInvite() === option.value" [attr.aria-pressed]="cleaningStoreInvite() === option.value" (click)="cleaningStoreInvite.set(option.value)">{{ i18n.t(option.labelKey) }}</button>
+            }
+          </div>
+          @if (!cleaningStoreId() && cleaningStoreInvite() !== CleaningStoreInvite.Never) {
+            <small class="admin-verification-setting__warning"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ i18n.t('admin.verificationSettings.cleaningStore.notConfigured') }}</small>
+          } @else {
+            <small>{{ i18n.t('admin.verificationSettings.cleaningStore.hint.' + cleaningStoreInvite()) }}</small>
+          }
+        </div>
+
+        <div class="dialog-actions admin-sticky-actions">
+          <button pButton type="button" icon="pi pi-save" [label]="i18n.t('admin.verificationSettings.save')" [loading]="settingsSaving()" (click)="saveBezirkSettings()"></button>
         </div>
       </div>
       }
@@ -1784,14 +1841,18 @@
 </ng-template>
 
 <ng-template #userStatusFlags let-user>
-  @if (isWaitingForUser(user) || user.fairteilerMissing || user.commentMissing || user.duplicateCategories?.length || user.duplicateTeachers?.length || (!user.user.verified && user.user.verificationMessageSentAt)) {
+  @if (isWaitingForUser(user) || user.fairteilerMissing || user.commentMissing || user.duplicateCategories?.length || user.duplicateTeachers?.length || (!user.user.verified && (user.user.verificationMessageSentAt || user.user.verificationAllowedAt))) {
     <span class="user-status-flags">
       @if (isWaitingForUser(user)) {
         <span class="user-progress__badge user-progress__badge--waiting" [attr.title]="i18n.t('admin.waitingForUserUntil').replace('{0}', (user.waitingForUserUntil | zurichDateTime: 'date'))"
           ><i class="pi pi-clock" aria-hidden="true"></i> {{ i18n.t('admin.waitingForUser') }} · {{ user.waitingForUserUntil | zurichDateTime: 'date' }}</span
         >
       }
-      @if (!user.user.verified && user.user.verificationMessageSentAt) {
+      @if (!user.user.verified && user.verificationBooking && user.verificationBooking.attended !== false) {
+        <span class="user-progress__badge user-progress__badge--message-sent"><i class="pi pi-calendar" aria-hidden="true"></i> {{ i18n.t('admin.verificationBookedBadge') }} · {{ user.verificationBooking.startDateTime | zurichDateTime: 'date' }}</span>
+      } @else if (!user.user.verified && user.user.verificationAllowedAt) {
+        <span class="user-progress__badge user-progress__badge--message-sent"><i class="pi pi-verified" aria-hidden="true"></i> {{ i18n.t('admin.verificationAllowedBadge') }}</span>
+      } @else if (!user.user.verified && user.user.verificationMessageSentAt) {
         <span class="user-progress__badge user-progress__badge--message-sent">{{ i18n.t('admin.verificationMessageSent') }} ✅</span>
       }
       @if (user.fairteilerMissing) {
@@ -1856,6 +1917,40 @@
         <dt>{{ i18n.t('admin.verificationMessageSent') }}</dt>
         <dd><ng-container *ngTemplateOutlet="verificationMessageToggle; context: { $implicit: user }"></ng-container></dd>
       </div>
+      @if (verificationsEnabledSaved() && !user.user.verified) {
+        <div class="kv-list__row">
+          <dt>{{ i18n.t('admin.verificationAllowed') }}</dt>
+          <dd>
+            <label class="filter-toggle admin-verification-message-toggle" [attr.title]="!user.readyToVerify && !user.user.verificationAllowedAt ? i18n.t('admin.verificationAllowedNotReady') : null">
+              <p-checkbox
+                [binary]="true"
+                [disabled]="!user.readyToVerify && !user.user.verificationAllowedAt"
+                [ngModel]="!!user.user.verificationAllowedAt"
+                (onChange)="setVerificationAllowed(user, $event.checked)"
+              ></p-checkbox>
+              <span>
+                @if (user.user.verificationAllowedAt) {
+                  {{ i18n.t('admin.verificationAllowedOn') }} {{ user.user.verificationAllowedAt | zurichDateTime }}
+                } @else if (user.readyToVerify) {
+                  {{ i18n.t(bezirkSettings()?.verificationAllowedMessageEnabled === false ? 'admin.verificationAllowedReleaseSilent' : 'admin.verificationAllowedRelease') }}
+                } @else {
+                  {{ i18n.t('admin.verificationAllowedNotReady') }}
+                }
+              </span>
+            </label>
+          </dd>
+        </div>
+      }
+      @if (user.verificationBooking; as booking) {
+        <div class="kv-list__row">
+          <dt>{{ i18n.t('admin.verificationDate') }}</dt>
+          <dd>
+            {{ i18n.t('myBookings.dateTime').replace('{date}', booking.startDateTime | zurichDateTime: 'date').replace('{time}', booking.startDateTime | zurichDateTime: 'time') }}
+            @if (booking.attended === true) { <p-tag severity="success" [value]="i18n.t('adminVerifications.attended')"></p-tag> }
+            @if (booking.attended === false) { <p-tag severity="warn" [value]="i18n.t('adminVerifications.missed')"></p-tag> }
+          </dd>
+        </div>
+      }
       <div class="kv-list__row">
         <dt>{{ i18n.t('admin.lastLoginAt') }}</dt>
         <dd>{{ relativeTime(user.user.lastLoginAt) }}</dd>
@@ -1884,3 +1979,89 @@
 
 <p-menu #userActionsMenu [model]="userActionItems()" [popup]="true" appendTo="body"></p-menu>
 <p-menu #einAbActionsMenu [model]="einAbActionItems()" [popup]="true" appendTo="body"></p-menu>
+
+<!-- "Nutzer erstellen": one person by Foodsharing ID, or many teachers at once. Opened from the Nutzer:innen tab. -->
+<p-dialog
+  [visible]="createUsersDialogVisible()"
+  (visibleChange)="createUsersDialogVisible.set($event)"
+  [modal]="true"
+  [dismissableMask]="true"
+  [style]="{ width: 'min(40rem, 96vw)' }"
+  [header]="i18n.t('admin.tabAdd')"
+>
+  <div class="admin-create-users">
+    <div class="form-grid">
+      <label>
+        {{ i18n.t('common.foodsharingId') }}
+        <input
+          pInputText
+          type="text"
+          [ngModel]="newUserFoodsharingId()"
+          (ngModelChange)="newUserFoodsharingId.set($event)"
+          [placeholder]="i18n.t('common.foodsharingId')"
+          (keyup.enter)="createBookingUser()"
+        />
+      </label>
+      <div class="dialog-actions">
+        <button
+          pButton
+          type="button"
+          icon="pi pi-user-plus"
+          [label]="i18n.t('admin.createUser')"
+          [loading]="creatingUser()"
+          [disabled]="!newUserFoodsharingId().trim()"
+          (click)="createBookingUser()"
+        ></button>
+      </div>
+    </div>
+
+    <div class="bulk-teachers">
+      <h3>{{ i18n.t('admin.bulkTeachers.title') }}</h3>
+      <p class="bulk-teachers__hint">{{ i18n.t('admin.bulkTeachers.hint') }}</p>
+      <div class="form-grid">
+        <label>
+          {{ i18n.t('admin.bulkTeachers.ids') }}
+          <textarea
+            pTextarea
+            rows="6"
+            [ngModel]="bulkTeacherIdsText()"
+            (ngModelChange)="bulkTeacherIdsText.set($event)"
+            placeholder="876792&#10;328434&#10;481450"
+          ></textarea>
+        </label>
+        <div class="dialog-actions">
+          <button
+            pButton
+            type="button"
+            icon="pi pi-users"
+            [label]="i18n.t('admin.bulkTeachers.submit').replace('{count}', '' + bulkTeacherIds().length)"
+            [loading]="bulkTeachersSaving()"
+            [disabled]="bulkTeacherIds().length === 0"
+            (click)="addBulkTeachers()"
+          ></button>
+        </div>
+      </div>
+      @if (bulkTeacherResults().length > 0) {
+        <ul class="bulk-teachers__results" aria-live="polite">
+          @for (result of bulkTeacherResults(); track result.foodsharingId) {
+            <li>
+              <span class="bulk-teachers__id">{{ result.foodsharingId }}<app-copy-id-button [value]="result.foodsharingId" /></span>
+              <span class="bulk-teachers__name">
+                {{ result.name && result.name !== result.foodsharingId ? result.name : '' }}
+                @if (result.errorCode) {
+                  <small>{{ bulkTeacherError(result) }}</small>
+                }
+              </span>
+              <p-tag [severity]="bulkTeacherSeverity(result)" [value]="i18n.t('admin.bulkTeachers.status.' + result.status)"></p-tag>
+            </li>
+          }
+        </ul>
+        @if (bulkTeacherRefreshQueued() > 0) {
+          <p class="bulk-teachers__hint">
+            {{ i18n.t('admin.bulkTeachers.refreshQueued').replace('{count}', '' + bulkTeacherRefreshQueued()) }}
+          </p>
+        }
+      }
+    </div>
+  </div>
+</p-dialog>
