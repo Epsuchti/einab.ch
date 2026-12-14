@@ -116,10 +116,11 @@
   background: var(--app-surface);
 }
 
-.need--top:not(.need--low) {
+.need--unblocks {
   border-color: color-mix(in srgb, var(--app-danger) 35%, var(--app-border));
-  background: color-mix(in srgb, var(--app-danger) 4%, var(--app-surface));
 }
+
+
 
 .need__head {
   display: flex;
@@ -166,11 +167,108 @@
   margin-top: 0.35rem;
 }
 
-.needs__foot {
-  margin: 0.2rem 0 0;
+/* "Woran es liegt": why the newcomers without a place cannot book, one row per reason. */
+.needs__why {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--app-danger);
+  border-radius: 0 var(--app-radius-sm) var(--app-radius-sm) 0;
+  background: color-mix(in srgb, var(--app-danger) 5%, var(--app-surface));
+}
+
+.needs__why-title {
   color: var(--app-text-muted);
-  font-size: 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.needs__why ul {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.needs__why li {
+  display: grid;
+  grid-template-columns: 1.7rem 1.1rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 0.92rem;
   line-height: 1.4;
+}
+
+.needs__why b {
+  color: var(--app-danger);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.needs__why .pi {
+  color: var(--app-text-muted);
+  font-size: 0.85rem;
+}
+
+.need__unblocks {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.need__unblocks .pi {
+  margin-top: 0.15rem;
+  color: var(--app-danger);
+}
+
+.need__unblocks small {
+  display: block;
+  color: var(--app-text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+/* "Oder einzeln": the two single EinAbs behind a combined card. */
+.need__alt {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.35rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--app-border-strong);
+  color: var(--app-text-muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.need__alt-count {
+  white-space: nowrap;
+}
+
+.needs__rest {
+  margin: 0.15rem 0 0;
+  padding-inline: 0.9rem;
+  color: var(--app-text-muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.need__alt p {
+  margin: 0;
+}
+
+.need__alt a {
+  color: var(--app-primary-strong);
+  font-weight: 600;
+}
+
+.need__alt b {
+  color: var(--app-text);
+  font-weight: 600;
 }
 
 @media (min-width: 720px) {
@@ -185,33 +283,45 @@
   overflow-wrap: anywhere;
 }
 
-/* Phones: only the first (most needed) card keeps the full button; the others become one compact row
+/* Phones: only the cards that free blocked newcomers keep the full button; the others become one compact row
    with a round "+" button, so the list is about half as tall. The label stays for screen readers. */
 @media (max-width: 640px) {
+  /* Title next to the rank, wrapping in its own column. */
   .need__head {
-    flex-wrap: nowrap;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.3rem 0.55rem;
+  }
+
+  .need__alt {
+    gap: 0;
+  }
+
+  .need__alt a {
+    display: inline-block;
+    padding-block: 0.3rem;
   }
 
   .need__rank {
     margin-top: 0.1rem;
   }
 
-  .need:not(.need--top) {
+  .need:not(.need--unblocks):not(.need--first) {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0.75rem;
     padding: 0.65rem 0.75rem;
   }
 
-  .need:not(.need--top) > :not(.need__cta) {
+  .need:not(.need--unblocks):not(.need--first) > :not(.need__cta) {
     grid-column: 1;
   }
 
-  .need:not(.need--top) .need__main {
+  .need:not(.need--unblocks):not(.need--first) .need__main {
     font-size: 0.88rem;
   }
 
-  .need:not(.need--top) .need__cta {
+  .need:not(.need--unblocks):not(.need--first) .need__cta {
     grid-row: 1 / span 4;
     grid-column: 2;
     align-self: center;
@@ -223,8 +333,8 @@
     border-radius: 50%;
   }
 
-  .need:not(.need--top) .need__cta ::ng-deep .p-button-label,
-  .need:not(.need--top) .need__cta .p-button-label {
+  .need:not(.need--unblocks):not(.need--first) .need__cta ::ng-deep .p-button-label,
+  .need:not(.need--unblocks):not(.need--first) .need__cta .p-button-label {
     position: absolute;
     width: 1px;
     height: 1px;

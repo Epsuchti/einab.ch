@@ -40,6 +40,8 @@ import ch.it4user.foodsharing.openapi.model.NotificationSubscriptionResponse;
 import ch.it4user.foodsharing.openapi.model.NewcomerFunnelResponse;
 import ch.it4user.foodsharing.openapi.model.NewcomerFunnelStep;
 import ch.it4user.foodsharing.openapi.model.NewcomerFunnelUser;
+import ch.it4user.foodsharing.openapi.model.NewcomerBlockReason;
+import ch.it4user.foodsharing.openapi.model.NewcomerBlocked;
 import ch.it4user.foodsharing.openapi.model.NewcomerNeed;
 import ch.it4user.foodsharing.openapi.model.NewcomerNeedKind;
 import ch.it4user.foodsharing.openapi.model.NewcomerGap;
@@ -679,14 +681,19 @@ public class ApiModelMapper {
                     : ch.it4user.foodsharing.openapi.model.EinAbCategory.valueOf(need.category().name()));
             item.setNewcomers(need.newcomers());
             item.setWithoutPlace(need.withoutPlace());
+            item.setUnblocks(need.unblocks());
+            item.setUnblocksViaFairteiler(need.unblocksViaFairteiler());
             item.setWaitingLong(need.waitingLong());
             item.setOpenSlots(need.openSlots());
             item.setSeverity(NewcomerGapSeverity.valueOf(need.severity().name()));
             return item;
         }).toList());
-        response.setViewerCategories(funnel.viewerCategories().stream()
-                .map(category -> ch.it4user.foodsharing.openapi.model.EinAbCategory.valueOf(category.name()))
-                .toList());
+        response.setBlocked(funnel.blocked().stream().map(blocked -> {
+            NewcomerBlocked item = new NewcomerBlocked();
+            item.setReason(NewcomerBlockReason.valueOf(blocked.reason().name()));
+            item.setNewcomers(blocked.newcomers());
+            return item;
+        }).toList());
         response.setSteps(funnel.steps().stream().map(step -> {
             NewcomerFunnelStep item = new NewcomerFunnelStep();
             item.setStage(NewcomerStage.valueOf(step.stage().name()));

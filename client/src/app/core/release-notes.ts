@@ -19,6 +19,27 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '98',
+    createdAt: '2026-12-14T17:35:00+01:00',
+    changes: {
+      de: [
+        'Unter «Was Neulinge jetzt brauchen» siehst du jetzt, woran es liegt, wenn Neulinge keinen Platz finden: zum Beispiel ein fehlender Fairteiler-Besuch oder keine freien Plätze in ihren Kategorien.',
+        '«So hilfst du am meisten» zeigt zuerst die EinAb, mit der diese Neulinge wieder buchen können. Jede Person wird nur einmal gezählt. Wenn es hilft, wird eine EinAb mit Fairteiler-Besuch vorgeschlagen, die allen auf einmal hilft.',
+        'Kategorien, in denen du schon kommende EinAbs hast, werden dir dort nicht mehr vorgeschlagen.'
+      ],
+      en: [
+        'Under «What newcomers need now» you now see why newcomers cannot find a place, for example a missing Fairteiler visit or no free places in their categories.',
+        '«How you can help most» first shows the EinAb that lets these newcomers book again. Each person is counted only once. Where it helps, it suggests an EinAb with a Fairteiler visit that helps all of them at once.',
+        'Categories you already have upcoming EinAbs in are no longer suggested to you there.'
+      ],
+      gws: [
+        'Under «Was Neulinge jetzt bruuched» gsehsch jetzt, a was es liit, wänn Neulinge kei Platz finded: zum Biispiel en fehlende Fairteiler-Bsuech oder kei freii Plätz i ihrne Kategorie.',
+        '«So hilfsch am meischte» zeigt zerscht d EinAb, mit dere die Neulinge wieder chönd bueche. Jedi Person wird nur eimal zellt. Wänn s hilft, wird e EinAb mit Fairteiler-Bsuech vorgschlage, wo allne uf eimal hilft.',
+        'Kategorie, wo du scho chömendi EinAbs häsch, werded dir det nüme vorgschlage.'
+      ]
+    }
+  },
+  {
     version: '97',
     createdAt: '2026-12-14T16:32:00+01:00',
     changes: {
