@@ -19,6 +19,27 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '95',
+    createdAt: '2026-12-14T13:33:00+01:00',
+    changes: {
+      de: [
+        'Wenn wir auf eine Support-Anfrage antworten, enthält die Nachricht jetzt einen Link zu deiner Anfrage. Dort siehst du alle Antworten und kannst uns direkt zurückschreiben.',
+        'Antworten im Foodsharing-Chat lesen wir nicht. Die Nachricht sagt das jetzt auch.',
+        'Admins sehen die Antworten im Verlauf der Anfrage und bekommen eine Nachricht. Eine erledigte Anfrage wird dabei wieder geöffnet.'
+      ],
+      en: [
+        'When we reply to a support request, the message now contains a link to your request. There you see all replies and can write back to us directly.',
+        'We do not read replies in the Foodsharing chat. The message now says so too.',
+        'Admins see the replies in the request history and get a message. A request that was done opens again.'
+      ],
+      gws: [
+        'Wenn mir uf e Support-Aafrag antworted, hät d Nachricht jetzt en Link zu dinere Aafrag. Det gsehsch alli Antworte und chasch eus diräkt zruggschriibe.',
+        'Antworte im Foodsharing-Chat läsed mir nöd. D Nachricht seit das jetzt au.',
+        'Admins gsehnd d Antworte im Verlauf vo de Aafrag und überchömed e Nachricht. E erledigti Aafrag gaht dänn wieder uf.'
+      ]
+    }
+  },
+  {
     version: '94',
     createdAt: '2026-12-14T13:18:00+01:00',
     changes: {

@@ -101,6 +101,38 @@ public class SupportController implements SupportApi {
         response.setAssigneeChange(comment.getAssigneeChange() == null ? null
                 : ch.it4user.foodsharing.openapi.model.SupportAssigneeChange.fromValue(comment.getAssigneeChange().name()));
         response.setAssigneeName(comment.getAssigneeName());
+        response.setFromReporter(comment.isFromReporter());
+        return response;
+    }
+
+    @Override
+    public ResponseEntity<ch.it4user.foodsharing.openapi.model.SupportReplyThreadResponse> getSupportReplyThread(String replyToken) {
+        return ResponseEntity.ok(toThread(supportRequestService.replyThread(replyToken)));
+    }
+
+    @Override
+    public ResponseEntity<ch.it4user.foodsharing.openapi.model.SupportReplyThreadResponse> replyToSupportRequest(String replyToken,
+            ch.it4user.foodsharing.openapi.model.SupportReplyCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(toThread(
+                supportRequestService.reply(replyToken, request.getMessage(), httpRequest.getRemoteAddr())));
+    }
+
+    private static ch.it4user.foodsharing.openapi.model.SupportReplyThreadResponse toThread(SupportRequestService.ReplyThread thread) {
+        SupportRequest request = thread.request();
+        ch.it4user.foodsharing.openapi.model.SupportReplyThreadResponse response = new ch.it4user.foodsharing.openapi.model.SupportReplyThreadResponse();
+        response.setCategory(SupportRequestCategory.fromValue(request.getCategory().name()));
+        response.setMessage(thread.showRequestText() ? request.getMessage() : null);
+        response.setStatus(SupportRequestStatus.fromValue(request.getStatus().name()));
+        response.setCreatedAt(toOffsetDateTime(request.getCreatedAt()));
+        response.setEntries(thread.entries().stream().map(entry -> {
+            ch.it4user.foodsharing.openapi.model.SupportReplyEntry item = new ch.it4user.foodsharing.openapi.model.SupportReplyEntry();
+            item.setCreatedAt(toOffsetDateTime(entry.getCreatedAt()));
+            item.setAuthorName(entry.getAuthorName());
+            item.setMessage(entry.getMessage());
+            item.setFromReporter(entry.isFromReporter());
+            item.setStatusChange(entry.getStatusChange() == null ? null : SupportRequestStatus.fromValue(entry.getStatusChange().name()));
+            return item;
+        }).toList());
         return response;
     }
 

@@ -227,6 +227,9 @@ export class AdminSupportPageComponent implements OnInit, AfterViewInit {
   }
 
   entryIcon(comment: SupportRequestComment): string {
+    if (comment.fromReporter) {
+      return 'pi pi-reply';
+    }
     if (comment.statusChange === SupportRequestStatus.Done) {
       return 'pi pi-check';
     }
@@ -245,6 +248,9 @@ export class AdminSupportPageComponent implements OnInit, AfterViewInit {
 
   /** Tag next to an entry: comments always say whether the reporter got them; status entries only when a message went out or failed. */
   showReporterTag(comment: SupportRequestComment): boolean {
+    if (comment.fromReporter) {
+      return false;
+    }
     return !this.isHistoryEvent(comment) || comment.reporterMessage !== SupportCommentReporterMessage.NotSent;
   }
 

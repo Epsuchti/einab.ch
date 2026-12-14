@@ -64,6 +64,7 @@ export const routes: Routes = [
     ]
   },
   { path: 'firmenportal/:token', loadComponent: () => import('./pages/store-portal-page/store-portal-page.component').then((m) => m.StorePortalPageComponent) },
+  { path: 'support/:token', loadComponent: () => import('./pages/support-reply-page/support-reply-page.component').then((m) => m.SupportReplyPageComponent) },
   { path: 'dokument/:token', loadComponent: () => import('./pages/shared-document-page/shared-document-page.component').then((m) => m.SharedDocumentPageComponent) },
   { path: 'privacy', component: PrivacyPolicyPageComponent },
   { path: 'konto-loeschen', component: DeleteAccountPageComponent },

@@ -1,0 +1,118 @@
+.support-reply {
+  display: grid;
+  justify-items: center;
+  padding-block: 1.5rem 3rem;
+}
+
+.support-reply__card {
+  display: grid;
+  gap: 1.1rem;
+  width: min(100%, 40rem);
+  padding: 1.75rem 2rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: #fff;
+  box-shadow: var(--app-shadow);
+}
+
+.support-reply__head {
+  display: grid;
+  gap: 0.45rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.support-reply__head h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.support-reply__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--app-text-muted);
+}
+
+.support-reply__list {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.support-reply__entry {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 85%;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--app-radius);
+  background: var(--app-surface-muted);
+}
+
+.support-reply__entry small {
+  color: var(--app-text-muted);
+}
+
+.support-reply__entry p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.support-reply__entry--mine {
+  justify-self: end;
+  background: var(--app-primary-soft);
+}
+
+.support-reply__entry--status {
+  justify-self: center;
+  max-width: 100%;
+  padding-block: 0.4rem;
+  background: transparent;
+  text-align: center;
+}
+
+.support-reply__entry--status p {
+  color: var(--app-text-muted);
+  font-size: 0.9rem;
+}
+
+.support-reply__form {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--app-border);
+}
+
+.support-reply__form label {
+  font-weight: 600;
+}
+
+.support-reply__sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--app-primary-strong);
+}
+
+.support-reply__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  .support-reply {
+    padding-block: 0.75rem 2rem;
+  }
+
+  .support-reply__card {
+    padding: 1.25rem 1rem;
+  }
+
+  .support-reply__entry {
+    max-width: 100%;
+  }
+}

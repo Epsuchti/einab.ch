@@ -677,6 +677,53 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/public/support-requests/replies/{replyToken}:
+    get:
+      tags: [support]
+      operationId: getSupportReplyThread
+      summary: The reporter's view of a support request, opened from the link in a support message
+      description: Shows the request (its text only when it was sent signed in), the messages the reporter got and the replies the reporter wrote. The token is the secret from the link.
+      parameters:
+        - $ref: '#/components/parameters/SupportReplyToken'
+      responses:
+        '200':
+          description: The request and its conversation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportReplyThreadResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [support]
+      operationId: replyToSupportRequest
+      summary: Add the reporter's reply to the support request
+      description: The assignee (or the Bezirk admins when nobody has taken the request) get a Foodsharing message. A done request opens again. Limited per IP address.
+      parameters:
+        - $ref: '#/components/parameters/SupportReplyToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportReplyCreateRequest'
+      responses:
+        '201':
+          description: Reply stored; the updated conversation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportReplyThreadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          description: Too many messages from this address
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/admin/support-requests:
     get:
       tags: [support]
@@ -4536,6 +4583,13 @@ paths:
           $ref: '#/components/responses/NotFound'
 components:
   parameters:
+    SupportReplyToken:
+      name: replyToken
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
     VerificationBezirkSlug:
       name: bezirkSlug
       in: path
@@ -5644,6 +5698,54 @@ components:
           type: string
           nullable: true
           description: The assignee after this entry, for status and assignee entries.
+        fromReporter:
+          type: boolean
+          description: Written by the reporter on the reply page instead of by an admin.
+    SupportReplyThreadResponse:
+      type: object
+      required: [category, status, createdAt, entries]
+      properties:
+        category:
+          $ref: '#/components/schemas/SupportRequestCategory'
+        message:
+          type: string
+          nullable: true
+          description: The request text; null when it was sent without sign-in.
+        status:
+          $ref: '#/components/schemas/SupportRequestStatus'
+        createdAt:
+          type: string
+          format: date-time
+        entries:
+          type: array
+          description: Messages the reporter got and replies the reporter wrote, oldest first.
+          items:
+            $ref: '#/components/schemas/SupportReplyEntry'
+    SupportReplyEntry:
+      type: object
+      required: [createdAt, message, fromReporter]
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        authorName:
+          type: string
+          nullable: true
+        message:
+          type: string
+          description: Empty for a status change.
+        fromReporter:
+          type: boolean
+        statusChange:
+          $ref: '#/components/schemas/SupportRequestStatus'
+    SupportReplyCreateRequest:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 4000
     SupportAssigneeChange:
       type: string
       enum: [ASSIGNED, UNASSIGNED]

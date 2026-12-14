@@ -1,0 +1,53 @@
+<main class="page support-reply">
+  @if (loading()) {
+    <article class="support-reply__card" appSkeletonRegion>
+      <app-skeleton shape="title" width="50%" height="1.8rem" />
+      <app-skeleton width="30%" />
+      <app-skeleton shape="block" height="10rem" />
+    </article>
+  } @else if (thread(); as t) {
+    <article class="support-reply__card">
+      <header class="support-reply__head">
+        <h1>{{ i18n.t('supportReply.title') }}</h1>
+        <div class="support-reply__meta">
+          <span>{{ categoryLabel(t.category) }} · {{ t.createdAt | zurichDateTime: 'date' }}</span>
+          <p-tag [severity]="statusSeverity(t.status)" [value]="statusLabel(t.status)"></p-tag>
+        </div>
+      </header>
+
+      <ol class="support-reply__list">
+        @if (t.message) {
+          <li class="support-reply__entry support-reply__entry--mine">
+            <small>{{ i18n.t('supportReply.you') }} · {{ t.createdAt | zurichDateTime: 'short' }}</small>
+            <p>{{ t.message }}</p>
+          </li>
+        }
+        @for (entry of t.entries; track $index) {
+          <li class="support-reply__entry" [class.support-reply__entry--mine]="entry.fromReporter" [class.support-reply__entry--status]="!entry.message">
+            <small>{{ entry.fromReporter ? i18n.t('supportReply.you') : (entry.authorName || i18n.t('supportReply.team')) }} · {{ entry.createdAt | zurichDateTime: 'short' }}</small>
+            <p>{{ entryText(entry) }}</p>
+          </li>
+        }
+      </ol>
+
+      <form class="support-reply__form" (ngSubmit)="send()">
+        <label for="support-reply-message">{{ i18n.t('supportReply.answerLabel') }}</label>
+        <textarea pTextarea id="support-reply-message" name="message" rows="4" [maxlength]="maxLength" [(ngModel)]="message" [placeholder]="i18n.t('supportReply.placeholder')"></textarea>
+        @if (error()) {
+          <small class="field-error" role="alert">{{ error() }}</small>
+        } @else if (sent()) {
+          <small class="support-reply__sent" role="status"><i class="pi pi-check" aria-hidden="true"></i>{{ i18n.t('supportReply.sent') }}</small>
+        }
+        <div class="support-reply__actions">
+          <button pButton type="submit" icon="pi pi-send" [label]="i18n.t('supportReply.send')" [loading]="sending()" [disabled]="!message.trim()"></button>
+        </div>
+      </form>
+    </article>
+  } @else if (missing()) {
+    <div class="empty-state support-reply__card">
+      <i class="pi pi-lock" aria-hidden="true"></i>
+      <h1>{{ i18n.t('supportReply.missingTitle') }}</h1>
+      <p>{{ i18n.t('supportReply.missingText') }}</p>
+    </div>
+  }
+</main>

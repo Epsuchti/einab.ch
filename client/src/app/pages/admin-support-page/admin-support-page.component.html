@@ -159,7 +159,7 @@
               }
               <ol class="support-comments__list">
                 @for (comment of shownHistory(request); track comment.id) {
-                  <li class="support-comment" [class.support-comment--status]="isHistoryEvent(comment)">
+                  <li class="support-comment" [class.support-comment--status]="isHistoryEvent(comment)" [class.support-comment--reporter]="comment.fromReporter">
                     <span class="support-comment__dot" aria-hidden="true"><i [class]="entryIcon(comment)"></i></span>
                     <div class="support-comment__body">
                       <div class="support-comment__head">
@@ -169,6 +169,9 @@
                         } @else {
                           <strong>{{ comment.authorName || i18n.t('adminSupport.unknownName') }}</strong>
                           <small [title]="comment.createdAt | zurichDateTime: 'short'">{{ age(comment.createdAt) }}</small>
+                        }
+                        @if (comment.fromReporter) {
+                          <p-tag class="support-comment__tag" severity="info" icon="pi pi-reply" [value]="i18n.t('adminSupport.reporterReply')"></p-tag>
                         }
                         @if (showReporterTag(comment)) {
                           <p-tag

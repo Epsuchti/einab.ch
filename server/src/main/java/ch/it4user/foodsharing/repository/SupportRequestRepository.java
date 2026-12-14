@@ -16,6 +16,9 @@ public interface SupportRequestRepository extends JpaRepository<SupportRequest, 
     @Query("select r from SupportRequest r left join r.assignee a where (:status is null or r.status = :status) and (:assigneeId is null or a.id = :assigneeId) order by r.createdAt desc")
     Page<SupportRequest> findPage(@Param("status") SupportRequestStatus status, @Param("assigneeId") UUID assigneeId, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"user", "bezirk", "assignee"})
+    java.util.Optional<SupportRequest> findByReplyToken(String replyToken);
+
     long countByStatus(SupportRequestStatus status);
 
     long countByStatusAndAssigneeId(SupportRequestStatus status, UUID assigneeId);

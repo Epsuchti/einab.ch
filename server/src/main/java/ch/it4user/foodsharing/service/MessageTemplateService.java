@@ -298,13 +298,13 @@ public class MessageTemplateService {
 
     /** Answer of an admin to the person who wrote a support request, with a short quote of the request. */
     public String supportCommentBody(LanguageCode language, ch.it4user.foodsharing.domain.entity.SupportRequest request,
-            String adminName, String comment) {
+            String adminName, String comment, String replyUrl) {
         return joinParagraphs(
                 supportGreeting(language, request),
                 message(language, "message.support-comment.intro", valueOrDash(adminName)),
                 comment,
                 supportOriginal(language, request),
-                message(language, "message.footer.general", helpUrl()));
+                message(language, "message.support-reply.footer", replyUrl));
     }
 
     public String supportStatusSubject(LanguageCode language, ch.it4user.foodsharing.domain.enumtype.SupportRequestStatus status) {
@@ -313,12 +313,29 @@ public class MessageTemplateService {
 
     /** Tells the reporter that the request is now being worked on, or is done. */
     public String supportStatusBody(LanguageCode language, ch.it4user.foodsharing.domain.entity.SupportRequest request,
-            String adminName, ch.it4user.foodsharing.domain.enumtype.SupportRequestStatus status) {
+            String adminName, ch.it4user.foodsharing.domain.enumtype.SupportRequestStatus status, String replyUrl) {
         return joinParagraphs(
                 supportGreeting(language, request),
                 message(language, "message.support-status.body." + status.name().toLowerCase(Locale.ROOT), valueOrDash(adminName)),
                 supportOriginal(language, request),
-                message(language, "message.footer.general", helpUrl()));
+                message(language, "message.support-reply.footer", replyUrl));
+    }
+
+    public String supportReplySubject(LanguageCode language) {
+        return message(language, "message.support-reply.subject");
+    }
+
+    /** Tells an admin that the reporter replied on the reply page. */
+    public String supportReplyBody(LanguageCode language, ch.it4user.foodsharing.domain.entity.SupportRequest request,
+            String reply, String supportUrl) {
+        String sender = request.getContactName() == null
+                ? request.getContactFoodsharingId()
+                : request.getContactName() + " (ID " + request.getContactFoodsharingId() + ")";
+        return String.join("\n\n",
+                message(language, "message.greeting"),
+                message(language, "message.support-reply.intro", sender),
+                reply,
+                message(language, "message.support-request.link", supportUrl));
     }
 
     private String supportGreeting(LanguageCode language, ch.it4user.foodsharing.domain.entity.SupportRequest request) {

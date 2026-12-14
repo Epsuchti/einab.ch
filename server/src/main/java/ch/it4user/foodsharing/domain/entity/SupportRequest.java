@@ -83,4 +83,8 @@ public class SupportRequest extends BaseEntity {
 
     @Column(name = "done_by_name", length = 255)
     private String doneByName;
+
+    /** Secret for the reporter's reply page; null until the first message to the reporter. */
+    @Column(name = "reply_token", length = 64, unique = true)
+    private String replyToken;
 }
