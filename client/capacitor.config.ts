@@ -8,12 +8,11 @@ import type { CapacitorConfig } from '@capacitor/cli';
  *
  * native-shell/ holds the small page shown when einab.ch cannot be reached (no network).
  *
- * Until both stores have approved the app, it loads the TEST server (test-foodsharing.it4user.ch), also in
- * store builds. Switch to production for the release: change DEFAULT_APP_URL to https://einab.ch, run
- * `npx cap sync`, then build and upload new store versions. EINAB_APP_URL=... npx cap sync overrides it for one build.
+ * Store builds load production (einab.ch) since iOS build 4. For a build against the TEST server
+ * (test-foodsharing.it4user.ch): EINAB_APP_URL=https://test-foodsharing.it4user.ch npx cap sync.
  * App Links / Universal Links are set up for both domains (AndroidManifest.xml, App.entitlements).
  */
-const DEFAULT_APP_URL = 'https://test-foodsharing.it4user.ch';
+const DEFAULT_APP_URL = 'https://einab.ch';
 const appUrl = process.env['EINAB_APP_URL']?.trim() || DEFAULT_APP_URL;
 if (!/^https:\/\/(einab\.ch|test-foodsharing\.it4user\.ch)$/.test(appUrl)) {
   throw new Error(`EINAB_APP_URL must be https://einab.ch or https://test-foodsharing.it4user.ch, got ${appUrl}`);
