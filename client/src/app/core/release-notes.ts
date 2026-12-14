@@ -19,6 +19,21 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '94',
+    createdAt: '2026-12-14T13:18:00+01:00',
+    changes: {
+      de: [
+        'Messe-EinAbs und Grossabholungen lassen sich wieder buchen. Vorher brach die Buchung mit einem Fehler ab.'
+      ],
+      en: [
+        'Fair/event EinAbs and large pickups can be booked again. Before, the booking stopped with an error.'
+      ],
+      gws: [
+        'Messe-EinAbs und Grossabholige chasch wieder bueche. Vorher isch d Buechig mit emne Fehler abbroche.'
+      ]
+    }
+  },
+  {
     version: '93',
     createdAt: '2026-12-14T09:30:00+01:00',
     changes: {
