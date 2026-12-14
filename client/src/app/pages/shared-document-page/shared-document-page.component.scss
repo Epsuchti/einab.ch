@@ -6,6 +6,8 @@
 
 .shared-document__card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 1rem;
   width: min(100%, 48rem);
   padding: 1.75rem 2rem;
