@@ -2058,5 +2058,7 @@
   "error.VERIFICATION_LOCATION_URL_INVALID": "De Link zum Ort mues e Webadrässe sii, zum Biispiel https://maps.app.goo.gl/…",
   "error.VERIFICATION_IMAGE_INVALID": "Das Bild hät nöd chöne bruucht werde. Nimm es Foti im Format JPG, PNG oder WebP.",
   "error.ADMIN_DOCUMENT_NOT_FOUND": "Das Dokument gits nüme.",
-  "error.ADMIN_DOCUMENT_CHANGED": "Öpper hät s Dokument i de Zwüschezyt gänderet. Kopier din Text, lad d Siite neu und übernimm dini Änderige nomal."
+  "error.ADMIN_DOCUMENT_CHANGED": "Öpper hät s Dokument i de Zwüschezyt gänderet. Kopier din Text, lad d Siite neu und übernimm dini Änderige nomal.",
+  "pullToRefresh.pull": "Zum Aktualisiere abe zieh",
+  "pullToRefresh.release": "Loslah zum Aktualisiere"
 }

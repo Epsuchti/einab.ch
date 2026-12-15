@@ -2058,5 +2058,7 @@
   "error.VERIFICATION_LOCATION_URL_INVALID": "The link to the place must be a web address, for example https://maps.app.goo.gl/…",
   "error.VERIFICATION_IMAGE_INVALID": "This picture could not be used. Choose a JPG, PNG or WebP photo.",
   "error.ADMIN_DOCUMENT_NOT_FOUND": "This document no longer exists.",
-  "error.ADMIN_DOCUMENT_CHANGED": "Someone changed the document in the meantime. Copy your text, reload the page and apply your changes again."
+  "error.ADMIN_DOCUMENT_CHANGED": "Someone changed the document in the meantime. Copy your text, reload the page and apply your changes again.",
+  "pullToRefresh.pull": "Pull down to refresh",
+  "pullToRefresh.release": "Release to refresh"
 }

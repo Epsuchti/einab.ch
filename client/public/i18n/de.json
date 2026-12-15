@@ -2058,5 +2058,7 @@
   "error.VERIFICATION_LOCATION_URL_INVALID": "Der Link zum Ort muss eine Webadresse sein, zum Beispiel https://maps.app.goo.gl/…",
   "error.VERIFICATION_IMAGE_INVALID": "Dieses Bild konnte nicht verwendet werden. Nimm ein Foto im Format JPG, PNG oder WebP.",
   "error.ADMIN_DOCUMENT_NOT_FOUND": "Dieses Dokument gibt es nicht mehr.",
-  "error.ADMIN_DOCUMENT_CHANGED": "Jemand hat das Dokument in der Zwischenzeit geändert. Kopiere deinen Text, lade die Seite neu und übernimm deine Änderungen nochmals."
+  "error.ADMIN_DOCUMENT_CHANGED": "Jemand hat das Dokument in der Zwischenzeit geändert. Kopiere deinen Text, lade die Seite neu und übernimm deine Änderungen nochmals.",
+  "pullToRefresh.pull": "Zum Aktualisieren nach unten ziehen",
+  "pullToRefresh.release": "Loslassen zum Aktualisieren"
 }
