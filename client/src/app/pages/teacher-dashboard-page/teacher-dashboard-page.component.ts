@@ -111,6 +111,8 @@ export class TeacherDashboardPageComponent implements OnInit {
   /** Quick create in the Meine EinAbs header: chips shown before "+N weitere". */
   protected readonly quickCreateLimit = 5;
   protected readonly quickCreateExpanded = signal(false);
+  /** The chips are filtered against the upcoming EinAbs, so they wait for those too instead of flashing covered pickups. */
+  protected readonly quickCreateLoading = computed(() => this.icalLoading() || this.teacherLoading() || this.einAbsLoading());
   protected readonly quickCreateChips = computed(() => {
     // Pickups that already have an EinAb are left out.
     const upcoming = this.einAbs();

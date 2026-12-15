@@ -117,7 +117,7 @@
   @if (teacher()?.bezirk && !showPastEinAbs) {
     <div #planningToolsDetails class="quick-create" [class.quick-create--highlight]="planningToolsHighlight()" role="group" [attr.aria-label]="i18n.t('teacher.quickCreateEinabTool')">
       <div class="quick-create__label"><i class="pi pi-bolt" aria-hidden="true"></i>{{ i18n.t('teacher.quickCreateTitle') }}</div>
-      @if (icalLoading()) {
+      @if (quickCreateLoading()) {
         <div class="quick-create__chips" appSkeletonRegion>
           @for (chip of [0, 1, 2]; track chip) {
             <app-skeleton shape="pill" [width]="['13rem', '11rem', '12rem'][chip]" height="2.5rem" />
