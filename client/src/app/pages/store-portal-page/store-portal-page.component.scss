@@ -567,6 +567,79 @@
   flex: 1 1 0;
 }
 
+.portal-settings__section {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-surface);
+
+  .portal-hint {
+    margin: 0;
+  }
+}
+
+.portal-settings__title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.portal-settings__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.portal-settings__field {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 24rem;
+
+  small {
+    color: var(--app-text-muted);
+  }
+}
+
+.portal-settings__empty {
+  margin: 0;
+  color: var(--app-text-muted);
+  font-size: 0.9rem;
+}
+
+.portal-settings__emails {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.portal-email {
+  margin-top: 1rem;
+}
+
+.portal-email__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 @media (max-width: 720px) {
   .portal-pickup {
     grid-template-columns: 3.4rem minmax(0, 1fr);

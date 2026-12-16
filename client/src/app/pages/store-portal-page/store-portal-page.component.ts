@@ -14,6 +14,8 @@ import { MessageService } from 'primeng/api';
 import {
   StorePortalActivityItem,
   StorePortalDetail,
+  StorePortalEmailSubscription,
+  StorePortalOwnerNotification,
   StorePortalPickupItem,
   StorePortalService,
   StorePortalSyncStatus,
@@ -26,7 +28,7 @@ import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton'
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
 import { zurichDate, zurichTime, zurichToIso, zurichWeekday } from './zurich-time';
 
-type PortalTab = 'calendar' | 'weekly' | 'activity' | 'chat';
+type PortalTab = 'calendar' | 'weekly' | 'activity' | 'chat' | 'settings';
 
 interface PickupDay {
   day: string;
@@ -102,6 +104,18 @@ export class StorePortalPageComponent implements OnInit {
 
   protected readonly weekdays = [1, 2, 3, 4, 5, 6, 7];
 
+  /** The store staff on the link do not see the weekly plan when the responsible people hid it. */
+  protected readonly weeklyVisible = computed(() => !(this.isStore() && this.portal()?.weeklyPlanHidden));
+
+  // Settings of the responsible people (owner view only).
+  protected readonly notification = signal<StorePortalOwnerNotification | null>(null);
+  protected readonly emailSubscriptions = signal<StorePortalEmailSubscription[]>([]);
+  protected readonly settingsBusy = signal(false);
+
+  // Email notifications of the store staff (chat on the link).
+  protected readonly staffEmail = signal('');
+  protected readonly staffEmailBusy = signal(false);
+
   protected readonly days = computed<PickupDay[]>(() => {
     const portal = this.portal();
     if (!portal) {
@@ -130,8 +144,11 @@ export class StorePortalPageComponent implements OnInit {
     this.token.set(params.get('token'));
     this.portalId.set(params.get('portalId'));
     const tab = this.route.snapshot.queryParamMap.get('tab');
-    if (tab === 'chat' || tab === 'activity' || tab === 'weekly' || tab === 'calendar') {
+    if (tab === 'chat' || tab === 'activity' || tab === 'weekly' || tab === 'calendar' || (tab === 'settings' && !this.isStore())) {
       this.tab.set(tab);
+    }
+    if (this.tab() === 'settings') {
+      this.loadSettings();
     }
     this.load(true);
     // Keeps booking numbers, sync states and the chat current while the page is open.
@@ -166,6 +183,9 @@ export class StorePortalPageComponent implements OnInit {
 
   selectTab(tab: PortalTab): void {
     this.tab.set(tab);
+    if (tab === 'settings') {
+      this.loadSettings();
+    }
     if (tab === 'chat' && this.unread() > 0) {
       this.unread.set(0);
       this.load(false);
@@ -446,6 +466,10 @@ export class StorePortalPageComponent implements OnInit {
         return 'pi-exclamation-triangle';
       case 'LINK_REVOKED':
         return 'pi-lock';
+      case 'WEEKLY_PLAN_HIDDEN':
+        return 'pi-eye-slash';
+      case 'WEEKLY_PLAN_SHOWN':
+        return 'pi-eye';
       default:
         return 'pi-info-circle';
     }
@@ -481,7 +505,136 @@ export class StorePortalPageComponent implements OnInit {
     return this.i18n.t(`storePortal.actor.${author}`);
   }
 
+  // ---------------------------------------------------------------- settings (responsible people)
+
+  loadSettings(): void {
+    const portalId = this.portalId();
+    if (!portalId || this.isStore()) {
+      return;
+    }
+    this.api.getMyStorePortalNotification({ portalId }).subscribe({
+      next: (notification) => this.notification.set(notification),
+      error: (error) => this.showError(error)
+    });
+    this.api.getStorePortalEmailSubscriptions({ portalId }).subscribe({
+      next: (subscriptions) => this.emailSubscriptions.set(subscriptions),
+      error: (error) => this.showError(error)
+    });
+  }
+
+  setWeeklyPlanHidden(hidden: boolean): void {
+    const portalId = this.portalId();
+    if (!portalId) {
+      return;
+    }
+    this.busy.set(true);
+    this.api.saveStorePortalSettings({ portalId, storePortalSettingsRequest: { weeklyPlanHiddenForStore: hidden } }).subscribe({
+      next: (portal) => {
+        this.busy.set(false);
+        this.apply(portal);
+        this.toast(hidden ? 'storePortal.settings.weeklyHidden' : 'storePortal.settings.weeklyShown');
+      },
+      error: (error) => {
+        this.busy.set(false);
+        // Puts the checkbox back to the saved state.
+        const portal = this.portal();
+        if (portal) {
+          this.portal.set({ ...portal });
+        }
+        this.showError(error);
+      }
+    });
+  }
+
+  saveNotification(patch: { enabled?: boolean; telegramChatId?: string }): void {
+    const portalId = this.portalId();
+    const current = this.notification();
+    if (!portalId || !current) {
+      return;
+    }
+    const enabled = patch.enabled ?? current.enabled;
+    const telegramChatId = patch.telegramChatId !== undefined ? patch.telegramChatId : current.telegramChatId ?? '';
+    this.settingsBusy.set(true);
+    this.api.saveMyStorePortalNotification({
+      portalId,
+      storePortalOwnerNotificationRequest: { enabled, telegramChatId: telegramChatId || undefined }
+    }).subscribe({
+      next: (notification) => {
+        this.settingsBusy.set(false);
+        this.notification.set(notification);
+        this.toast('storePortal.settings.saved');
+      },
+      error: (error) => {
+        this.settingsBusy.set(false);
+        // Puts the controls back to the saved state.
+        this.notification.set({ ...current });
+        this.showError(error);
+      }
+    });
+  }
+
+  removeEmailSubscription(subscription: StorePortalEmailSubscription): void {
+    const portalId = this.portalId();
+    if (!portalId) {
+      return;
+    }
+    this.settingsBusy.set(true);
+    this.api.deleteStorePortalEmailSubscription({ portalId, subscriptionId: subscription.id }).subscribe({
+      next: () => {
+        this.settingsBusy.set(false);
+        this.emailSubscriptions.set(this.emailSubscriptions().filter((item) => item.id !== subscription.id));
+        this.toast('storePortal.settings.emailRemoved');
+      },
+      error: (error) => {
+        this.settingsBusy.set(false);
+        this.showError(error);
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- email notifications (store staff)
+
+  subscribeStaffEmail(): void {
+    this.staffEmailRequest(true);
+  }
+
+  unsubscribeStaffEmail(): void {
+    this.staffEmailRequest(false);
+  }
+
+  private staffEmailRequest(subscribe: boolean): void {
+    const token = this.token();
+    const email = this.staffEmail().trim();
+    if (!token || !email) {
+      return;
+    }
+    const request = { email, language: this.i18n.language() };
+    this.staffEmailBusy.set(true);
+    const call = subscribe
+      ? this.api.subscribeStorePortalEmail({ token, storePortalEmailSubscriptionRequest: request })
+      : this.api.unsubscribeStorePortalEmail({ token, storePortalEmailSubscriptionRequest: request });
+    call.subscribe({
+      next: () => {
+        this.staffEmailBusy.set(false);
+        this.staffEmail.set('');
+        this.messageService.add({
+          severity: 'success',
+          summary: this.i18n.t(subscribe ? 'storePortal.email.subscribed' : 'storePortal.email.unsubscribed'),
+          detail: subscribe ? this.i18n.t('storePortal.email.subscribedDetail') : undefined
+        });
+      },
+      error: (error) => {
+        this.staffEmailBusy.set(false);
+        this.showError(error);
+      }
+    });
+  }
+
   // ---------------------------------------------------------------- helpers
+
+  private showError(error: unknown): void {
+    this.messageService.add({ severity: 'error', summary: this.i18n.t('common.error'), detail: resolveApiError(error, this.i18n) });
+  }
 
   private run(request: Observable<StorePortalDetail>, done: () => void): void {
     this.busy.set(true);
@@ -500,6 +653,10 @@ export class StorePortalPageComponent implements OnInit {
 
   private apply(portal: StorePortalDetail): void {
     this.portal.set(portal);
+    // A hidden weekly plan is not shown on the link, also not through ?tab=weekly.
+    if (this.tab() === 'weekly' && this.isStore() && portal.weeklyPlanHidden) {
+      this.tab.set('calendar');
+    }
     this.loading.set(false);
     this.loadError.set(null);
     // The server counts every message since the chat was last open, so its number replaces ours.
