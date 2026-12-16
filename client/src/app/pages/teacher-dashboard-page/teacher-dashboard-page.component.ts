@@ -92,6 +92,8 @@ export class TeacherDashboardPageComponent implements OnInit {
   private readonly einAbsTracker = new LoadingTracker();
   protected readonly einAbsLoading = this.einAbsTracker.active;
   protected readonly einAbs = signal<TeacherEinAbResponse[]>([]);
+  /** Upcoming EinAbs of every page (up to 100), which the quick-create chips are checked against; null until first loaded. */
+  private readonly coveringEinAbs = signal<TeacherEinAbResponse[] | null>(null);
   protected readonly todoEinAbs = signal<TeacherEinAbResponse[]>([]);
   protected readonly einAbsPage = signal<TeacherEinAbListResponse | null>(null);
   protected showPastEinAbs = false;
@@ -111,9 +113,15 @@ export class TeacherDashboardPageComponent implements OnInit {
   /** Quick create in the Meine EinAbs header: chips shown before "+N weitere". */
   protected readonly quickCreateLimit = 5;
   protected readonly quickCreateExpanded = signal(false);
+  /**
+   * The chips are filtered against the upcoming EinAbs, so the first load waits for those too instead of flashing covered
+   * pickups. Later reloads (after saving, paging, ...) keep the chips in place.
+   */
+  protected readonly quickCreateLoading = computed(() =>
+    this.icalLoading() || this.teacherLoading() || (this.einAbsLoading() && this.coveringEinAbs() === null));
   protected readonly quickCreateChips = computed(() => {
     // Pickups that already have an EinAb are left out.
-    const upcoming = this.einAbs();
+    const upcoming = this.coveringEinAbs() ?? this.einAbs();
     return this.icalCandidates()
       .filter((candidate) => !this.isCandidateCovered(candidate, upcoming))
       .map((candidate) => ({ candidate, store: this.candidateStoreName(candidate), covered: false }));
@@ -318,6 +326,7 @@ export class TeacherDashboardPageComponent implements OnInit {
   private loadTeacherEinAbs(teacherBezirkSlug?: string): void {
     if (!teacherBezirkSlug) {
       this.einAbs.set([]);
+      this.coveringEinAbs.set([]);
       this.todoEinAbs.set([]);
       this.einAbsPage.set(null);
       this.commentsBySlotId.set({});
@@ -325,23 +334,32 @@ export class TeacherDashboardPageComponent implements OnInit {
       return;
     }
     this.commentsLoaded.set(false);
+    const pastOnly = this.showPastEinAbs;
     forkJoin({
       visible: this.teacherApi.getTeacherEinAbs({
         bezirkSlug: teacherBezirkSlug,
         page: this.einAbsPage()?.page ?? 0,
         size: this.pageSize,
-        pastOnly: this.showPastEinAbs
+        pastOnly
       }),
       todo: this.teacherApi.getTeacherEinAbs({
         bezirkSlug: teacherBezirkSlug,
         page: 0,
         size: 100,
         pastOnly: true
+      }).pipe(catchError(() => of(null))),
+      upcoming: this.teacherApi.getTeacherEinAbs({
+        bezirkSlug: teacherBezirkSlug,
+        page: 0,
+        size: 100,
+        pastOnly: false
       }).pipe(catchError(() => of(null)))
     }).pipe(this.einAbsTracker.track()).subscribe({
-      next: ({ visible, todo }) => {
+      next: ({ visible, todo, upcoming }) => {
         const todoEinAbs = todo?.einAbs ?? [];
         this.einAbs.set(visible.einAbs);
+        // If only this request failed, keep the last good list instead of letting covered pickups reappear.
+        this.coveringEinAbs.update((previous) => upcoming?.einAbs ?? previous ?? (pastOnly ? [] : visible.einAbs));
         this.einAbsPage.set(visible);
         this.todoEinAbs.set(todoEinAbs);
         this.loadComments(teacherBezirkSlug, [...visible.einAbs, ...todoEinAbs].flatMap((einab) => einab.slots.filter((slot) => Boolean(slot.bookingUser)).map((slot) => slot.id)));

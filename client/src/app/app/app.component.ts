@@ -20,6 +20,7 @@ import { BananaLoaderComponent } from '../core/banana-loader/banana-loader.compo
 import { HttpActivityService } from '../core/http-activity.service';
 import { I18nService } from '../core/i18n.service';
 import { InfoNotesService } from '../core/info-notes.service';
+import { PullToRefreshComponent } from '../core/pull-to-refresh.component';
 import { PushNotificationService } from '../core/push-notification.service';
 import { SessionService } from '../core/session.service';
 import { SkeletonActivityService } from '../core/skeleton';
@@ -60,7 +61,7 @@ function isSurveyUrl(url: string): boolean {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, ToastModule, ConfirmDialogModule, DialogModule, InputTextModule, PageErrorComponent, BananaLoaderComponent],
+  imports: [CommonModule, FormsModule, RouterOutlet, RouterLink, RouterLinkActive, ButtonModule, ToastModule, ConfirmDialogModule, DialogModule, InputTextModule, PageErrorComponent, BananaLoaderComponent, PullToRefreshComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })

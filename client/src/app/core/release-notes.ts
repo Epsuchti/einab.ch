@@ -19,6 +19,27 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '98',
+    createdAt: '2026-12-15T17:52:00+01:00',
+    changes: {
+      de: [
+        'Unter «Meine EinAbs» erscheinen die Abholungen aus deinem Kalender erst, wenn klar ist, für welche du schon eine EinAb erstellt hast. Bis dahin siehst du einen Platzhalter, statt kurz alle Abholungen.',
+        'In der App für Android und iPhone kannst du jetzt auf jeder Seite oben nach unten ziehen, um sie neu zu laden.',
+        'Auf dem Handy ist der Knopf zum Auf- und Zuklappen bei Personen in der Verwaltung jetzt wieder rund.'
+      ],
+      en: [
+        'Under «My EinAbs», the pickups from your calendar only appear once it is clear which ones already have an EinAb from you. Until then you see a placeholder instead of briefly seeing all pickups.',
+        'In the Android and iPhone app you can now pull down at the top of any page to reload it.',
+        'On phones, the button that opens and closes a person in the admin area is round again.'
+      ],
+      gws: [
+        'Under «Mini EinAbs» chömed d Abholige us dim Kaländer erscht, wänn klar isch, für weli du scho e EinAb erstellt häsch. Bis dänn gsehsch en Platzhalter, statt churz alli Abholige.',
+        'I de App für Android und iPhone chasch jetzt uf jedere Siite obe abe zieh, zum sie neu lade.',
+        'Ufem Handy isch de Chnopf zum Uf- und Zuetue bi Persone i de Verwaltig jetzt wieder rund.'
+      ]
+    }
+  },
+  {
     version: '97',
     createdAt: '2026-12-14T16:32:00+01:00',
     changes: {
