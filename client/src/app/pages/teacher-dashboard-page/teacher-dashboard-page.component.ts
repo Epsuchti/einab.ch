@@ -334,12 +334,13 @@ export class TeacherDashboardPageComponent implements OnInit {
       return;
     }
     this.commentsLoaded.set(false);
+    const pastOnly = this.showPastEinAbs;
     forkJoin({
       visible: this.teacherApi.getTeacherEinAbs({
         bezirkSlug: teacherBezirkSlug,
         page: this.einAbsPage()?.page ?? 0,
         size: this.pageSize,
-        pastOnly: this.showPastEinAbs
+        pastOnly
       }),
       todo: this.teacherApi.getTeacherEinAbs({
         bezirkSlug: teacherBezirkSlug,
@@ -357,7 +358,8 @@ export class TeacherDashboardPageComponent implements OnInit {
       next: ({ visible, todo, upcoming }) => {
         const todoEinAbs = todo?.einAbs ?? [];
         this.einAbs.set(visible.einAbs);
-        this.coveringEinAbs.set(upcoming?.einAbs ?? (this.showPastEinAbs ? [] : visible.einAbs));
+        // If only this request failed, keep the last good list instead of letting covered pickups reappear.
+        this.coveringEinAbs.update((previous) => upcoming?.einAbs ?? previous ?? (pastOnly ? [] : visible.einAbs));
         this.einAbsPage.set(visible);
         this.todoEinAbs.set(todoEinAbs);
         this.loadComments(teacherBezirkSlug, [...visible.einAbs, ...todoEinAbs].flatMap((einab) => einab.slots.filter((slot) => Boolean(slot.bookingUser)).map((slot) => slot.id)));

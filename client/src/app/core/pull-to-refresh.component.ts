@@ -1,6 +1,9 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { MessageService } from 'primeng/api';
 
+import { ConnectionStatusService } from './connection-status.service';
+import { I18nService } from './i18n.service';
 import { isNativeApp } from './native-app';
 
 /** Pull distance (px, after resistance) that reloads the page when the finger is lifted. */
@@ -12,8 +15,9 @@ const START_SLOP = 8;
 /**
  * Pull-to-refresh for the store apps: the web view has none of its own. Pulling down at the very top of any page
  * reloads it, like in a phone browser. Not shown on the website, where the browser does this itself.
- * Pulls that start in a dialog, the open menu, a map or another element that scrolls on its own are ignored, and so are
- * pulls while the page is zoomed in or a form has unsaved input (a reload would throw it away).
+ * Pulls that start in a dialog, the open menu, a map, a form field or another element that scrolls on its own are
+ * ignored, and so are pulls while zoomed in. Unsaved input is lost, as with a browser reload. Offline, the page stays:
+ * a reload would only show the app's "no connection" screen.
  */
 @Component({
   selector: 'app-pull-to-refresh',
@@ -71,6 +75,9 @@ export class PullToRefreshComponent implements OnInit {
 
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly connection = inject(ConnectionStatusService);
+  private readonly messageService = inject(MessageService);
+  private readonly i18n = inject(I18nService);
   private startX = 0;
   private startY = 0;
   /** null: no touch; false: touch seen but not (yet) a pull; true: pulling. */
@@ -101,7 +108,7 @@ export class PullToRefreshComponent implements OnInit {
 
   private onStart(event: TouchEvent): void {
     this.pulling = null;
-    if (this.refreshing() || event.touches.length !== 1 || !this.atTop() || this.blocked(event.target) || this.hasUnsavedInput()) {
+    if (this.refreshing() || event.touches.length !== 1 || !this.atTop() || this.blocked(event.target)) {
       return;
     }
     this.startX = event.touches[0].clientX;
@@ -162,7 +169,10 @@ export class PullToRefreshComponent implements OnInit {
     if (!wasPulling) {
       return;
     }
-    if (this.ready()) {
+    if (this.ready() && this.connection.state() === 'offline') {
+      this.pull.set(0);
+      this.messageService.add({ severity: 'warn', summary: this.i18n.t('error.OFFLINE') });
+    } else if (this.ready()) {
       this.refreshing.set(true);
       this.pull.set(0);
       this.document.location.reload();
@@ -177,16 +187,6 @@ export class PullToRefreshComponent implements OnInit {
     const viewport = this.document.defaultView?.visualViewport;
     const zoomed = !!viewport && (viewport.scale > 1.01 || viewport.offsetTop > 0);
     return scroller.scrollTop <= 0 && !zoomed;
-  }
-
-  /** A form with changes or a focused field: a reload would throw the typed input away. */
-  private hasUnsavedInput(): boolean {
-    const doc = this.document;
-    const active = doc.activeElement;
-    if (active instanceof HTMLElement && active.matches('input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]')) {
-      return true;
-    }
-    return !!doc.querySelector('form.ng-dirty');
   }
 
   /** Touches in dialogs, menus, maps, form fields or anything that scrolls by itself do not start a pull. */
