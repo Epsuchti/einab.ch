@@ -209,21 +209,28 @@ public class StorePortalChatNotificationService {
             String subject = messageTemplates.storePortalNewMessageSubject(recipient.language(), plan.storeName());
             String body = messageTemplates.storePortalStaffNotificationBody(recipient.language(), plan.storeName(), plan.authorName(), plan.text(),
                     baseUrl() + "/firmenportal/" + plan.token() + "?tab=chat", unsubscribeUrl);
-            emailService.sendToAddress(recipient.email(), subject, body, notificationTemplates.toHtml(body), unsubscribeUrl);
+            // The page link stays in the body; the header points at the server endpoint for one-click unsubscribe.
+            emailService.sendToAddress(recipient.email(), subject, body, notificationTemplates.toHtml(body),
+                    baseUrl() + "/api/public/store-portal-email/one-click/" + recipient.unsubscribeToken());
         } catch (RuntimeException exception) {
             log.warn("Store portal {} chat notification email failed: {}", plan.portalId(), exception.getMessage());
         }
     }
 
-    /** Confirmation email for a new address of the store staff (double opt-in). */
+    /**
+     * Confirmation email for a new address of the store staff (double opt-in). Sent on the notification thread, so
+     * the response time of the subscribe request does not tell whether an email went out.
+     */
     public void sendConfirmation(String email, LanguageCode language, String storeName, String confirmToken) {
-        try {
-            String subject = messageTemplates.storePortalConfirmSubject(language, storeName);
-            String body = messageTemplates.storePortalConfirmBody(language, storeName, emailPageUrl("confirm", confirmToken));
-            emailService.sendToAddress(email, subject, body, notificationTemplates.toHtml(body), null);
-        } catch (RuntimeException exception) {
-            log.warn("Store portal confirmation email failed: {}", exception.getMessage());
-        }
+        executor.submit(() -> {
+            try {
+                String subject = messageTemplates.storePortalConfirmSubject(language, storeName);
+                String body = messageTemplates.storePortalConfirmBody(language, storeName, emailPageUrl("confirm", confirmToken));
+                emailService.sendToAddress(email, subject, body, notificationTemplates.toHtml(body), null);
+            } catch (RuntimeException exception) {
+                log.warn("Store portal confirmation email failed: {}", exception.getMessage());
+            }
+        });
     }
 
     private String ownerChatUrl(String bezirkSlug, UUID portalId) {

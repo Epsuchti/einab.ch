@@ -79,6 +79,10 @@ public class StorePortalService {
 
     /** At most this many email addresses of the store staff per portal. */
     static final int MAX_EMAIL_SUBSCRIPTIONS = 10;
+    /** At most this many confirmation emails per portal and hour (new and repeated ones), against mail loops. */
+    private final int maxConfirmationsPerHour;
+    /** When the recent confirmation emails per portal went out (in memory; a restart only resets the limit). */
+    private final Map<UUID, java.util.Deque<Instant>> recentConfirmations = new java.util.concurrent.ConcurrentHashMap<>();
 
     public StorePortalService(StorePortalRepository portalRepository, StorePortalWeeklySlotRepository weeklySlotRepository,
                               StorePortalPickupRepository pickupRepository, StorePortalActivityRepository activityRepository,
@@ -89,7 +93,9 @@ public class StorePortalService {
                               StorePortalOwnerNotificationRepository ownerNotificationRepository,
                               StorePortalEmailSubscriptionRepository emailSubscriptionRepository,
                               StorePortalChatNotificationService chatNotificationService,
-                              FoodsharingPickupAutomationService telegramService, ApplicationEventPublisher eventPublisher) {
+                              FoodsharingPickupAutomationService telegramService, ApplicationEventPublisher eventPublisher,
+                              @org.springframework.beans.factory.annotation.Value("${app.store-portal.max-confirmation-emails-per-hour:20}") int maxConfirmationsPerHour) {
+        this.maxConfirmationsPerHour = maxConfirmationsPerHour;
         this.ownerNotificationRepository = ownerNotificationRepository;
         this.emailSubscriptionRepository = emailSubscriptionRepository;
         this.chatNotificationService = chatNotificationService;
@@ -610,8 +616,13 @@ public class StorePortalService {
         LanguageCode languageCode = LanguageCode.fromCode(language);
         record Confirmation(String storeName, String confirmToken) {}
         Confirmation confirmation = transaction.execute(status -> {
-            StorePortal portal = portalRepository.findById(portalId)
+            // Locked, so parallel requests cannot pass the address limit or the confirmation limit together.
+            StorePortal portal = portalRepository.findByIdForUpdate(portalId)
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.STORE_PORTAL_LINK_INVALID));
+            if (!confirmationAllowed(portalId)) {
+                log.info("Store portal {} email subscription ignored: {} confirmation emails in the last hour", portalId, maxConfirmationsPerHour);
+                return null;
+            }
             Optional<StorePortalEmailSubscription> existing = emailSubscriptionRepository.findByPortalAndEmail(portal, normalized);
             if (existing.isPresent()) {
                 StorePortalEmailSubscription subscription = existing.get();
@@ -621,6 +632,7 @@ public class StorePortalService {
                 }
                 subscription.setLanguage(languageCode.getCode());
                 subscription.setUpdatedAt(Instant.now());
+                recordConfirmation(portalId);
                 return new Confirmation(portal.getStoreName(), subscription.getConfirmToken());
             }
             if (emailSubscriptionRepository.countByPortal(portal) >= MAX_EMAIL_SUBSCRIPTIONS) {
@@ -634,10 +646,28 @@ public class StorePortalService {
             subscription.setConfirmToken(newToken());
             subscription.setUnsubscribeToken(newToken());
             emailSubscriptionRepository.save(subscription);
+            recordConfirmation(portalId);
             return new Confirmation(portal.getStoreName(), subscription.getConfirmToken());
         });
         if (confirmation != null) {
             chatNotificationService.sendConfirmation(normalized, languageCode, confirmation.storeName(), confirmation.confirmToken());
+        }
+    }
+
+    /** Whether another confirmation email may go out for the portal this hour; called with the portal row locked. */
+    private boolean confirmationAllowed(UUID portalId) {
+        java.util.Deque<Instant> sent = recentConfirmations.computeIfAbsent(portalId, id -> new java.util.ArrayDeque<>());
+        synchronized (sent) {
+            Instant hourAgo = Instant.now().minus(Duration.ofHours(1));
+            while (!sent.isEmpty() && sent.peekFirst().isBefore(hourAgo)) sent.pollFirst();
+            return sent.size() < maxConfirmationsPerHour;
+        }
+    }
+
+    private void recordConfirmation(UUID portalId) {
+        java.util.Deque<Instant> sent = recentConfirmations.computeIfAbsent(portalId, id -> new java.util.ArrayDeque<>());
+        synchronized (sent) {
+            sent.addLast(Instant.now());
         }
     }
 
@@ -861,8 +891,36 @@ public class StorePortalService {
                 plannedFrom == null ? List.of()
                         : weeklySlotRepository.findAllByPortalAndValidFromIsNotNullOrderByWeekdayAscStartTimeAsc(portal),
                 pickupRepository.findAllByPortalAndPickupDateAfterOrderByPickupDateAsc(portal, startOfToday.minusSeconds(1)),
-                activityRepository.findTop200ByPortalOrderByCreatedAtDesc(portal),
+                hideWeeklyPlan ? withoutWeeklyPlanDetails(activityRepository.findTop200ByPortalOrderByCreatedAtDesc(portal))
+                        : activityRepository.findTop200ByPortalOrderByCreatedAtDesc(portal),
                 messages, unread, portal.isWeeklyPlanHiddenForStore());
+    }
+
+    private static final Set<StorePortalAction> WEEKLY_PLAN_ACTIONS = java.util.EnumSet.of(StorePortalAction.WEEKLY_SLOTS_CHANGED,
+            StorePortalAction.WEEKLY_SLOTS_PLANNED, StorePortalAction.WEEKLY_PLAN_DISCARDED, StorePortalAction.WEEKLY_PLAN_APPLIED);
+
+    /**
+     * For the store staff while the weekly plan is hidden: the weekly plan entries stay in the log, but without their
+     * details, which describe the plan. Copies that are never saved, so the stored entries keep their details.
+     */
+    private static List<StorePortalActivity> withoutWeeklyPlanDetails(List<StorePortalActivity> activities) {
+        return activities.stream().map(activity -> {
+            if (!WEEKLY_PLAN_ACTIONS.contains(activity.getAction()) || activity.getDetails() == null) return activity;
+            StorePortalActivity copy = new StorePortalActivity();
+            copy.setId(activity.getId());
+            copy.setCreatedAt(activity.getCreatedAt());
+            copy.setUpdatedAt(activity.getUpdatedAt());
+            copy.setPortal(activity.getPortal());
+            copy.setActor(activity.getActor());
+            copy.setActorName(activity.getActorName());
+            copy.setAction(activity.getAction());
+            copy.setPickupDate(activity.getPickupDate());
+            copy.setNewPickupDate(activity.getNewPickupDate());
+            copy.setTotalSlots(activity.getTotalSlots());
+            copy.setAffectedCount(activity.getAffectedCount());
+            copy.setReason(activity.getReason());
+            return copy;
+        }).toList();
     }
 
     /** Messages of the other side since the viewer last read the chat. */

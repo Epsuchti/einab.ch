@@ -4797,6 +4797,30 @@ paths:
           description: Done
         '400':
           $ref: '#/components/responses/BadRequest'
+  /api/public/store-portal-email/one-click/{unsubscribeToken}:
+    post:
+      tags: [storePortal]
+      operationId: unsubscribeStorePortalEmailOneClick
+      description: One-click unsubscribe (RFC 8058) from the List-Unsubscribe header of the notification emails. An unknown token counts as already unsubscribed.
+      parameters:
+        - name: unsubscribeToken
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 64
+      requestBody:
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                List-Unsubscribe:
+                  type: string
+      responses:
+        '204':
+          description: Done
 components:
   parameters:
     SupportReplyToken:

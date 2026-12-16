@@ -12,6 +12,11 @@ import org.springframework.data.repository.query.Param;
 
 public interface StorePortalRepository extends JpaRepository<StorePortal, UUID> {
     Optional<StorePortal> findByToken(String token);
+
+    /** Locks the portal row until the transaction ends (serializes the staff email subscriptions of a portal). */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from StorePortal p where p.id = :id")
+    Optional<StorePortal> findByIdForUpdate(@Param("id") UUID id);
     Optional<StorePortal> findByStoreId(long storeId);
     List<StorePortal> findAllByStoreIdIn(java.util.Collection<Long> storeIds);
     List<StorePortal> findAllByOwnerOrderByStoreNameAsc(User owner);

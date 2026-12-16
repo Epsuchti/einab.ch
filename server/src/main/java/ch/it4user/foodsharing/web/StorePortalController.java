@@ -190,6 +190,12 @@ public class StorePortalController implements StorePortalApi {
     }
 
     @Override
+    public ResponseEntity<Void> unsubscribeStorePortalEmailOneClick(String unsubscribeToken, String listUnsubscribe) {
+        service.unsubscribeByToken(unsubscribeToken);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
     public ResponseEntity<Void> unsubscribeStorePortalEmailByToken(StorePortalEmailTokenRequest request) {
         service.unsubscribeByToken(request.getToken());
         return ResponseEntity.noContent().build();
