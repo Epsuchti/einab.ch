@@ -691,13 +691,10 @@
     min-width: 0;
   }
 
-  /* Icon only: a fixed square, so the circle stays round in the sticky header too (which sets a smaller min-height). */
-  .admin-user-card__expand-button,
-  .admin-user-card__header--sticky .admin-user-card__expand-button {
+  /* Icon only: a fixed square, so the circle stays round even where the sticky header lowers the min-height. */
+  .admin-user-card__expand-button {
     width: 2.75rem;
     height: 2.75rem;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
     padding: 0;
     justify-content: center;
     border-radius: 50%;
