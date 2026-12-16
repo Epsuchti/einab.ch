@@ -82,6 +82,8 @@ public enum ApiErrorCode {
     STORE_PORTAL_REASON_REQUIRED,
     STORE_PORTAL_INVALID_SCHEDULE,
     STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE,
+    /** The responsible people hid the weekly plan from the store staff on the link. */
+    STORE_PORTAL_WEEKLY_PLAN_HIDDEN,
     VERIFICATIONS_DISABLED,
     VERIFICATION_NOT_FOUND,
     /** The user was not released for a verification by an admin. */

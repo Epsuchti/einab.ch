@@ -16,7 +16,8 @@ import org.springframework.stereotype.Component;
  * When {@code app.outbound.restricted} is true (every profile except prod and local), only the Foodsharing users on
  * {@code allowed-foodsharing-ids} are reached, by Foodsharing message or by email. Store team chats reach every store
  * member and are always blocked. Telegram chats are not tied to a Foodsharing user (they are often groups), so they
- * need their own {@code allowed-telegram-chat-ids}; empty blocks all of them. Everything blocked is skipped and logged
+ * need their own {@code allowed-telegram-chat-ids}; empty blocks all of them. Emails to addresses without a Foodsharing
+ * user (store staff of a company portal) need {@code allowed-emails}. Everything blocked is skipped and logged
  * with the marker {@code OUTBOUND BLOCKED}.
  */
 @Component
@@ -28,15 +29,18 @@ public class OutboundMessageGuard {
     private final boolean restricted;
     private final Set<String> allowedFoodsharingIds;
     private final Set<String> allowedTelegramChatIds;
+    private final Set<String> allowedEmails;
 
     public OutboundMessageGuard(AppProperties appProperties) {
         AppProperties.Outbound outbound = appProperties.getOutbound();
         this.restricted = outbound.isRestricted();
         this.allowedFoodsharingIds = normalizeAll(outbound.getAllowedFoodsharingIds());
         this.allowedTelegramChatIds = normalizeAll(outbound.getAllowedTelegramChatIds());
+        this.allowedEmails = normalizeAll(outbound.getAllowedEmails()).stream()
+                .map(email -> email.toLowerCase(java.util.Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
         if (restricted) {
-            log.warn("Outbound messages are RESTRICTED to allowlisted recipients: foodsharingIds={} telegramChatIds={}",
-                    allowedFoodsharingIds, allowedTelegramChatIds);
+            log.warn("Outbound messages are RESTRICTED to allowlisted recipients: foodsharingIds={} telegramChatIds={} emails={}",
+                    allowedFoodsharingIds, allowedTelegramChatIds, allowedEmails.size());
         }
     }
 
@@ -52,6 +56,12 @@ public class OutboundMessageGuard {
     /** Message in the team chat of a Foodsharing store, which reaches every store member: blocked whenever restricted. */
     public boolean allowStoreChat(long storeId, String what) {
         return check("store-chat", String.valueOf(storeId), false, what);
+    }
+
+    /** Email to an address that belongs to no Foodsharing user (e.g. the store staff of a company portal). */
+    public boolean allowEmailAddress(String email, String what) {
+        String normalized = normalize(email);
+        return check("email", email, contains(allowedEmails, normalized == null ? null : normalized.toLowerCase(java.util.Locale.ROOT)), what);
     }
 
     /** Telegram message to (or deletion in) a chat. */

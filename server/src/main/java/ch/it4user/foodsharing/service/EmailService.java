@@ -81,4 +81,34 @@ public class EmailService {
             log.info("Email to {} [{}]:\n{}", recipient, subject, plainTextBody);
         }
     }
+
+    /**
+     * Email to an address that belongs to no Foodsharing user (e.g. the store staff of a company portal): no push,
+     * checked against {@code app.outbound.allowed-emails}. With an {@code unsubscribeUrl} the email carries a
+     * {@code List-Unsubscribe} header.
+     */
+    public void sendToAddress(String recipient, String subject, String plainTextBody, String htmlBody, String unsubscribeUrl) {
+        if (!outboundGuard.allowEmailAddress(recipient, "email to " + recipient + ": " + subject)) {
+            return;
+        }
+        if (javaMailSender == null) {
+            log.info("Email to {} [{}]:\n{}", recipient, subject, plainTextBody);
+            return;
+        }
+        try {
+            MimeMessage message = javaMailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(appProperties.getMail().getFrom());
+            helper.setTo(recipient);
+            helper.setSubject(subject);
+            helper.setText(plainTextBody, htmlBody);
+            if (unsubscribeUrl != null && !unsubscribeUrl.isBlank()) {
+                message.setHeader("List-Unsubscribe", "<" + unsubscribeUrl + ">");
+            }
+            javaMailSender.send(message);
+        } catch (Exception ex) {
+            log.warn("SMTP unavailable, logging email to console instead: {}", ex.getMessage());
+            log.info("Email to {} [{}]:\n{}", recipient, subject, plainTextBody);
+        }
+    }
 }

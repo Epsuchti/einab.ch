@@ -134,6 +134,7 @@ public class AccountDeletionService {
         execute("delete from BookingCancellation c where c.bookingUser = :user", "user", user);
         execute("delete from NotificationSubscription n where n.user = :user", "user", user);
         execute("delete from UserRefreshJob j where j.user = :user", "user", user);
+        execute("delete from StorePortalOwnerNotification n where n.user = :user", "user", user);
         executeById("delete from PushDevice d where lower(d.foodsharingId) = lower(:id)", oldId);
         executeById("delete from AuthSession s where lower(s.foodsharingId) = lower(:id)", oldId);
         executeById("delete from LoginToken t where lower(t.foodsharingId) = lower(:id)", oldId);

@@ -222,7 +222,11 @@ public class AppProperties {
         private boolean restricted = true;
         private java.util.List<String> allowedFoodsharingIds = new java.util.ArrayList<>();
         private java.util.List<String> allowedTelegramChatIds = new java.util.ArrayList<>();
+        /** Email addresses without a Foodsharing user (e.g. store staff of a company portal) that may be reached while restricted. */
+        private java.util.List<String> allowedEmails = new java.util.ArrayList<>();
 
+        public java.util.List<String> getAllowedEmails() { return allowedEmails; }
+        public void setAllowedEmails(java.util.List<String> allowedEmails) { this.allowedEmails = allowedEmails; }
         public boolean isRestricted() { return restricted; }
         public void setRestricted(boolean restricted) { this.restricted = restricted; }
         public java.util.List<String> getAllowedFoodsharingIds() { return allowedFoodsharingIds; }

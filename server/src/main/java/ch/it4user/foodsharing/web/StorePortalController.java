@@ -11,6 +11,13 @@ import ch.it4user.foodsharing.openapi.model.StorePortalActivityItem;
 import ch.it4user.foodsharing.openapi.model.StorePortalActor;
 import ch.it4user.foodsharing.openapi.model.StorePortalConnectRequest;
 import ch.it4user.foodsharing.openapi.model.StorePortalDetail;
+import ch.it4user.foodsharing.openapi.model.StorePortalEmailSubscription;
+import ch.it4user.foodsharing.openapi.model.StorePortalEmailSubscriptionRequest;
+import ch.it4user.foodsharing.openapi.model.StorePortalEmailTokenRequest;
+import ch.it4user.foodsharing.openapi.model.StorePortalOwnerNotification;
+import ch.it4user.foodsharing.openapi.model.StorePortalOwnerNotificationRequest;
+import ch.it4user.foodsharing.openapi.model.StorePortalSettingsRequest;
+import ch.it4user.foodsharing.openapi.model.TelegramChat;
 import ch.it4user.foodsharing.openapi.model.StorePortalMessageItem;
 import ch.it4user.foodsharing.openapi.model.StorePortalMessageRequest;
 import ch.it4user.foodsharing.openapi.model.StorePortalOverview;
@@ -130,7 +137,63 @@ public class StorePortalController implements StorePortalApi {
         return ResponseEntity.ok(toDetail(service.discardPlannedWeeklySlots(Editor.owner(portalId))));
     }
 
+    @Override
+    public ResponseEntity<StorePortalDetail> saveStorePortalSettings(UUID portalId, StorePortalSettingsRequest request) {
+        return ResponseEntity.ok(toDetail(service.setWeeklyPlanHiddenForStore(portalId, Boolean.TRUE.equals(request.getWeeklyPlanHiddenForStore()))));
+    }
+
+    @Override
+    public ResponseEntity<StorePortalOwnerNotification> getMyStorePortalNotification(UUID portalId) {
+        return ResponseEntity.ok(toOwnerNotification(service.myNotification(portalId)));
+    }
+
+    @Override
+    public ResponseEntity<StorePortalOwnerNotification> saveMyStorePortalNotification(UUID portalId, StorePortalOwnerNotificationRequest request) {
+        return ResponseEntity.ok(toOwnerNotification(service.saveMyNotification(portalId, Boolean.TRUE.equals(request.getEnabled()), request.getTelegramChatId())));
+    }
+
+    @Override
+    public ResponseEntity<List<StorePortalEmailSubscription>> getStorePortalEmailSubscriptions(UUID portalId) {
+        return ResponseEntity.ok(service.emailSubscriptions(portalId).stream().map(view -> {
+            StorePortalEmailSubscription response = new StorePortalEmailSubscription();
+            response.setId(view.id());
+            response.setEmail(view.email());
+            response.setConfirmedAt(toOffsetDateTime(view.confirmedAt()));
+            return response;
+        }).toList());
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteStorePortalEmailSubscription(UUID portalId, UUID subscriptionId) {
+        service.deleteEmailSubscription(portalId, subscriptionId);
+        return ResponseEntity.noContent().build();
+    }
+
     // ---------------------------------------------------------------- store staff (secret link)
+
+    @Override
+    public ResponseEntity<Void> subscribeStorePortalEmail(String token, StorePortalEmailSubscriptionRequest request) {
+        service.subscribeEmail(token, request.getEmail(), request.getLanguage());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> unsubscribeStorePortalEmail(String token, StorePortalEmailSubscriptionRequest request) {
+        service.unsubscribeEmail(token, request.getEmail());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> confirmStorePortalEmail(StorePortalEmailTokenRequest request) {
+        service.confirmEmail(request.getToken());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> unsubscribeStorePortalEmailByToken(StorePortalEmailTokenRequest request) {
+        service.unsubscribeByToken(request.getToken());
+        return ResponseEntity.noContent().build();
+    }
 
     @Override
     public ResponseEntity<StorePortalDetail> getPublicStorePortal(String token, Boolean chatOpen) {
@@ -234,6 +297,22 @@ public class StorePortalController implements StorePortalApi {
         response.setActivities(view.activities().stream().map(StorePortalController::toActivity).toList());
         response.setMessages(view.messages().stream().map(StorePortalController::toMessage).toList());
         response.setUnreadMessages((int) view.unreadMessages());
+        response.setWeeklyPlanHidden(view.weeklyPlanHidden());
+        return response;
+    }
+
+    private static StorePortalOwnerNotification toOwnerNotification(StorePortalService.OwnerNotificationView view) {
+        StorePortalOwnerNotification response = new StorePortalOwnerNotification();
+        response.setEnabled(view.enabled());
+        response.setTelegramChatId(view.telegramChatId());
+        response.setTelegramAvailable(view.telegramAvailable());
+        response.setTelegramChats(view.telegramChats().stream().map(chat -> {
+            TelegramChat item = new TelegramChat();
+            item.setId(chat.id());
+            item.setTitle(chat.title());
+            item.setType(chat.type());
+            return item;
+        }).toList());
         return response;
     }
 
