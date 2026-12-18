@@ -27,6 +27,7 @@ import { I18nService } from '../../core/i18n.service';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
 import { zurichDate, zurichTime, zurichToIso, zurichWeekday } from './zurich-time';
+import { storePortalSyncErrorText } from './store-portal-sync-error';
 
 type PortalTab = 'calendar' | 'weekly' | 'activity' | 'chat' | 'settings';
 
@@ -308,6 +309,10 @@ export class StorePortalPageComponent implements OnInit {
 
   isPast(pickup: StorePortalPickupItem): boolean {
     return new Date(pickup.pickupDate) <= new Date();
+  }
+
+  syncErrorText(error: string): string {
+    return storePortalSyncErrorText(error, this.i18n, this.isStore());
   }
 
   syncLabel(status: StorePortalSyncStatus): string {

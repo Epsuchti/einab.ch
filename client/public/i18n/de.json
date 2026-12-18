@@ -1835,6 +1835,8 @@
   "storePortal.factReleaseDays": "Tage im Voraus buchbar",
   "storePortal.factContact": "Ansprechperson",
   "storePortal.lastSync": "Zuletzt abgeglichen",
+  "storePortal.syncFailed": "Der Abgleich mit Foodsharing hat nicht geklappt:",
+  "storePortal.syncFailedStore": "Der Abgleich mit Foodsharing klappt gerade nicht. Bei Fragen schreib der verantwortlichen Person im Chat.",
   "storePortal.notSyncedYet": "Noch nicht mit Foodsharing abgeglichen",
   "storePortal.tabCalendar": "Kalender",
   "storePortal.tabWeekly": "Wochenplan",

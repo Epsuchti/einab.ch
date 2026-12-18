@@ -1835,6 +1835,8 @@
   "storePortal.factReleaseDays": "Days bookable ahead",
   "storePortal.factContact": "Contact person",
   "storePortal.lastSync": "Last synced",
+  "storePortal.syncFailed": "Syncing with Foodsharing failed:",
+  "storePortal.syncFailedStore": "Syncing with Foodsharing isn't working right now. If you have questions, write to the responsible person in the chat.",
   "storePortal.notSyncedYet": "Not synced with Foodsharing yet",
   "storePortal.tabCalendar": "Calendar",
   "storePortal.tabWeekly": "Weekly plan",

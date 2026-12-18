@@ -1835,6 +1835,8 @@
   "storePortal.factReleaseDays": "Täg im Voruus buechbar",
   "storePortal.factContact": "Aasprächperson",
   "storePortal.lastSync": "Zletscht abgliche",
+  "storePortal.syncFailed": "Dä Abglich mit Foodsharing hät nöd klappt:",
+  "storePortal.syncFailedStore": "Dä Abglich mit Foodsharing klappt grad nöd. Bi Frage schriib de verantwortliche Person im Chat.",
   "storePortal.notSyncedYet": "No nöd mit Foodsharing abgliche",
   "storePortal.tabCalendar": "Kaländer",
   "storePortal.tabWeekly": "Wucheplan",

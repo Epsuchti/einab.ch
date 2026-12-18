@@ -15,6 +15,7 @@ import { confirmAction } from '../../core/confirm-action';
 import { I18nService } from '../../core/i18n.service';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
+import { storePortalSyncErrorText } from '../store-portal-page/store-portal-sync-error';
 
 /** Company portals of the stores the user is responsible for on Foodsharing: open them and hand out their links. */
 @Component({
@@ -178,5 +179,9 @@ export class StorePortalsPageComponent implements OnInit {
 
   private showError(error: unknown): void {
     this.messageService.add({ severity: 'error', summary: this.i18n.t('common.error'), detail: resolveApiError(error, this.i18n) });
+  }
+
+  syncErrorText(error: string): string {
+    return storePortalSyncErrorText(error, this.i18n, false);
   }
 }

@@ -110,7 +110,7 @@
         }
       </p>
       @if (p.lastSyncError) {
-        <p class="portal-alert portal-alert--danger"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ p.lastSyncError }}</p>
+        <p class="portal-alert portal-alert--danger"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ syncErrorText(p.lastSyncError) }}</p>
       }
 
       <nav class="portal-tabs" role="tablist">
