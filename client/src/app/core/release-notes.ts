@@ -19,41 +19,29 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    version: '100',
-    createdAt: '2026-12-18T16:22:00+01:00',
-    changes: {
-      de: [
-        'Klappt der Abgleich eines Firmenportals mit Foodsharing nicht, steht der Grund jetzt verständlich da statt als technischer Fehlercode.',
-        'Der Betrieb sieht in diesem Fall einen kurzen Hinweis und kann sich bei Fragen im Chat an die verantwortliche Person wenden.'
-      ],
-      en: [
-        'When a company portal cannot sync with Foodsharing, the reason is now shown in plain words instead of a technical error code.',
-        'The store then sees a short note and can ask the responsible person in the chat.'
-      ],
-      gws: [
-        'Wänn de Abglich vomene Firmeportal mit Foodsharing nöd klappt, staht de Grund jetzt verständlich da statt als technische Fählercode.',
-        'De Betrieb gseht dänn en churze Hiwiis und cha bi Frage im Chat de verantwortliche Person schriibe.'
-      ]
-    }
-  },
-  {
     version: '99',
     createdAt: '2026-12-16T14:44:00+01:00',
     changes: {
       de: [
         'Im Firmenportal können die Verantwortlichen den Wochenplan für den Betrieb ausblenden. Der Betrieb sieht dann nur noch den Kalender mit den einzelnen Abholungen.',
         'Neue Nachrichten im Chat des Firmenportals werden sofort gemeldet: Verantwortliche bekommen eine Foodsharing-Nachricht und auf Wunsch eine Telegram-Nachricht, der Betrieb auf Wunsch eine E-Mail.',
-        'Unter «Einstellungen» im Firmenportal schaltest du deine Benachrichtigungen ein oder aus und siehst, welche E-Mail-Adressen des Betriebs benachrichtigt werden.'
+        'Unter «Einstellungen» im Firmenportal schaltest du deine Benachrichtigungen ein oder aus und siehst, welche E-Mail-Adressen des Betriebs benachrichtigt werden.',
+        'Klappt der Abgleich eines Firmenportals mit Foodsharing nicht, steht der Grund jetzt verständlich da statt als technischer Fehlercode.',
+        'Der Betrieb sieht in diesem Fall einen kurzen Hinweis und kann sich bei Fragen im Chat an die verantwortliche Person wenden.'
       ],
       en: [
         'In the company portal, the people responsible can hide the weekly plan from the store. The store then only sees the calendar with the single pickups.',
         'New messages in the company portal chat are announced right away: the people responsible get a Foodsharing message and, if they like, a Telegram message; the store can get an email.',
-        'Under «Settings» in the company portal you turn your notifications on or off and see which email addresses of the store are notified.'
+        'Under «Settings» in the company portal you turn your notifications on or off and see which email addresses of the store are notified.',
+        'When a company portal cannot sync with Foodsharing, the reason is now shown in plain words instead of a technical error code.',
+        'The store then sees a short note and can ask the responsible person in the chat.'
       ],
       gws: [
         'Im Firmeportal chönd d Verantwortliche de Wochenplan für de Betrieb uusblände. De Betrieb gseht dänn nur no de Kaländer mit de einzelne Abholige.',
         'Neui Nachrichte im Chat vom Firmeportal werded sofort gmäldet: Verantwortlichi überchömed e Foodsharing-Nachricht und uf Wunsch e Telegram-Nachricht, de Betrieb uf Wunsch e E-Mail.',
-        'Under «Iistellige» im Firmeportal schaltisch dini Benachrichtigige ii oder uus und gsehsch, weli E-Mail-Adrässe vom Betrieb benachrichtigt werded.'
+        'Under «Iistellige» im Firmeportal schaltisch dini Benachrichtigige ii oder uus und gsehsch, weli E-Mail-Adrässe vom Betrieb benachrichtigt werded.',
+        'Wänn de Abglich vomene Firmeportal mit Foodsharing nöd klappt, staht de Grund jetzt verständlich da statt als technische Fählercode.',
+        'De Betrieb gseht dänn en churze Hiwiis und cha bi Frage im Chat de verantwortliche Person schriibe.'
       ]
     }
   },
