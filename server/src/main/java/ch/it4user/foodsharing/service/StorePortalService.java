@@ -3,17 +3,22 @@ package ch.it4user.foodsharing.service;
 import ch.it4user.foodsharing.domain.entity.FoodsharingAdminConnection;
 import ch.it4user.foodsharing.domain.entity.StorePortal;
 import ch.it4user.foodsharing.domain.entity.StorePortalActivity;
+import ch.it4user.foodsharing.domain.entity.StorePortalEmailSubscription;
+import ch.it4user.foodsharing.domain.entity.StorePortalOwnerNotification;
 import ch.it4user.foodsharing.domain.entity.StorePortalMessage;
 import ch.it4user.foodsharing.domain.entity.StorePortalPickup;
 import ch.it4user.foodsharing.domain.entity.StorePortalWeeklySlot;
 import ch.it4user.foodsharing.domain.entity.User;
+import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.domain.enumtype.StorePortalAction;
 import ch.it4user.foodsharing.domain.enumtype.StorePortalActor;
 import ch.it4user.foodsharing.domain.enumtype.StorePortalSyncStatus;
 import ch.it4user.foodsharing.domain.enumtype.UserPermission;
 import ch.it4user.foodsharing.repository.FoodsharingAdminConnectionRepository;
 import ch.it4user.foodsharing.repository.StorePortalActivityRepository;
+import ch.it4user.foodsharing.repository.StorePortalEmailSubscriptionRepository;
 import ch.it4user.foodsharing.repository.StorePortalMessageRepository;
+import ch.it4user.foodsharing.repository.StorePortalOwnerNotificationRepository;
 import ch.it4user.foodsharing.repository.StorePortalPickupRepository;
 import ch.it4user.foodsharing.repository.StorePortalRepository;
 import ch.it4user.foodsharing.repository.StorePortalWeeklySlotRepository;
@@ -32,8 +37,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -63,13 +71,36 @@ public class StorePortalService {
     private final FoodsharingStoreAccessService storeAccessService;
     private final TransactionTemplate transaction;
     private final TransactionTemplate readOnlyTransaction;
+    private final StorePortalOwnerNotificationRepository ownerNotificationRepository;
+    private final StorePortalEmailSubscriptionRepository emailSubscriptionRepository;
+    private final StorePortalChatNotificationService chatNotificationService;
+    private final FoodsharingPickupAutomationService telegramService;
+    private final ApplicationEventPublisher eventPublisher;
+
+    /** At most this many email addresses of the store staff per portal. */
+    static final int MAX_EMAIL_SUBSCRIPTIONS = 10;
+    /** At most this many confirmation emails per portal and hour (new and repeated ones), against mail loops. */
+    private final int maxConfirmationsPerHour;
+    /** When the recent confirmation emails per portal went out (in memory; a restart only resets the limit). */
+    private final Map<UUID, java.util.Deque<Instant>> recentConfirmations = new java.util.concurrent.ConcurrentHashMap<>();
 
     public StorePortalService(StorePortalRepository portalRepository, StorePortalWeeklySlotRepository weeklySlotRepository,
                               StorePortalPickupRepository pickupRepository, StorePortalActivityRepository activityRepository,
                               StorePortalMessageRepository messageRepository, FoodsharingAdminConnectionRepository connectionRepository,
                               FoodsharingPickupApiClient client, CryptoService cryptoService, CurrentActorService currentActorService,
                               StorePortalSyncService syncService, StorePortalActivityLog activityLog,
-                              FoodsharingStoreAccessService storeAccessService, PlatformTransactionManager transactionManager) {
+                              FoodsharingStoreAccessService storeAccessService, PlatformTransactionManager transactionManager,
+                              StorePortalOwnerNotificationRepository ownerNotificationRepository,
+                              StorePortalEmailSubscriptionRepository emailSubscriptionRepository,
+                              StorePortalChatNotificationService chatNotificationService,
+                              FoodsharingPickupAutomationService telegramService, ApplicationEventPublisher eventPublisher,
+                              @org.springframework.beans.factory.annotation.Value("${app.store-portal.max-confirmation-emails-per-hour:20}") int maxConfirmationsPerHour) {
+        this.maxConfirmationsPerHour = maxConfirmationsPerHour;
+        this.ownerNotificationRepository = ownerNotificationRepository;
+        this.emailSubscriptionRepository = emailSubscriptionRepository;
+        this.chatNotificationService = chatNotificationService;
+        this.telegramService = telegramService;
+        this.eventPublisher = eventPublisher;
         this.portalRepository = portalRepository;
         this.weeklySlotRepository = weeklySlotRepository;
         this.pickupRepository = pickupRepository;
@@ -205,8 +236,9 @@ public class StorePortalService {
         return ownerChange(portalId, (portal, owner) -> {
             portal.setToken(newToken());
             portal.setTokenCreatedAt(Instant.now());
+            int removed = emailSubscriptionRepository.deleteAllByPortal(portal);
             activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.LINK_CREATED).actorName(owner.getName())
-                    .details("Der bisherige Link funktioniert nicht mehr.").save();
+                    .details("Der bisherige Link funktioniert nicht mehr." + emailSubscriptionsRemovedNote(removed)).save();
             return summary(portal, owner);
         });
     }
@@ -215,8 +247,117 @@ public class StorePortalService {
         return ownerChange(portalId, (portal, owner) -> {
             portal.setToken(null);
             portal.setTokenCreatedAt(null);
-            activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.LINK_REVOKED).actorName(owner.getName()).save();
+            int removed = emailSubscriptionRepository.deleteAllByPortal(portal);
+            activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.LINK_REVOKED).actorName(owner.getName())
+                    .details(removed > 0 ? emailSubscriptionsRemovedNote(removed).trim() : null).save();
             return summary(portal, owner);
+        });
+    }
+
+    /**
+     * Email addresses of the store staff are removed with the link: otherwise people who were cut off would get the
+     * new link by email.
+     */
+    private static String emailSubscriptionsRemovedNote(int removed) {
+        if (removed <= 0) return "";
+        return removed == 1 ? " 1 E-Mail-Adresse für Chat-Benachrichtigungen wurde entfernt."
+                : " " + removed + " E-Mail-Adressen für Chat-Benachrichtigungen wurden entfernt.";
+    }
+
+    /** Hides the weekly plan from the store staff on the link (they keep changing single pickups), or shows it again. */
+    public DetailView setWeeklyPlanHiddenForStore(UUID portalId, boolean hidden) {
+        return ownerChange(portalId, (portal, owner) -> {
+            if (portal.isWeeklyPlanHiddenForStore() != hidden) {
+                portal.setWeeklyPlanHiddenForStore(hidden);
+                activityLog.entry(portal, StorePortalActor.OWNER, hidden ? StorePortalAction.WEEKLY_PLAN_HIDDEN : StorePortalAction.WEEKLY_PLAN_SHOWN)
+                        .actorName(owner.getName()).save();
+            }
+            return detail(portal, StorePortalActor.OWNER, false);
+        });
+    }
+
+    // ---------------------------------------------------------------- chat notifications of the responsible people
+
+    public record OwnerNotificationView(boolean enabled, String telegramChatId, boolean telegramAvailable,
+                                        List<FoodsharingPickupAutomationService.TelegramChatView> telegramChats) {}
+
+    public record EmailSubscriptionView(UUID id, String email, Instant confirmedAt) {}
+
+    /** The signed-in person's chat notification for the portal; without a saved choice on for the creator only. */
+    public OwnerNotificationView myNotification(UUID portalId) {
+        User user = requireOwner();
+        requireOwnedPortalId(portalId);
+        record Loaded(boolean enabled, String telegramChatId, FoodsharingAdminConnection connection) {}
+        Loaded loaded = transaction.execute(status -> {
+            StorePortal portal = portalRepository.findById(portalId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+            Optional<StorePortalOwnerNotification> setting = ownerNotificationRepository.findByPortalAndUser(portal, user);
+            boolean enabled = setting.map(StorePortalOwnerNotification::isEnabled).orElse(portal.getOwner().getId().equals(user.getId()));
+            return new Loaded(enabled, setting.map(StorePortalOwnerNotification::getTelegramChatId).orElse(null),
+                    connectionRepository.findByAdminUser(user).orElse(null));
+        });
+        boolean telegramAvailable = telegramService.hasTelegramBot(loaded.connection());
+        List<FoodsharingPickupAutomationService.TelegramChatView> chats = new ArrayList<>();
+        if (telegramAvailable) {
+            try {
+                chats.addAll(telegramService.telegramChats(loaded.connection()));
+            } catch (RuntimeException exception) {
+                log.warn("Telegram chats of user {} could not be read: {}", user.getId(), exception.getMessage());
+            }
+            // Telegram only lists chats with recent updates; the saved one stays selectable.
+            if (loaded.telegramChatId() != null && chats.stream().noneMatch(chat -> chat.id().equals(loaded.telegramChatId()))) {
+                chats.add(0, new FoodsharingPickupAutomationService.TelegramChatView(loaded.telegramChatId(), loaded.telegramChatId(), ""));
+            }
+        }
+        return new OwnerNotificationView(loaded.enabled(), loaded.telegramChatId(), telegramAvailable, chats);
+    }
+
+    /** Saves the signed-in person's chat notification; a Telegram chat only when a bot token is saved on their connection. */
+    public OwnerNotificationView saveMyNotification(UUID portalId, boolean enabled, String telegramChatId) {
+        User user = requireOwner();
+        requireOwnedPortalId(portalId);
+        String chatId = StorePortalSyncService.emptyToNull(telegramChatId);
+        if (chatId != null && chatId.length() > 64) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("telegramChatId"));
+        }
+        transaction.executeWithoutResult(status -> {
+            StorePortal portal = portalRepository.findById(portalId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+            if (chatId != null && !telegramService.hasTelegramBot(connectionRepository.findByAdminUser(user).orElse(null))) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Telegram bot token is not configured."));
+            }
+            StorePortalOwnerNotification setting = ownerNotificationRepository.findByPortalAndUser(portal, user).orElseGet(() -> {
+                StorePortalOwnerNotification created = new StorePortalOwnerNotification();
+                created.setPortal(portal);
+                created.setUser(user);
+                return created;
+            });
+            setting.setEnabled(enabled);
+            setting.setTelegramChatId(chatId);
+            ownerNotificationRepository.save(setting);
+        });
+        return myNotification(portalId);
+    }
+
+    /** The confirmed email addresses of the store staff that get the chat messages. */
+    public List<EmailSubscriptionView> emailSubscriptions(UUID portalId) {
+        requireOwnedPortalId(portalId);
+        return transaction.execute(status -> {
+            StorePortal portal = portalRepository.findById(portalId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+            return emailSubscriptionRepository.findAllByPortalAndConfirmedAtIsNotNullOrderByEmailAsc(portal).stream()
+                    .map(subscription -> new EmailSubscriptionView(subscription.getId(), subscription.getEmail(), subscription.getConfirmedAt()))
+                    .toList();
+        });
+    }
+
+    public void deleteEmailSubscription(UUID portalId, UUID subscriptionId) {
+        requireOwnedPortalId(portalId);
+        transaction.executeWithoutResult(status -> {
+            StorePortalEmailSubscription subscription = emailSubscriptionRepository.findById(subscriptionId)
+                    .filter(candidate -> candidate.getPortal().getId().equals(portalId))
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+            emailSubscriptionRepository.delete(subscription);
         });
     }
 
@@ -327,6 +468,7 @@ public class StorePortalService {
         }
         boolean planned = validFrom != null && validFrom.isAfter(today);
         return calendarChange(editor, (portal, by) -> {
+            requireWeeklyPlanVisible(portal, by);
             if (planned) {
                 syncService.planWeeklySlots(portal, validFrom, normalized);
                 activityLog.entry(portal, by.actor(), StorePortalAction.WEEKLY_SLOTS_PLANNED).actorName(by.name())
@@ -343,6 +485,7 @@ public class StorePortalService {
     /** Drops the planned weekly plan; its days follow the current plan again. */
     public DetailView discardPlannedWeeklySlots(Editor editor) {
         return calendarChange(editor, (portal, by) -> {
+            requireWeeklyPlanVisible(portal, by);
             LocalDate from = portal.getPlannedWeeklySlotsFrom();
             if (syncService.discardPlannedPlan(portal)) {
                 activityLog.entry(portal, by.actor(), StorePortalAction.WEEKLY_PLAN_DISCARDED).actorName(by.name())
@@ -350,6 +493,13 @@ public class StorePortalService {
             }
             return null;
         });
+    }
+
+    /** The store staff on the link may not change a weekly plan the responsible people hid from them. */
+    private static void requireWeeklyPlanVisible(StorePortal portal, ChangedBy by) {
+        if (by.actor() == StorePortalActor.STORE && portal.isWeeklyPlanHiddenForStore()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, ApiErrorCode.STORE_PORTAL_WEEKLY_PLAN_HIDDEN);
+        }
     }
 
     private static final java.time.format.DateTimeFormatter PLAN_DAY = java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy");
@@ -454,6 +604,116 @@ public class StorePortalService {
             saveMessage(portal, StorePortalActor.STORE, StorePortalSyncService.emptyToNull(authorName), body);
             return null;
         }, false, true);
+    }
+
+    /**
+     * Adds an email address of the store staff for chat notifications and sends the confirmation email. Says nothing
+     * about whether the address was known or the limit reached, so addresses cannot be guessed.
+     */
+    public void subscribeEmail(String token, String email, String language) {
+        UUID portalId = requirePortalIdByToken(token);
+        String normalized = normalizeEmail(email);
+        LanguageCode languageCode = LanguageCode.fromCode(language);
+        record Confirmation(String storeName, String confirmToken) {}
+        Confirmation confirmation = transaction.execute(status -> {
+            // Locked, so parallel requests cannot pass the address limit or the confirmation limit together.
+            StorePortal portal = portalRepository.findByIdForUpdate(portalId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.STORE_PORTAL_LINK_INVALID));
+            if (!confirmationAllowed(portalId)) {
+                log.info("Store portal {} email subscription ignored: {} confirmation emails in the last hour", portalId, maxConfirmationsPerHour);
+                return null;
+            }
+            Optional<StorePortalEmailSubscription> existing = emailSubscriptionRepository.findByPortalAndEmail(portal, normalized);
+            if (existing.isPresent()) {
+                StorePortalEmailSubscription subscription = existing.get();
+                // Unconfirmed: send the confirmation again, but not more often than every 10 minutes.
+                if (subscription.getConfirmedAt() != null || subscription.getUpdatedAt().isAfter(Instant.now().minus(Duration.ofMinutes(10)))) {
+                    return null;
+                }
+                subscription.setLanguage(languageCode.getCode());
+                subscription.setUpdatedAt(Instant.now());
+                recordConfirmation(portalId);
+                return new Confirmation(portal.getStoreName(), subscription.getConfirmToken());
+            }
+            if (emailSubscriptionRepository.countByPortal(portal) >= MAX_EMAIL_SUBSCRIPTIONS) {
+                log.info("Store portal {} email subscription refused: limit of {} reached", portalId, MAX_EMAIL_SUBSCRIPTIONS);
+                return null;
+            }
+            StorePortalEmailSubscription subscription = new StorePortalEmailSubscription();
+            subscription.setPortal(portal);
+            subscription.setEmail(normalized);
+            subscription.setLanguage(languageCode.getCode());
+            subscription.setConfirmToken(newToken());
+            subscription.setUnsubscribeToken(newToken());
+            emailSubscriptionRepository.save(subscription);
+            recordConfirmation(portalId);
+            return new Confirmation(portal.getStoreName(), subscription.getConfirmToken());
+        });
+        if (confirmation != null) {
+            chatNotificationService.sendConfirmation(normalized, languageCode, confirmation.storeName(), confirmation.confirmToken());
+        }
+    }
+
+    /** Whether another confirmation email may go out for the portal this hour; called with the portal row locked. */
+    private boolean confirmationAllowed(UUID portalId) {
+        java.util.Deque<Instant> sent = recentConfirmations.computeIfAbsent(portalId, id -> new java.util.ArrayDeque<>());
+        synchronized (sent) {
+            Instant hourAgo = Instant.now().minus(Duration.ofHours(1));
+            while (!sent.isEmpty() && sent.peekFirst().isBefore(hourAgo)) sent.pollFirst();
+            return sent.size() < maxConfirmationsPerHour;
+        }
+    }
+
+    private void recordConfirmation(UUID portalId) {
+        java.util.Deque<Instant> sent = recentConfirmations.computeIfAbsent(portalId, id -> new java.util.ArrayDeque<>());
+        synchronized (sent) {
+            sent.addLast(Instant.now());
+        }
+    }
+
+    /** Removes an email address of the store staff from the chat notifications (no answer whether it was there). */
+    public void unsubscribeEmail(String token, String email) {
+        UUID portalId = requirePortalIdByToken(token);
+        String normalized = normalizeEmail(email);
+        transaction.executeWithoutResult(status -> portalRepository.findById(portalId)
+                .flatMap(portal -> emailSubscriptionRepository.findByPortalAndEmail(portal, normalized))
+                .ifPresent(emailSubscriptionRepository::delete));
+    }
+
+    /** The link in the confirmation email: from now on the address gets the chat messages. */
+    public void confirmEmail(String confirmToken) {
+        String value = StorePortalSyncService.emptyToNull(confirmToken);
+        transaction.executeWithoutResult(status -> {
+            StorePortalEmailSubscription subscription = (value == null ? Optional.<StorePortalEmailSubscription>empty()
+                    : emailSubscriptionRepository.findByConfirmToken(value))
+                    .filter(candidate -> candidate.getPortal().getToken() != null)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND));
+            if (subscription.getConfirmedAt() == null) subscription.setConfirmedAt(Instant.now());
+        });
+    }
+
+    /** The link in every notification email; an unknown link counts as already unsubscribed. */
+    public void unsubscribeByToken(String unsubscribeToken) {
+        String value = StorePortalSyncService.emptyToNull(unsubscribeToken);
+        if (value == null) return;
+        transaction.executeWithoutResult(status -> emailSubscriptionRepository.findByUnsubscribeToken(value)
+                .ifPresent(emailSubscriptionRepository::delete));
+    }
+
+    private static String normalizeEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Email is required."));
+        }
+        String normalized = email.trim().toLowerCase(java.util.Locale.ROOT);
+        try {
+            new InternetAddress(normalized).validate();
+        } catch (AddressException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Email is invalid."));
+        }
+        if (normalized.length() > 255) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Email is invalid."));
+        }
+        return normalized;
     }
 
     public DetailView storeSync(String token) {
@@ -594,6 +854,8 @@ public class StorePortalService {
         message.setBody(text);
         messageRepository.save(message);
         messageRepository.flush();
+        // Told to the other side after the commit, on another thread (StorePortalChatNotificationService).
+        eventPublisher.publishEvent(new StorePortalMessageCreatedEvent(message.getId()));
         // Writing means having read what came before.
         if (author == StorePortalActor.OWNER) portal.setOwnerReadMessagesAt(Instant.now());
         else portal.setStoreReadMessagesAt(Instant.now());
@@ -604,7 +866,7 @@ public class StorePortalService {
     public record DetailView(StorePortal portal, String ownerName, Integer releaseDays, List<StorePortalWeeklySlot> weeklySlots,
                              LocalDate plannedWeeklySlotsFrom, List<StorePortalWeeklySlot> plannedWeeklySlots,
                              List<StorePortalPickup> pickups, List<StorePortalActivity> activities, List<StorePortalMessage> messages,
-                             long unreadMessages) {}
+                             long unreadMessages, boolean weeklyPlanHidden) {}
 
     /** The portal as one side sees it; marks the chat as read for that side. */
     /** The portal as the viewer sees it; with {@code markRead} (chat open, message sent) the chat counts as read. */
@@ -619,15 +881,46 @@ public class StorePortalService {
         List<StorePortalMessage> messages = new ArrayList<>(messageRepository.findTop200ByPortalOrderByCreatedAtDesc(portal));
         java.util.Collections.reverse(messages);
         Long interval = portal.getCalendarIntervalSeconds();
+        // The store staff on the link get no weekly plan when the responsible people hid it.
+        boolean hideWeeklyPlan = viewer == StorePortalActor.STORE && portal.isWeeklyPlanHiddenForStore();
+        LocalDate plannedFrom = hideWeeklyPlan ? null : portal.getPlannedWeeklySlotsFrom();
         return new DetailView(portal, portal.getOwner().getName(),
                 interval == null || interval <= 0 ? null : (int) Duration.ofSeconds(interval).toDays(),
-                weeklySlotRepository.findAllByPortalAndValidFromIsNullOrderByWeekdayAscStartTimeAsc(portal),
-                portal.getPlannedWeeklySlotsFrom(),
-                portal.getPlannedWeeklySlotsFrom() == null ? List.of()
+                hideWeeklyPlan ? List.of() : weeklySlotRepository.findAllByPortalAndValidFromIsNullOrderByWeekdayAscStartTimeAsc(portal),
+                plannedFrom,
+                plannedFrom == null ? List.of()
                         : weeklySlotRepository.findAllByPortalAndValidFromIsNotNullOrderByWeekdayAscStartTimeAsc(portal),
                 pickupRepository.findAllByPortalAndPickupDateAfterOrderByPickupDateAsc(portal, startOfToday.minusSeconds(1)),
-                activityRepository.findTop200ByPortalOrderByCreatedAtDesc(portal),
-                messages, unread);
+                hideWeeklyPlan ? withoutWeeklyPlanDetails(activityRepository.findTop200ByPortalOrderByCreatedAtDesc(portal))
+                        : activityRepository.findTop200ByPortalOrderByCreatedAtDesc(portal),
+                messages, unread, portal.isWeeklyPlanHiddenForStore());
+    }
+
+    private static final Set<StorePortalAction> WEEKLY_PLAN_ACTIONS = java.util.EnumSet.of(StorePortalAction.WEEKLY_SLOTS_CHANGED,
+            StorePortalAction.WEEKLY_SLOTS_PLANNED, StorePortalAction.WEEKLY_PLAN_DISCARDED, StorePortalAction.WEEKLY_PLAN_APPLIED);
+
+    /**
+     * For the store staff while the weekly plan is hidden: the weekly plan entries stay in the log, but without their
+     * details, which describe the plan. Copies that are never saved, so the stored entries keep their details.
+     */
+    private static List<StorePortalActivity> withoutWeeklyPlanDetails(List<StorePortalActivity> activities) {
+        return activities.stream().map(activity -> {
+            if (!WEEKLY_PLAN_ACTIONS.contains(activity.getAction()) || activity.getDetails() == null) return activity;
+            StorePortalActivity copy = new StorePortalActivity();
+            copy.setId(activity.getId());
+            copy.setCreatedAt(activity.getCreatedAt());
+            copy.setUpdatedAt(activity.getUpdatedAt());
+            copy.setPortal(activity.getPortal());
+            copy.setActor(activity.getActor());
+            copy.setActorName(activity.getActorName());
+            copy.setAction(activity.getAction());
+            copy.setPickupDate(activity.getPickupDate());
+            copy.setNewPickupDate(activity.getNewPickupDate());
+            copy.setTotalSlots(activity.getTotalSlots());
+            copy.setAffectedCount(activity.getAffectedCount());
+            copy.setReason(activity.getReason());
+            return copy;
+        }).toList();
     }
 
     /** Messages of the other side since the viewer last read the chat. */

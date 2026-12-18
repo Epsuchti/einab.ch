@@ -1,0 +1,18 @@
+<section class="page-shell page-shell--narrow page-stack">
+  <p-card class="page-card--flat">
+    <ng-template pTemplate="title"><i class="pi pi-envelope title-icon" aria-hidden="true"></i>{{ title() }}</ng-template>
+    @if (loading()) {
+      <div class="empty-state" appSkeletonRegion>
+        <div class="skeleton-stack" style="justify-items: center; width: 100%">
+          <app-skeleton shape="circle" width="2.5rem" height="2.5rem" />
+          <app-skeleton width="min(18rem, 80%)" />
+        </div>
+      </div>
+    } @else {
+      <div class="empty-state">
+        <i class="pi" [ngClass]="succeeded() ? 'pi-check-circle' : 'pi-exclamation-circle'" aria-hidden="true"></i>
+        <p>{{ message() }}</p>
+      </div>
+    }
+  </p-card>
+</section>

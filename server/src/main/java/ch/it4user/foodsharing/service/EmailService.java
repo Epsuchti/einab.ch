@@ -81,4 +81,35 @@ public class EmailService {
             log.info("Email to {} [{}]:\n{}", recipient, subject, plainTextBody);
         }
     }
+
+    /**
+     * Email to an address that belongs to no Foodsharing user (e.g. the store staff of a company portal): no push,
+     * checked against {@code app.outbound.allowed-emails}. With a {@code oneClickUnsubscribeUrl} (a server endpoint
+     * that unsubscribes on POST) the email carries {@code List-Unsubscribe} and {@code List-Unsubscribe-Post}
+     * (RFC 8058). The body carries secret links, so it is never logged when SMTP fails.
+     */
+    public void sendToAddress(String recipient, String subject, String plainTextBody, String htmlBody, String oneClickUnsubscribeUrl) {
+        if (!outboundGuard.allowEmailAddress(recipient, "email to " + recipient + ": " + subject)) {
+            return;
+        }
+        if (javaMailSender == null) {
+            log.info("Email to {} [{}]:\n{}", recipient, subject, plainTextBody);
+            return;
+        }
+        try {
+            MimeMessage message = javaMailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(appProperties.getMail().getFrom());
+            helper.setTo(recipient);
+            helper.setSubject(subject);
+            helper.setText(plainTextBody, htmlBody);
+            if (oneClickUnsubscribeUrl != null && !oneClickUnsubscribeUrl.isBlank()) {
+                message.setHeader("List-Unsubscribe", "<" + oneClickUnsubscribeUrl + ">");
+                message.setHeader("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+            }
+            javaMailSender.send(message);
+        } catch (Exception ex) {
+            log.warn("Email to {} [{}] could not be sent: {}", recipient, subject, ex.getMessage());
+        }
+    }
 }

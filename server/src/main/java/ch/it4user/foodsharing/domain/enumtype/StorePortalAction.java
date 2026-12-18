@@ -21,5 +21,9 @@ public enum StorePortalAction {
     /** Sync: foodsavers were told about a time change of less than 2 hours. */
     FOODSAVERS_NOTIFIED,
     /** Sync: Foodsharing refused a change. */
-    SYNC_FAILED
+    SYNC_FAILED,
+    /** The weekly plan was hidden from the store staff on the link. */
+    WEEKLY_PLAN_HIDDEN,
+    /** The weekly plan is shown to the store staff on the link again. */
+    WEEKLY_PLAN_SHOWN
 }

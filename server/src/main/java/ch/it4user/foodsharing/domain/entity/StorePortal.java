@@ -75,4 +75,8 @@ public class StorePortal extends BaseEntity {
     /** Until when the store staff have read the chat. */
     @Column(name = "store_read_messages_at")
     private Instant storeReadMessagesAt;
+
+    /** The store staff on the link do not see or change the weekly plan; people signed in with access still do. */
+    @Column(name = "weekly_plan_hidden_for_store", nullable = false)
+    private boolean weeklyPlanHiddenForStore;
 }

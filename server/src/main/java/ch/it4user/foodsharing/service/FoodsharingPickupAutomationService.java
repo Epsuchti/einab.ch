@@ -902,16 +902,32 @@ public class FoodsharingPickupAutomationService {
 
     public void sendTelegramTestMessage(String chatId, String message) {
         FoodsharingAdminConnection connection = requireConnection();
-        String token = telegramToken(connection);
-        if (token == null || token.isBlank()) throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Telegram bot token is not configured."));
-        if (!outboundGuard.allowTelegramChat(normalizeRequired(chatId), message)) return;
+        if (!hasTelegramBot(connection)) throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Telegram bot token is not configured."));
+        String chat = normalizeRequired(chatId);
         try {
-            telegramClient.post().uri("/bot{token}/sendMessage", token).contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("chat_id", normalizeRequired(chatId), "text", normalize(message).isBlank() ? "Foodsharing automation test message" : normalize(message)))
-                    .retrieve().toBodilessEntity();
+            sendTelegram(connection, chat, normalize(message).isBlank() ? "Foodsharing automation test message" : normalize(message));
         } catch (RuntimeException ex) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Telegram test message failed: " + ex.getMessage()));
         }
+    }
+
+    /** Whether a Telegram bot token is saved on the connection. */
+    public boolean hasTelegramBot(FoodsharingAdminConnection connection) {
+        String token = connection == null ? null : telegramToken(connection);
+        return token != null && !token.isBlank();
+    }
+
+    /**
+     * Sends a Telegram message with the bot of the connection; skipped (and logged) when the outbound guard blocks the
+     * chat. Throws when no bot token is saved or Telegram refuses the message.
+     */
+    public void sendTelegram(FoodsharingAdminConnection connection, String chatId, String text) {
+        String token = telegramToken(connection);
+        if (token == null || token.isBlank()) throw new IllegalStateException("Telegram bot token is not configured.");
+        if (!outboundGuard.allowTelegramChat(chatId, text)) return;
+        telegramClient.post().uri("/bot{token}/sendMessage", token).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("chat_id", chatId, "text", text))
+                .retrieve().toBodilessEntity();
     }
 
 
@@ -1196,7 +1212,11 @@ public class FoodsharingPickupAutomationService {
 
 
     public List<TelegramChatView> telegramChats() {
-        FoodsharingAdminConnection connection = requireConnection();
+        return telegramChats(requireConnection());
+    }
+
+    /** The chats the bot of the connection recently got updates from; empty without a bot token. */
+    public List<TelegramChatView> telegramChats(FoodsharingAdminConnection connection) {
         String token = telegramToken(connection);
         if (token == null || token.isBlank()) return List.of();
         Object response = telegramClient.get().uri("/bot{token}/getUpdates", token).retrieve().body(Object.class);

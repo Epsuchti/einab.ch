@@ -356,6 +356,51 @@ public class MessageTemplateService {
         return message(language, "message.support-comment.original", original);
     }
 
+    // ---------------------------------------------------------------- company portal chat
+
+    public String storePortalNewMessageSubject(LanguageCode language, String storeName) {
+        return message(language, "message.store-portal.new-message.subject", storeName);
+    }
+
+    /** Foodsharing message to a responsible person about a message of the store staff ({@code authorName} may be null). */
+    public String storePortalOwnerNotificationBody(LanguageCode language, String storeName, String authorName, String text, String chatUrl) {
+        return joinParagraphs(
+                message(language, "message.store-portal.new-message.intro", storePortalAuthor(language, authorName), storeName),
+                text,
+                message(language, "message.store-portal.new-message.link", chatUrl),
+                message(language, "message.store-portal.owner.settings"));
+    }
+
+    /** Email to the store staff about a message of a responsible person. */
+    public String storePortalStaffNotificationBody(LanguageCode language, String storeName, String authorName, String text, String chatUrl,
+                                                   String unsubscribeUrl) {
+        return joinParagraphs(
+                message(language, "message.greeting"),
+                message(language, "message.store-portal.new-message.intro", storePortalAuthor(language, authorName), storeName),
+                text,
+                message(language, "message.store-portal.new-message.link", chatUrl),
+                message(language, "message.store-portal.email.forward"),
+                message(language, "message.store-portal.email.unsubscribe", unsubscribeUrl),
+                generalFooter(language));
+    }
+
+    public String storePortalConfirmSubject(LanguageCode language, String storeName) {
+        return message(language, "message.store-portal.confirm.subject", storeName);
+    }
+
+    public String storePortalConfirmBody(LanguageCode language, String storeName, String confirmUrl) {
+        return joinParagraphs(
+                message(language, "message.greeting"),
+                message(language, "message.store-portal.confirm.intro", storeName),
+                message(language, "message.store-portal.confirm.link", confirmUrl),
+                message(language, "message.store-portal.confirm.ignore"),
+                generalFooter(language));
+    }
+
+    private String storePortalAuthor(LanguageCode language, String authorName) {
+        return authorName == null || authorName.isBlank() ? message(language, "message.store-portal.store-author") : authorName;
+    }
+
     private static String joinParagraphs(String... paragraphs) {
         return java.util.Arrays.stream(paragraphs).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.joining("\n\n"));
     }

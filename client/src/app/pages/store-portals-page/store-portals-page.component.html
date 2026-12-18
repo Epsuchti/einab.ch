@@ -106,7 +106,7 @@
 
             @if (store.portal; as portal) {
               @if (portal.lastSyncError) {
-                <p class="portals-error"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ portal.lastSyncError }}</p>
+                <p class="portals-error"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ syncErrorText(portal.lastSyncError) }}</p>
               }
               <div class="portals-link">
                 @if (portal.token) {

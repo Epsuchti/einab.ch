@@ -110,14 +110,19 @@
         }
       </p>
       @if (p.lastSyncError) {
-        <p class="portal-alert portal-alert--danger"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ p.lastSyncError }}</p>
+        <p class="portal-alert portal-alert--danger"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ syncErrorText(p.lastSyncError) }}</p>
       }
 
       <nav class="portal-tabs" role="tablist">
         <button type="button" role="tab" [class.active]="tab() === 'calendar'" [attr.aria-selected]="tab() === 'calendar'" (click)="selectTab('calendar')"><i class="pi pi-calendar" aria-hidden="true"></i>{{ i18n.t('storePortal.tabCalendar') }}</button>
-        <button type="button" role="tab" [class.active]="tab() === 'weekly'" [attr.aria-selected]="tab() === 'weekly'" (click)="selectTab('weekly')"><i class="pi pi-replay" aria-hidden="true"></i>{{ i18n.t('storePortal.tabWeekly') }}</button>
+        @if (weeklyVisible()) {
+          <button type="button" role="tab" [class.active]="tab() === 'weekly'" [attr.aria-selected]="tab() === 'weekly'" (click)="selectTab('weekly')"><i class="pi pi-replay" aria-hidden="true"></i>{{ i18n.t('storePortal.tabWeekly') }}</button>
+        }
         <button type="button" role="tab" [class.active]="tab() === 'activity'" [attr.aria-selected]="tab() === 'activity'" (click)="selectTab('activity')"><i class="pi pi-history" aria-hidden="true"></i>{{ i18n.t('storePortal.tabActivity') }}</button>
         <button type="button" role="tab" [class.active]="tab() === 'chat'" [attr.aria-selected]="tab() === 'chat'" (click)="selectTab('chat')"><i class="pi pi-comments" aria-hidden="true"></i>{{ i18n.t('storePortal.tabChat') }}@if (unread() > 0) {<span class="nav-badge">{{ unread() }}</span>}</button>
+        @if (!isStore()) {
+          <button type="button" role="tab" [class.active]="tab() === 'settings'" [attr.aria-selected]="tab() === 'settings'" (click)="selectTab('settings')"><i class="pi pi-cog" aria-hidden="true"></i>{{ i18n.t('storePortal.tabSettings') }}</button>
+        }
       </nav>
 
       @switch (tab()) {
@@ -331,6 +336,74 @@
               <button pButton type="submit" icon="pi pi-send" [label]="i18n.t('storePortal.send')" [disabled]="!chatBody().trim() || busy()"></button>
             </div>
           </form>
+          @if (isStore()) {
+            <form class="portal-settings__section portal-email stack-form" (ngSubmit)="subscribeStaffEmail()">
+              <h3 class="portal-settings__title"><i class="pi pi-envelope" aria-hidden="true"></i>{{ i18n.t('storePortal.email.title') }}</h3>
+              <p class="portal-hint">{{ i18n.t('storePortal.email.hint') }}</p>
+              <label>
+                <span>{{ i18n.t('storePortal.email.address') }}</span>
+                <input pInputText type="email" name="staffEmail" maxlength="255" autocomplete="email" [ngModel]="staffEmail()" (ngModelChange)="staffEmail.set($event)" />
+              </label>
+              <div class="portal-email__actions">
+                <button pButton type="button" severity="secondary" [text]="true" [label]="i18n.t('storePortal.email.unsubscribe')" [disabled]="!staffEmail().trim() || staffEmailBusy()" (click)="unsubscribeStaffEmail()"></button>
+                <button pButton type="submit" icon="pi pi-bell" [label]="i18n.t('storePortal.email.subscribe')" [disabled]="!staffEmail().trim()" [loading]="staffEmailBusy()"></button>
+              </div>
+            </form>
+          }
+        }
+
+        @case ('settings') {
+          <section class="portal-settings__section">
+            <h3 class="portal-settings__title"><i class="pi pi-eye-slash" aria-hidden="true"></i>{{ i18n.t('storePortal.settings.weeklyTitle') }}</h3>
+            <label class="portal-settings__toggle">
+              <input type="checkbox" [ngModel]="p.weeklyPlanHidden" (ngModelChange)="setWeeklyPlanHidden($event)" [disabled]="busy()" />
+              <span>{{ i18n.t('storePortal.settings.weeklyHide') }}</span>
+            </label>
+            <p class="portal-hint">{{ i18n.t('storePortal.settings.weeklyHint') }}</p>
+          </section>
+
+          <section class="portal-settings__section">
+            <h3 class="portal-settings__title"><i class="pi pi-bell" aria-hidden="true"></i>{{ i18n.t('storePortal.settings.notifyTitle') }}</h3>
+            @if (notification(); as n) {
+              <label class="portal-settings__toggle">
+                <input type="checkbox" [ngModel]="n.enabled" (ngModelChange)="saveNotification({ enabled: $event })" [disabled]="settingsBusy()" />
+                <span>{{ i18n.t('storePortal.settings.notifyMe') }}</span>
+              </label>
+              <p class="portal-hint">{{ i18n.t('storePortal.settings.notifyHint') }}</p>
+              @if (n.telegramAvailable) {
+                <label class="portal-settings__field">
+                  <span>{{ i18n.t('storePortal.settings.telegram') }}</span>
+                  <select class="p-inputtext" [disabled]="settingsBusy()" [ngModel]="n.telegramChatId ?? ''" (ngModelChange)="saveNotification({ telegramChatId: $event })">
+                    <option value="">{{ i18n.t('storePortal.settings.telegramNone') }}</option>
+                    @for (chat of n.telegramChats; track chat.id) {
+                      <option [value]="chat.id">{{ chat.title }}</option>
+                    }
+                  </select>
+                  <small>{{ i18n.t('storePortal.settings.telegramHint') }}</small>
+                </label>
+              }
+            } @else {
+              <app-skeleton width="16rem" height="1rem" />
+            }
+          </section>
+
+          <section class="portal-settings__section">
+            <h3 class="portal-settings__title"><i class="pi pi-envelope" aria-hidden="true"></i>{{ i18n.t('storePortal.settings.emailsTitle') }}</h3>
+            <p class="portal-hint">{{ i18n.t('storePortal.settings.emailsHint') }}</p>
+            @if (emailSubscriptions().length === 0) {
+              <p class="portal-settings__empty">{{ i18n.t('storePortal.settings.emailsEmpty') }}</p>
+            } @else {
+              <ul class="portal-settings__emails">
+                @for (subscription of emailSubscriptions(); track subscription.id) {
+                  <li>
+                    <span>{{ subscription.email }}</span>
+                    <button pButton type="button" size="small" severity="danger" [text]="true" icon="pi pi-trash" [attr.aria-label]="i18n.t('storePortal.settings.emailRemove')" [disabled]="settingsBusy()" (click)="removeEmailSubscription(subscription)"></button>
+                  </li>
+                }
+              </ul>
+            }
+            <p class="portal-alert portal-alert--info"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ i18n.t('storePortal.settings.emailsRenewHint') }}</p>
+          </section>
         }
       }
     </p-card>

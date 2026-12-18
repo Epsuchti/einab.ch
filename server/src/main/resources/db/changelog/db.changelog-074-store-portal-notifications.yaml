@@ -1,0 +1,67 @@
+databaseChangeLog:
+  - changeSet:
+      id: 074-store-portal-notifications
+      author: claude
+      changes:
+        # The responsible people can hide the weekly plan from the store staff who open the portal through the link.
+        - addColumn:
+            tableName: store_portals
+            columns:
+              - column: {name: weekly_plan_hidden_for_store, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+        # Chat notifications per responsible person and portal. No row: on for the creator, off for everyone else.
+        - createTable:
+            tableName: store_portal_owner_notifications
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: portal_id, type: UUID, constraints: {nullable: false}}
+              - column: {name: user_id, type: UUID, constraints: {nullable: false}}
+              - column: {name: enabled, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+              # Extra Telegram chat, sent with the bot token saved on the person's Foodsharing connection.
+              - column: {name: telegram_chat_id, type: VARCHAR(64)}
+        - addUniqueConstraint:
+            tableName: store_portal_owner_notifications
+            columnNames: portal_id, user_id
+            constraintName: uk_store_portal_owner_notifications_portal_user
+        - addForeignKeyConstraint:
+            baseTableName: store_portal_owner_notifications
+            baseColumnNames: portal_id
+            constraintName: fk_store_portal_owner_notifications_portal
+            referencedTableName: store_portals
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - addForeignKeyConstraint:
+            baseTableName: store_portal_owner_notifications
+            baseColumnNames: user_id
+            constraintName: fk_store_portal_owner_notifications_user
+            referencedTableName: users
+            referencedColumnNames: id
+            onDelete: CASCADE
+        # Email addresses of the store staff that get the responsible people's chat messages (double opt-in).
+        - createTable:
+            tableName: store_portal_email_subscriptions
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: portal_id, type: UUID, constraints: {nullable: false}}
+              - column: {name: email, type: VARCHAR(255), constraints: {nullable: false}}
+              - column: {name: language, type: VARCHAR(10), constraints: {nullable: false}}
+              - column: {name: confirm_token, type: VARCHAR(64), constraints: {nullable: false, unique: true, uniqueConstraintName: uk_store_portal_email_subscriptions_confirm}}
+              - column: {name: unsubscribe_token, type: VARCHAR(64), constraints: {nullable: false, unique: true, uniqueConstraintName: uk_store_portal_email_subscriptions_unsubscribe}}
+              # Null until the link in the confirmation email was opened; unconfirmed entries are deleted after 7 days.
+              - column: {name: confirmed_at, type: TIMESTAMP WITH TIME ZONE}
+        - addUniqueConstraint:
+            tableName: store_portal_email_subscriptions
+            columnNames: portal_id, email
+            constraintName: uk_store_portal_email_subscriptions_portal_email
+        - addForeignKeyConstraint:
+            baseTableName: store_portal_email_subscriptions
+            baseColumnNames: portal_id
+            constraintName: fk_store_portal_email_subscriptions_portal
+            referencedTableName: store_portals
+            referencedColumnNames: id
+            onDelete: CASCADE

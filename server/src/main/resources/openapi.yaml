@@ -4334,6 +4334,140 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/settings:
+    put:
+      tags: [storePortal]
+      operationId: saveStorePortalSettings
+      description: Changes the portal settings, e.g. hides the weekly plan from the store staff on the link. Logged in the activity log.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalSettingsRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/notifications/me:
+    get:
+      tags: [storePortal]
+      operationId: getMyStorePortalNotification
+      description: Whether the signed-in person is told about new chat messages of the store staff. Without a saved choice on for the creator only.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalOwnerNotification'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [storePortal]
+      operationId: saveMyStorePortalNotification
+      description: Saves the chat notification of the signed-in person. A Telegram chat needs a bot token saved on their Foodsharing connection.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalOwnerNotificationRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalOwnerNotification'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/email-subscriptions:
+    get:
+      tags: [storePortal]
+      operationId: getStorePortalEmailSubscriptions
+      description: The confirmed email addresses of the store staff that get the chat messages of the responsible people.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StorePortalEmailSubscription'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/email-subscriptions/{subscriptionId}:
+    delete:
+      tags: [storePortal]
+      operationId: deleteStorePortalEmailSubscription
+      description: Removes an email address of the store staff from the chat notifications.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: subscriptionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Done
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/public/store-portal/{token}:
     get:
       tags: [storePortal]
@@ -4581,6 +4715,112 @@ paths:
                 $ref: '#/components/schemas/StorePortalDetail'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/email-subscriptions:
+    post:
+      tags: [storePortal]
+      operationId: subscribeStorePortalEmail
+      description: Adds an email address for the chat messages of the responsible people and sends a confirmation email. Always 204, so addresses cannot be guessed.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalEmailSubscriptionRequest'
+      responses:
+        '204':
+          description: Done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/email-subscriptions/unsubscribe:
+    post:
+      tags: [storePortal]
+      operationId: unsubscribeStorePortalEmail
+      description: Removes an email address from the chat notifications. Always 204.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalEmailSubscriptionRequest'
+      responses:
+        '204':
+          description: Done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal-email/confirm:
+    post:
+      tags: [storePortal]
+      operationId: confirmStorePortalEmail
+      description: The link in the confirmation email; from then on the address gets the chat messages.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalEmailTokenRequest'
+      responses:
+        '204':
+          description: Done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal-email/unsubscribe:
+    post:
+      tags: [storePortal]
+      operationId: unsubscribeStorePortalEmailByToken
+      description: The unsubscribe link in every notification email. An unknown link counts as already unsubscribed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalEmailTokenRequest'
+      responses:
+        '204':
+          description: Done
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/public/store-portal-email/one-click/{unsubscribeToken}:
+    post:
+      tags: [storePortal]
+      operationId: unsubscribeStorePortalEmailOneClick
+      description: One-click unsubscribe (RFC 8058) from the List-Unsubscribe header of the notification emails. An unknown token counts as already unsubscribed.
+      parameters:
+        - name: unsubscribeToken
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 64
+      requestBody:
+        required: false
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                List-Unsubscribe:
+                  type: string
+      responses:
+        '204':
+          description: Done
 components:
   parameters:
     SupportReplyToken:
@@ -4706,7 +4946,7 @@ components:
       enum: [STORE, OWNER, SYSTEM]
     StorePortalAction:
       type: string
-      enum: [PORTAL_CREATED, LINK_CREATED, LINK_REVOKED, WEEKLY_SLOTS_CHANGED, WEEKLY_SLOTS_PLANNED, WEEKLY_PLAN_DISCARDED, WEEKLY_PLAN_APPLIED, PICKUP_ADDED, PICKUP_CHANGED, PICKUP_REMOVED, PICKUP_RESTORED, FOODSAVERS_SIGNED_OUT, FOODSAVERS_NOTIFIED, SYNC_FAILED]
+      enum: [PORTAL_CREATED, LINK_CREATED, LINK_REVOKED, WEEKLY_SLOTS_CHANGED, WEEKLY_SLOTS_PLANNED, WEEKLY_PLAN_DISCARDED, WEEKLY_PLAN_APPLIED, PICKUP_ADDED, PICKUP_CHANGED, PICKUP_REMOVED, PICKUP_RESTORED, FOODSAVERS_SIGNED_OUT, FOODSAVERS_NOTIFIED, SYNC_FAILED, WEEKLY_PLAN_HIDDEN, WEEKLY_PLAN_SHOWN]
     StorePortalConnectRequest:
       type: object
       required: [email, password]
@@ -4795,7 +5035,7 @@ components:
           description: False when another store manager of the store created the portal; it is shared with every store manager.
     StorePortalDetail:
       type: object
-      required: [id, storeId, storeName, weeklySlots, pickups, activities, messages, unreadMessages]
+      required: [id, storeId, storeName, weeklySlots, pickups, activities, messages, unreadMessages, weeklyPlanHidden]
       properties:
         id:
           type: string
@@ -4845,6 +5085,9 @@ components:
         unreadMessages:
           type: integer
           description: Messages of the other side that were new when the portal was opened.
+        weeklyPlanHidden:
+          type: boolean
+          description: The weekly plan is hidden from the store staff on the link (they then get no weekly slots).
     StorePortalWeeklySlot:
       type: object
       required: [weekday, startTime, totalSlots]
@@ -4989,6 +5232,68 @@ components:
           type: string
         body:
           type: string
+    StorePortalSettingsRequest:
+      type: object
+      required: [weeklyPlanHiddenForStore]
+      properties:
+        weeklyPlanHiddenForStore:
+          type: boolean
+    StorePortalOwnerNotification:
+      type: object
+      required: [enabled, telegramAvailable, telegramChats]
+      properties:
+        enabled:
+          type: boolean
+          description: A Foodsharing message (with app push) for every new chat message of the store staff.
+        telegramChatId:
+          type: string
+          description: Extra Telegram chat for the notifications; absent when none is chosen.
+        telegramAvailable:
+          type: boolean
+          description: A Telegram bot token is saved on the person's Foodsharing connection.
+        telegramChats:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramChat'
+    StorePortalOwnerNotificationRequest:
+      type: object
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+        telegramChatId:
+          type: string
+          maxLength: 64
+    StorePortalEmailSubscription:
+      type: object
+      required: [id, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        confirmedAt:
+          type: string
+          format: date-time
+    StorePortalEmailSubscriptionRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          maxLength: 255
+        language:
+          type: string
+          maxLength: 10
+          description: Language of the emails (de, en, gws).
+    StorePortalEmailTokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          maxLength: 64
     StorePortalMessageRequest:
       type: object
       required: [body]
@@ -5039,7 +5344,7 @@ components:
             type: string
     ErrorCode:
       type: string
-      enum: [AUTHENTICATION_REQUIRED, ACCESS_DENIED, VALIDATION_FAILED, INVALID_FOODSHARING_CREDENTIALS, FOODSHARING_ACCOUNT_LOGIN_FAILED, RESOURCE_NOT_FOUND, UNEXPECTED_ERROR, CONFLICT, PAYLOAD_TOO_LARGE, EXTERNAL_SERVICE_UNAVAILABLE, TEACHER_EMAIL_ALREADY_EXISTS, TEACHERS_CANNOT_BOOK, BEZIRK_NOT_FOUND, CATEGORY_DISABLED, USER_BEZIRK_MISMATCH, NOTIFICATION_NOT_NEEDED_VERIFIED, INVALID_LOGIN_TOKEN, LOGIN_TOKEN_EXPIRED_OR_USED, ACCOUNT_NOT_FOUND, ACCOUNT_DISABLED, INVALID_UNSUBSCRIBE_TOKEN, TEACHER_ACCOUNT_REQUIRED, TEACHER_FOODSHARING_ID_ALREADY_EXISTS, TEACHER_NOT_FOUND, TEACHER_INACTIVE, BOOKING_USER_DISABLED, BOOKING_USER_NOT_FOUND, SLOT_NOT_FOUND, BOOKING_NOT_FOUND, SLOT_NOT_AVAILABLE, USER_ALREADY_BOOKED_IN_EINAB, USER_ALREADY_BOOKED_WITH_TEACHER, USER_ALREADY_BOOKED_IN_CATEGORY, USER_BOOKING_LIMIT_REACHED, MINIMUM_PICKUP_COUNT_NOT_REACHED, FAIRTEILER_VISIT_REQUIRED_FOR_THIRD_EINAB, ONLY_OWN_BOOKINGS_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_CANCELLABLE, PAST_BOOKING_NOT_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_ASSIGNABLE, ONLY_CANCELLED_APPOINTMENTS_COUNTABLE, ONLY_COUNTED_APPOINTMENTS_NOT_COUNTABLE, ONLY_PAST_APPOINTMENTS_COUNTABLE, ASSIGNABLE_TEACHER_NOT_FOUND, EINAB_NOT_FOUND, PAST_EINAB_NOT_EDITABLE, DUPLICATE_EINAB, FAIRTEILER_VISIT_NOT_EDITABLE, PAST_EINAB_NOT_DELETABLE, PAST_EINAB_NOT_REASSIGNABLE, ONLY_OWN_EINABS_MANAGEABLE, SLOT_COUNT_OUT_OF_RANGE, SLOT_COUNT_REDUCTION_NOT_SUPPORTED, BOOKED_SLOTS_PREVENT_DELETE, LOCATION_REQUIRED, PUBLIC_LOCATION_REQUIRED, DEFAULT_ADMIN_CANNOT_BE_CHANGED, SURVEY_NOT_FOUND, SURVEY_ALREADY_SUBMITTED, TOO_MANY_LOGIN_REQUESTS, HISTORICAL_EINAB_MUST_BE_PAST, HISTORICAL_EINAB_TOO_OLD, HISTORICAL_EINAB_NOT_FOR_YOURSELF, TOO_MANY_SUPPORT_REQUESTS, ACCOUNT_DELETION_FUTURE_EINABS, ACCOUNT_DELETION_FOODSHARING_CONNECTED, ACCOUNT_DELETION_LINK_INVALID, BEZIRK_SLUG_TAKEN, LAST_ACTIVE_BEZIRK, ONBOARDING_REQUIRED, STORE_PORTAL_LINK_INVALID, STORE_PORTAL_FOODSHARING_NOT_CONNECTED, STORE_PORTAL_STORE_NOT_MANAGED, STORE_PORTAL_ALREADY_EXISTS, STORE_PORTAL_PICKUP_IN_PAST, STORE_PORTAL_PICKUP_TIME_TAKEN, STORE_PORTAL_REASON_REQUIRED, STORE_PORTAL_INVALID_SCHEDULE, STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE, VERIFICATIONS_DISABLED, VERIFICATION_NOT_FOUND, VERIFICATION_NOT_ALLOWED, VERIFICATION_FULL, VERIFICATION_ALREADY_BOOKED, VERIFICATION_IN_PAST, VERIFICATION_NOT_STARTED, VERIFICATION_HAS_PARTICIPANTS, VERIFICATION_MAX_BELOW_PARTICIPANTS, VERIFICATION_BOOKING_NOT_FOUND, NOT_READY_FOR_VERIFICATION, VERIFICATION_LOCATION_URL_INVALID, VERIFICATION_IMAGE_INVALID, ADMIN_DOCUMENT_NOT_FOUND, ADMIN_DOCUMENT_CHANGED]
+      enum: [AUTHENTICATION_REQUIRED, ACCESS_DENIED, VALIDATION_FAILED, INVALID_FOODSHARING_CREDENTIALS, FOODSHARING_ACCOUNT_LOGIN_FAILED, RESOURCE_NOT_FOUND, UNEXPECTED_ERROR, CONFLICT, PAYLOAD_TOO_LARGE, EXTERNAL_SERVICE_UNAVAILABLE, TEACHER_EMAIL_ALREADY_EXISTS, TEACHERS_CANNOT_BOOK, BEZIRK_NOT_FOUND, CATEGORY_DISABLED, USER_BEZIRK_MISMATCH, NOTIFICATION_NOT_NEEDED_VERIFIED, INVALID_LOGIN_TOKEN, LOGIN_TOKEN_EXPIRED_OR_USED, ACCOUNT_NOT_FOUND, ACCOUNT_DISABLED, INVALID_UNSUBSCRIBE_TOKEN, TEACHER_ACCOUNT_REQUIRED, TEACHER_FOODSHARING_ID_ALREADY_EXISTS, TEACHER_NOT_FOUND, TEACHER_INACTIVE, BOOKING_USER_DISABLED, BOOKING_USER_NOT_FOUND, SLOT_NOT_FOUND, BOOKING_NOT_FOUND, SLOT_NOT_AVAILABLE, USER_ALREADY_BOOKED_IN_EINAB, USER_ALREADY_BOOKED_WITH_TEACHER, USER_ALREADY_BOOKED_IN_CATEGORY, USER_BOOKING_LIMIT_REACHED, MINIMUM_PICKUP_COUNT_NOT_REACHED, FAIRTEILER_VISIT_REQUIRED_FOR_THIRD_EINAB, ONLY_OWN_BOOKINGS_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_CANCELLABLE, PAST_BOOKING_NOT_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_ASSIGNABLE, ONLY_CANCELLED_APPOINTMENTS_COUNTABLE, ONLY_COUNTED_APPOINTMENTS_NOT_COUNTABLE, ONLY_PAST_APPOINTMENTS_COUNTABLE, ASSIGNABLE_TEACHER_NOT_FOUND, EINAB_NOT_FOUND, PAST_EINAB_NOT_EDITABLE, DUPLICATE_EINAB, FAIRTEILER_VISIT_NOT_EDITABLE, PAST_EINAB_NOT_DELETABLE, PAST_EINAB_NOT_REASSIGNABLE, ONLY_OWN_EINABS_MANAGEABLE, SLOT_COUNT_OUT_OF_RANGE, SLOT_COUNT_REDUCTION_NOT_SUPPORTED, BOOKED_SLOTS_PREVENT_DELETE, LOCATION_REQUIRED, PUBLIC_LOCATION_REQUIRED, DEFAULT_ADMIN_CANNOT_BE_CHANGED, SURVEY_NOT_FOUND, SURVEY_ALREADY_SUBMITTED, TOO_MANY_LOGIN_REQUESTS, HISTORICAL_EINAB_MUST_BE_PAST, HISTORICAL_EINAB_TOO_OLD, HISTORICAL_EINAB_NOT_FOR_YOURSELF, TOO_MANY_SUPPORT_REQUESTS, ACCOUNT_DELETION_FUTURE_EINABS, ACCOUNT_DELETION_FOODSHARING_CONNECTED, ACCOUNT_DELETION_LINK_INVALID, BEZIRK_SLUG_TAKEN, LAST_ACTIVE_BEZIRK, ONBOARDING_REQUIRED, STORE_PORTAL_LINK_INVALID, STORE_PORTAL_FOODSHARING_NOT_CONNECTED, STORE_PORTAL_STORE_NOT_MANAGED, STORE_PORTAL_ALREADY_EXISTS, STORE_PORTAL_PICKUP_IN_PAST, STORE_PORTAL_PICKUP_TIME_TAKEN, STORE_PORTAL_REASON_REQUIRED, STORE_PORTAL_INVALID_SCHEDULE, STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE, STORE_PORTAL_WEEKLY_PLAN_HIDDEN, VERIFICATIONS_DISABLED, VERIFICATION_NOT_FOUND, VERIFICATION_NOT_ALLOWED, VERIFICATION_FULL, VERIFICATION_ALREADY_BOOKED, VERIFICATION_IN_PAST, VERIFICATION_NOT_STARTED, VERIFICATION_HAS_PARTICIPANTS, VERIFICATION_MAX_BELOW_PARTICIPANTS, VERIFICATION_BOOKING_NOT_FOUND, NOT_READY_FOR_VERIFICATION, VERIFICATION_LOCATION_URL_INVALID, VERIFICATION_IMAGE_INVALID, ADMIN_DOCUMENT_NOT_FOUND, ADMIN_DOCUMENT_CHANGED]
     BezirkResponse:
       type: object
       required: [id, name, slug]
