@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '100',
+    createdAt: '2026-12-18T16:22:00+01:00',
+    changes: {
+      de: [
+        'Klappt der Abgleich eines Firmenportals mit Foodsharing nicht, steht der Grund jetzt verständlich da statt als technischer Fehlercode.',
+        'Der Betrieb sieht in diesem Fall einen kurzen Hinweis und kann sich bei Fragen im Chat an die verantwortliche Person wenden.'
+      ],
+      en: [
+        'When a company portal cannot sync with Foodsharing, the reason is now shown in plain words instead of a technical error code.',
+        'The store then sees a short note and can ask the responsible person in the chat.'
+      ],
+      gws: [
+        'Wänn de Abglich vomene Firmeportal mit Foodsharing nöd klappt, staht de Grund jetzt verständlich da statt als technische Fählercode.',
+        'De Betrieb gseht dänn en churze Hiwiis und cha bi Frage im Chat de verantwortliche Person schriibe.'
+      ]
+    }
+  },
+  {
     version: '99',
     createdAt: '2026-12-16T14:44:00+01:00',
     changes: {
