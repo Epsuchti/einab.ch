@@ -553,6 +553,7 @@ public class StorePortalService {
             pickup.setDescription(StorePortalSyncService.emptyToNull(description));
             pickup.setNote(StorePortalSyncService.emptyToNull(reason));
             pickup.setManuallyChanged(true);
+            StorePortalSyncService.clearDifference(pickup);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
             activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_CHANGED).actorName(by.name())
                     .pickupDate(oldDate).newPickupDate(oldDate.equals(pickupDate) ? null : pickupDate)
@@ -576,6 +577,7 @@ public class StorePortalService {
             pickup.setRemoved(true);
             pickup.setNote(StorePortalSyncService.truncate(trimmedReason, 500));
             pickup.setManuallyChanged(true);
+            StorePortalSyncService.clearDifference(pickup);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
             activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_REMOVED).actorName(by.name())
                     .pickupDate(pickup.getPickupDate()).totalSlots(pickup.getTotalSlots()).affectedCount(pickup.getBookedSlots())
@@ -596,6 +598,7 @@ public class StorePortalService {
             pickup.setNote(null);
             // Kept by hand, also when the weekly plan had removed it.
             pickup.setManuallyChanged(true);
+            StorePortalSyncService.clearDifference(pickup);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
             activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_RESTORED).actorName(by.name())
                     .pickupDate(pickup.getPickupDate()).totalSlots(pickup.getTotalSlots()).save();
@@ -657,8 +660,14 @@ public class StorePortalService {
                 activityLog.entry(portal, by.actor(), StorePortalAction.FOODSHARING_DIFFERENCE_RESOLVED).actorName(by.name())
                         .details("Wochenplan des Portals gilt").save();
             } else {
-                List<FoodsharingPickupApiClient.RegularPickupSlot> slots = validateWeeklySlots(StorePortalSyncService.parsePlanText(onFoodsharing)
-                        .stream().filter(slot -> slot.totalSlots() > 0).toList());
+                // Made to fit the portal's rules (1 to 50 places, 100 characters, one pickup per time), so it can always be taken over.
+                java.util.Map<String, FoodsharingPickupApiClient.RegularPickupSlot> byTime = new java.util.LinkedHashMap<>();
+                for (FoodsharingPickupApiClient.RegularPickupSlot slot : StorePortalSyncService.parsePlanText(onFoodsharing)) {
+                    if (slot.totalSlots() <= 0) continue;
+                    byTime.putIfAbsent(slot.isoWeekday() + " " + slot.startTime(), new FoodsharingPickupApiClient.RegularPickupSlot(
+                            slot.isoWeekday(), slot.startTime(), Math.min(slot.totalSlots(), 50), StorePortalSyncService.truncate(slot.description(), 100)));
+                }
+                List<FoodsharingPickupApiClient.RegularPickupSlot> slots = validateWeeklySlots(new ArrayList<>(byTime.values()));
                 syncService.replaceWeeklySlots(portal, slots);
                 activityLog.entry(portal, by.actor(), StorePortalAction.FOODSHARING_DIFFERENCE_RESOLVED).actorName(by.name())
                         .details("Wochenplan von Foodsharing übernommen: " + describeWeeklySlots(slots)).save();
@@ -934,7 +943,7 @@ public class StorePortalService {
     public record DetailView(StorePortal portal, String ownerName, Integer releaseDays, List<StorePortalWeeklySlot> weeklySlots,
                              LocalDate plannedWeeklySlotsFrom, List<StorePortalWeeklySlot> plannedWeeklySlots,
                              List<StorePortalPickup> pickups, List<StorePortalActivity> activities, List<StorePortalMessage> messages,
-                             long unreadMessages, boolean weeklyPlanHidden,
+                             long unreadMessages, boolean weeklyPlanHidden, boolean foodsharingWeeklyPlanDiffers,
                              List<FoodsharingPickupApiClient.RegularPickupSlot> foodsharingWeeklySlots) {}
 
     /** The portal as one side sees it; marks the chat as read for that side. */
@@ -963,6 +972,7 @@ public class StorePortalService {
                 hideWeeklyPlan ? withoutWeeklyPlanDetails(activityRepository.findTop200ByPortalOrderByCreatedAtDesc(portal))
                         : activityRepository.findTop200ByPortalOrderByCreatedAtDesc(portal),
                 messages, unread, portal.isWeeklyPlanHiddenForStore(),
+                !hideWeeklyPlan && portal.getFoodsharingWeeklyPlan() != null,
                 hideWeeklyPlan ? List.of() : StorePortalSyncService.parsePlanText(portal.getFoodsharingWeeklyPlan()));
     }
 

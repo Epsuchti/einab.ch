@@ -525,6 +525,15 @@ export class StorePortalPageComponent implements OnInit {
         return 'pi-eye-slash';
       case 'WEEKLY_PLAN_SHOWN':
         return 'pi-eye';
+      case 'FOODSHARING_PICKUP_REOPENED':
+      case 'FOODSHARING_PICKUP_ADDED':
+      case 'FOODSHARING_WEEKLY_PLAN_CHANGED':
+      case 'FOODSHARING_REGULAR_PICKUPS_OFF':
+        return 'pi-exclamation-triangle';
+      case 'FOODSHARING_REGULAR_PICKUPS_ON':
+        return 'pi-sync';
+      case 'FOODSHARING_DIFFERENCE_RESOLVED':
+        return 'pi-check-circle';
       default:
         return 'pi-info-circle';
     }

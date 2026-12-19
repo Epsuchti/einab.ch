@@ -334,7 +334,8 @@ public class StorePortalController implements StorePortalApi {
             item.setDescription(slot.description());
             return item;
         }).toList());
-        boolean planDiffers = !view.foodsharingWeeklySlots().isEmpty();
+        boolean planDiffers = view.foodsharingWeeklyPlanDiffers();
+        response.setFoodsharingWeeklyPlanDiffers(planDiffers);
         response.setFoodsharingWeeklyPlanBy(planDiffers ? view.portal().getFoodsharingWeeklyPlanBy() : null);
         response.setFoodsharingWeeklyPlanAt(planDiffers ? toOffsetDateTime(view.portal().getFoodsharingWeeklyPlanAt()) : null);
         response.setRegularPickupsOff(view.portal().isRegularPickupsOff());

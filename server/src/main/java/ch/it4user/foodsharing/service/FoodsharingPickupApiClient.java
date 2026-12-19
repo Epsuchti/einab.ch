@@ -456,11 +456,12 @@ public class FoodsharingPickupApiClient {
     }
 
     /** How long before a pickup the store opens it for sign-ups ({@code calendarInterval}, seconds; 0 = not set). */
-    public long calendarIntervalSeconds(FoodsharingAdminConnection connection, long storeId) {
+    /** The store's booking window in seconds (0: weekly pickups are off); null when Foodsharing's answer has none. */
+    public Long calendarIntervalSeconds(FoodsharingAdminConnection connection, long storeId) {
         Object body = get(connection, "GET", "/api/stores/{storeId}/details", Object.class, false, storeId);
-        if (!(body instanceof Map<?, ?> details)) return 0;
+        if (!(body instanceof Map<?, ?> details)) return null;
         Object interval = first(details, "calendarInterval", "prefetchtime");
-        return interval == null || string(interval).isBlank() ? 0 : longValue(interval);
+        return interval == null || string(interval).isBlank() ? null : longValue(interval);
     }
 
     private <T> T get(FoodsharingAdminConnection c, String method, String uri, Class<T> type, boolean retried, Object... vars) {

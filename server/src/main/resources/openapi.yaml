@@ -5085,7 +5085,7 @@ components:
       enum: [STORE, OWNER, SYSTEM]
     StorePortalAction:
       type: string
-      enum: [PORTAL_CREATED, LINK_CREATED, LINK_REVOKED, WEEKLY_SLOTS_CHANGED, WEEKLY_SLOTS_PLANNED, WEEKLY_PLAN_DISCARDED, WEEKLY_PLAN_APPLIED, PICKUP_ADDED, PICKUP_CHANGED, PICKUP_REMOVED, PICKUP_RESTORED, FOODSAVERS_SIGNED_OUT, FOODSAVERS_NOTIFIED, SYNC_FAILED, WEEKLY_PLAN_HIDDEN, WEEKLY_PLAN_SHOWN]
+      enum: [PORTAL_CREATED, LINK_CREATED, LINK_REVOKED, WEEKLY_SLOTS_CHANGED, WEEKLY_SLOTS_PLANNED, WEEKLY_PLAN_DISCARDED, WEEKLY_PLAN_APPLIED, PICKUP_ADDED, PICKUP_CHANGED, PICKUP_REMOVED, PICKUP_RESTORED, FOODSAVERS_SIGNED_OUT, FOODSAVERS_NOTIFIED, SYNC_FAILED, WEEKLY_PLAN_HIDDEN, WEEKLY_PLAN_SHOWN, FOODSHARING_PICKUP_REOPENED, FOODSHARING_PICKUP_ADDED, FOODSHARING_WEEKLY_PLAN_CHANGED, FOODSHARING_REGULAR_PICKUPS_OFF, FOODSHARING_REGULAR_PICKUPS_ON, FOODSHARING_DIFFERENCE_RESOLVED]
     StorePortalConnectRequest:
       type: object
       required: [email, password]
@@ -5227,6 +5227,11 @@ components:
         weeklyPlanHidden:
           type: boolean
           description: The weekly plan is hidden from the store staff on the link (they then get no weekly slots).
+        foodsharingWeeklyPlanDiffers:
+          type: boolean
+          description: >-
+            The weekly pickups were changed directly on Foodsharing and differ from the portal's (false for the store
+            staff while the weekly plan is hidden). foodsharingWeeklySlots then holds Foodsharing's (may be empty).
         foodsharingWeeklySlots:
           type: array
           description: >-

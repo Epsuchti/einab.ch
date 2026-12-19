@@ -115,7 +115,7 @@
       @if (p.regularPickupsOff) {
         <p class="portal-alert portal-alert--warning"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ i18n.t('storePortal.difference.regularOff') }}</p>
       }
-      @if ((p.foodsharingWeeklySlots ?? []).length > 0) {
+      @if (p.foodsharingWeeklyPlanDiffers) {
         <section class="portal-alert portal-alert--danger portal-difference">
           <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
           <div class="portal-difference__body">
@@ -124,8 +124,10 @@
               <div>
                 <p class="portal-difference__label">{{ i18n.t('storePortal.difference.onFoodsharing') }}</p>
                 <ul>
-                  @for (slot of p.foodsharingWeeklySlots; track $index) {
+                  @for (slot of p.foodsharingWeeklySlots ?? []; track $index) {
                     <li>{{ weekdayLabel(slot.weekday) }} {{ slot.startTime }} · {{ slot.totalSlots }} {{ i18n.t('storePortal.slots') }}@if (slot.description) { · {{ slot.description }}}</li>
+                  } @empty {
+                    <li>{{ i18n.t('storePortal.difference.none') }}</li>
                   }
                 </ul>
               </div>
