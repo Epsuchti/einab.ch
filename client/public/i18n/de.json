@@ -1900,7 +1900,7 @@
   "storePortal.send": "Senden",
   "storePortal.sync.PENDING": "Wird übertragen",
   "storePortal.sync.SYNCED": "Auf Foodsharing",
-  "storePortal.sync.WAITING_FOR_RELEASE": "Wartet auf Freigabe",
+  "storePortal.sync.WAITING_FOR_RELEASE": "Noch nicht buchbar",
   "storePortal.sync.TIME_CHANGE_NOTIFIED": "Zeitänderung mitgeteilt",
   "storePortal.sync.FAILED": "Fehler bei Foodsharing",
   "storePortal.actor.STORE": "Betrieb",

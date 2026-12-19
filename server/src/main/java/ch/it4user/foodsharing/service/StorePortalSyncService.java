@@ -526,6 +526,16 @@ public class StorePortalSyncService {
                     .filter(pickup -> pickup.getFoodsharingDate() == null && shown.date().equals(pickup.getScheduleDate()) && !pickup.isScheduleCancelled())
                     .forEach(pickup -> pickup.setFoodsharingDate(shown.date()));
         }
+        // A regular pickup that is removed or moved but not cancelled yet (the sync had not run): cancel it now. Else it
+        // counts as gone below, and new weekly slots at the same time would bring it back on Foodsharing.
+        for (StorePortalPickup pickup : pickups) {
+            if (pickup.getFoodsharingDate() == null && pickup.getScheduleDate() != null && !pickup.isScheduleCancelled()
+                    && pickup.getScheduleDate().isAfter(now)
+                    && (pickup.isRemoved() || !pickup.getScheduleDate().equals(pickup.getPickupDate()))) {
+                client.editPickup(connection, portal.getStoreId(), pickup.getScheduleDate(), 0, "");
+                pickup.setScheduleCancelled(true);
+            }
+        }
         client.replaceRegularPickups(connection, portal.getStoreId(), slots);
         // Regular pickups of the old weekly slots that are not shown yet no longer exist on Foodsharing.
         pickups.stream().filter(pickup -> pickup.getFoodsharingDate() == null).forEach(pickup -> pickup.setScheduleCancelled(true));
