@@ -171,6 +171,16 @@ public class FoodsharingPickupApiClient {
      * The endpoint is paged with an offset; pages are requested until an empty page is returned.
      */
     public List<FoodsharingPickupModels.StoreLogEntry> storeLog(FoodsharingAdminConnection connection, long storeId, Instant from, Instant to, int actionType) {
+        return storeLog(connection, storeId, from, to, actionType, false);
+    }
+
+    /** Like {@link #storeLog}, also with entries about no pickup date (e.g. 26 = the weekly pickups were changed). */
+    public List<FoodsharingPickupModels.StoreLogEntry> storeLogAll(FoodsharingAdminConnection connection, long storeId, Instant from, Instant to, int actionType) {
+        return storeLog(connection, storeId, from, to, actionType, true);
+    }
+
+    private List<FoodsharingPickupModels.StoreLogEntry> storeLog(FoodsharingAdminConnection connection, long storeId, Instant from, Instant to,
+                                                                  int actionType, boolean withoutDateReference) {
         List<FoodsharingPickupModels.StoreLogEntry> result = new ArrayList<>();
         int offset = 0;
         for (int page = 0; page < 20; page++) {
@@ -185,13 +195,13 @@ public class FoodsharingPickupApiClient {
                 Map<?, ?> actor = first(entry, "actor") instanceof Map<?, ?> a ? a : Map.of();
                 Object dateReference = first(entry, "dateReference");
                 Object performedAt = first(entry, "performedAt");
-                if (dateReference == null || performedAt == null) continue;
+                if (performedAt == null || (dateReference == null && !withoutDateReference)) continue;
                 result.add(new FoodsharingPickupModels.StoreLogEntry(
                         instant(performedAt),
                         intValue(first(entry, "actionType")),
                         string(first(actor, "id")),
                         string(first(actor, "name")),
-                        instant(dateReference)));
+                        dateReference == null ? null : instant(dateReference)));
             }
             offset += items.size();
         }
@@ -446,11 +456,12 @@ public class FoodsharingPickupApiClient {
     }
 
     /** How long before a pickup the store opens it for sign-ups ({@code calendarInterval}, seconds; 0 = not set). */
-    public long calendarIntervalSeconds(FoodsharingAdminConnection connection, long storeId) {
+    /** The store's booking window in seconds (0: weekly pickups are off); null when Foodsharing's answer has none. */
+    public Long calendarIntervalSeconds(FoodsharingAdminConnection connection, long storeId) {
         Object body = get(connection, "GET", "/api/stores/{storeId}/details", Object.class, false, storeId);
-        if (!(body instanceof Map<?, ?> details)) return 0;
+        if (!(body instanceof Map<?, ?> details)) return null;
         Object interval = first(details, "calendarInterval", "prefetchtime");
-        return interval == null || string(interval).isBlank() ? 0 : longValue(interval);
+        return interval == null || string(interval).isBlank() ? null : longValue(interval);
     }
 
     private <T> T get(FoodsharingAdminConnection c, String method, String uri, Class<T> type, boolean retried, Object... vars) {

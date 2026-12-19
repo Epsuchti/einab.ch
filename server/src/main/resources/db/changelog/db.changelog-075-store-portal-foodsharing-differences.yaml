@@ -1,0 +1,24 @@
+databaseChangeLog:
+  - changeSet:
+      id: 075-store-portal-foodsharing-differences
+      author: claude
+      changes:
+        # A difference made directly on Foodsharing: a pickup the store deleted was opened again there, or a pickup was
+        # added there. Shown in red until the store decides.
+        - addColumn:
+            tableName: store_portal_pickups
+            columns:
+              - column: {name: foodsharing_difference, type: VARCHAR(30)}
+              - column: {name: foodsharing_difference_by, type: VARCHAR(255)}
+              - column: {name: foodsharing_difference_at, type: TIMESTAMP WITH TIME ZONE}
+        - addColumn:
+            tableName: store_portals
+            columns:
+              # Foodsharing's weekly pickups when they were changed there and differ from the portal's; null when not.
+              - column: {name: foodsharing_weekly_plan, type: VARCHAR(32600)}
+              # Foodsharing's weekly pickups as last seen, so a difference is only flagged when Foodsharing changes.
+              - column: {name: foodsharing_weekly_plan_seen, type: VARCHAR(32600)}
+              - column: {name: foodsharing_weekly_plan_by, type: VARCHAR(255)}
+              - column: {name: foodsharing_weekly_plan_at, type: TIMESTAMP WITH TIME ZONE}
+              # Foodsharing's booking window is 0: weekly pickups are switched off there.
+              - column: {name: regular_pickups_off, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}

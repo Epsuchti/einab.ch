@@ -1,5 +1,6 @@
 package ch.it4user.foodsharing.domain.entity;
 
+import ch.it4user.foodsharing.domain.enumtype.StorePortalFoodsharingDifference;
 import ch.it4user.foodsharing.domain.enumtype.StorePortalSyncStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -77,4 +78,16 @@ public class StorePortalPickup extends BaseEntity {
 
     @Column(name = "synced_at")
     private Instant syncedAt;
+
+    /** Changed directly on Foodsharing; shown in red until the store decides. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "foodsharing_difference", length = 30)
+    private StorePortalFoodsharingDifference foodsharingDifference;
+
+    /** Who made it on Foodsharing, when its store log says so. */
+    @Column(name = "foodsharing_difference_by", length = 255)
+    private String foodsharingDifferenceBy;
+
+    @Column(name = "foodsharing_difference_at")
+    private Instant foodsharingDifferenceAt;
 }

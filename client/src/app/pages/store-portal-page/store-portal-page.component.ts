@@ -14,7 +14,9 @@ import { MessageService } from 'primeng/api';
 import {
   StorePortalActivityItem,
   StorePortalDetail,
+  StorePortalDifferenceRequestResolutionEnum,
   StorePortalEmailSubscription,
+  StorePortalFoodsharingDifference,
   StorePortalOwnerNotification,
   StorePortalPickupItem,
   StorePortalService,
@@ -124,7 +126,8 @@ export class StorePortalPageComponent implements OnInit {
     }
     const groups = new Map<string, StorePortalPickupItem[]>();
     for (const pickup of portal.pickups) {
-      if (!this.showRemoved() && pickup.removed) {
+      // A pickup changed on Foodsharing is always shown, also when it is deleted in the portal.
+      if (!this.showRemoved() && pickup.removed && !pickup.foodsharingDifference) {
         continue;
       }
       const day = zurichDate(pickup.pickupDate);
@@ -307,6 +310,50 @@ export class StorePortalPageComponent implements OnInit {
     this.run(call, () => this.toast('storePortal.pickupRestored'));
   }
 
+  protected readonly Resolution = StorePortalDifferenceRequestResolutionEnum;
+  protected readonly Difference = StorePortalFoodsharingDifference;
+
+  /** Text of the red note on a pickup changed directly on Foodsharing. */
+  differenceText(pickup: StorePortalPickupItem): string {
+    const key = pickup.foodsharingDifference === StorePortalFoodsharingDifference.ReopenedOnFoodsharing
+      ? 'storePortal.difference.reopened'
+      : 'storePortal.difference.added';
+    return this.i18n.t(key)
+      .replace('{by}', this.differenceBy(pickup.foodsharingDifferenceBy))
+      .replace('{slots}', String(pickup.totalSlots))
+      .replace('{count}', String(pickup.bookedSlots));
+  }
+
+  differenceBy(name: string | undefined | null): string {
+    return name ? this.i18n.t('storePortal.difference.by').replace('{0}', name) : '';
+  }
+
+  /** Settles a pickup changed on Foodsharing: KEEP_PORTAL sets Foodsharing back, ACCEPT_FOODSHARING takes it over. */
+  resolveDifference(pickup: StorePortalPickupItem, resolution: StorePortalDifferenceRequestResolutionEnum): void {
+    const token = this.token();
+    if (!this.canEdit()) {
+      return;
+    }
+    const request = { resolution };
+    const call = token
+      ? this.api.resolveStorePortalPickupDifference({ token, pickupId: pickup.id, storePortalDifferenceRequest: request })
+      : this.api.resolveStorePortalPickupDifferenceAsOwner({ portalId: this.portalId() ?? '', pickupId: pickup.id, storePortalDifferenceRequest: request });
+    this.run(call, () => this.toast('storePortal.difference.resolved'));
+  }
+
+  /** Settles weekly pickups changed on Foodsharing: the portal's are sent again, or Foodsharing's taken over. */
+  resolveWeeklyPlanDifference(resolution: StorePortalDifferenceRequestResolutionEnum): void {
+    const token = this.token();
+    if (!this.canEdit()) {
+      return;
+    }
+    const request = { resolution };
+    const call = token
+      ? this.api.resolveStorePortalWeeklyPlanDifference({ token, storePortalDifferenceRequest: request })
+      : this.api.resolveStorePortalWeeklyPlanDifferenceAsOwner({ portalId: this.portalId() ?? '', storePortalDifferenceRequest: request });
+    this.run(call, () => this.toast('storePortal.difference.resolved'));
+  }
+
   isPast(pickup: StorePortalPickupItem): boolean {
     return new Date(pickup.pickupDate) <= new Date();
   }
@@ -330,6 +377,9 @@ export class StorePortalPageComponent implements OnInit {
         return 'danger';
       case StorePortalSyncStatus.TimeChangeNotified:
         return 'info';
+      case StorePortalSyncStatus.WaitingForRelease:
+        // Normal: the pickup lies beyond Foodsharing's booking window and is sent once its date opens.
+        return 'muted';
       default:
         return 'warning';
     }
@@ -475,6 +525,15 @@ export class StorePortalPageComponent implements OnInit {
         return 'pi-eye-slash';
       case 'WEEKLY_PLAN_SHOWN':
         return 'pi-eye';
+      case 'FOODSHARING_PICKUP_REOPENED':
+      case 'FOODSHARING_PICKUP_ADDED':
+      case 'FOODSHARING_WEEKLY_PLAN_CHANGED':
+      case 'FOODSHARING_REGULAR_PICKUPS_OFF':
+        return 'pi-exclamation-triangle';
+      case 'FOODSHARING_REGULAR_PICKUPS_ON':
+        return 'pi-sync';
+      case 'FOODSHARING_DIFFERENCE_RESOLVED':
+        return 'pi-check-circle';
       default:
         return 'pi-info-circle';
     }

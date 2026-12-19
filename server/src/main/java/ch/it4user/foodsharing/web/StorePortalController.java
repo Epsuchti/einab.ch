@@ -22,6 +22,8 @@ import ch.it4user.foodsharing.openapi.model.StorePortalMessageItem;
 import ch.it4user.foodsharing.openapi.model.StorePortalMessageRequest;
 import ch.it4user.foodsharing.openapi.model.StorePortalOverview;
 import ch.it4user.foodsharing.openapi.model.StorePortalPickupItem;
+import ch.it4user.foodsharing.openapi.model.StorePortalDifferenceRequest;
+import ch.it4user.foodsharing.domain.enumtype.StorePortalDifferenceResolution;
 import ch.it4user.foodsharing.openapi.model.StorePortalPickupRequest;
 import ch.it4user.foodsharing.openapi.model.StorePortalRemovePickupRequest;
 import ch.it4user.foodsharing.openapi.model.StorePortalStore;
@@ -133,6 +135,16 @@ public class StorePortalController implements StorePortalApi {
     }
 
     @Override
+    public ResponseEntity<StorePortalDetail> resolveStorePortalPickupDifferenceAsOwner(UUID portalId, UUID pickupId, StorePortalDifferenceRequest request) {
+        return ResponseEntity.ok(toDetail(service.resolvePickupDifference(Editor.owner(portalId), pickupId, toResolution(request))));
+    }
+
+    @Override
+    public ResponseEntity<StorePortalDetail> resolveStorePortalWeeklyPlanDifferenceAsOwner(UUID portalId, StorePortalDifferenceRequest request) {
+        return ResponseEntity.ok(toDetail(service.resolveWeeklyPlanDifference(Editor.owner(portalId), toResolution(request))));
+    }
+
+    @Override
     public ResponseEntity<StorePortalDetail> discardStorePortalPlannedWeeklySlotsAsOwner(UUID portalId) {
         return ResponseEntity.ok(toDetail(service.discardPlannedWeeklySlots(Editor.owner(portalId))));
     }
@@ -237,6 +249,16 @@ public class StorePortalController implements StorePortalApi {
     }
 
     @Override
+    public ResponseEntity<StorePortalDetail> resolveStorePortalPickupDifference(String token, UUID pickupId, StorePortalDifferenceRequest request) {
+        return ResponseEntity.ok(toDetail(service.resolvePickupDifference(Editor.store(token), pickupId, toResolution(request))));
+    }
+
+    @Override
+    public ResponseEntity<StorePortalDetail> resolveStorePortalWeeklyPlanDifference(String token, StorePortalDifferenceRequest request) {
+        return ResponseEntity.ok(toDetail(service.resolveWeeklyPlanDifference(Editor.store(token), toResolution(request))));
+    }
+
+    @Override
     public ResponseEntity<StorePortalDetail> discardStorePortalPlannedWeeklySlots(String token) {
         return ResponseEntity.ok(toDetail(service.discardPlannedWeeklySlots(Editor.store(token))));
     }
@@ -304,7 +326,24 @@ public class StorePortalController implements StorePortalApi {
         response.setMessages(view.messages().stream().map(StorePortalController::toMessage).toList());
         response.setUnreadMessages((int) view.unreadMessages());
         response.setWeeklyPlanHidden(view.weeklyPlanHidden());
+        response.setFoodsharingWeeklySlots(view.foodsharingWeeklySlots().stream().map(slot -> {
+            StorePortalWeeklySlot item = new StorePortalWeeklySlot();
+            item.setWeekday(slot.isoWeekday());
+            item.setStartTime(slot.startTime());
+            item.setTotalSlots(slot.totalSlots());
+            item.setDescription(slot.description());
+            return item;
+        }).toList());
+        boolean planDiffers = view.foodsharingWeeklyPlanDiffers();
+        response.setFoodsharingWeeklyPlanDiffers(planDiffers);
+        response.setFoodsharingWeeklyPlanBy(planDiffers ? view.portal().getFoodsharingWeeklyPlanBy() : null);
+        response.setFoodsharingWeeklyPlanAt(planDiffers ? toOffsetDateTime(view.portal().getFoodsharingWeeklyPlanAt()) : null);
+        response.setRegularPickupsOff(view.portal().isRegularPickupsOff());
         return response;
+    }
+
+    private static StorePortalDifferenceResolution toResolution(StorePortalDifferenceRequest request) {
+        return request == null || request.getResolution() == null ? null : StorePortalDifferenceResolution.valueOf(request.getResolution().getValue());
     }
 
     private static StorePortalOwnerNotification toOwnerNotification(StorePortalService.OwnerNotificationView view) {
@@ -349,6 +388,10 @@ public class StorePortalController implements StorePortalApi {
         response.setSyncStatus(ch.it4user.foodsharing.openapi.model.StorePortalSyncStatus.fromValue(
                 (pickup.getSyncStatus() == null ? StorePortalSyncStatus.PENDING : pickup.getSyncStatus()).name()));
         response.setSyncMessage(pickup.getSyncMessage());
+        response.setFoodsharingDifference(pickup.getFoodsharingDifference() == null ? null
+                : ch.it4user.foodsharing.openapi.model.StorePortalFoodsharingDifference.fromValue(pickup.getFoodsharingDifference().name()));
+        response.setFoodsharingDifferenceBy(pickup.getFoodsharingDifferenceBy());
+        response.setFoodsharingDifferenceAt(toOffsetDateTime(pickup.getFoodsharingDifferenceAt()));
         return response;
     }
 

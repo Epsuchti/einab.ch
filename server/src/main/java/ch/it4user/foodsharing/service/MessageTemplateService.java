@@ -397,6 +397,32 @@ public class MessageTemplateService {
                 generalFooter(language));
     }
 
+    public String storePortalDifferenceSubject(LanguageCode language, String storeName) {
+        return message(language, "message.store-portal.difference.subject", storeName);
+    }
+
+    /** Foodsharing message to a responsible person: changes made directly on Foodsharing that differ from the portal. */
+    public String storePortalDifferenceBody(LanguageCode language, String storeName,
+                                            java.util.List<StorePortalFoodsharingDifferenceEvent.Difference> differences, String portalUrl) {
+        java.time.format.DateTimeFormatter format = java.time.format.DateTimeFormatter.ofPattern("d.M.yyyy HH:mm");
+        String lines = differences.stream().map(difference -> {
+            String by = difference.by() == null || difference.by().isBlank() ? "" : message(language, "message.store-portal.difference.by", difference.by());
+            String date = difference.date() == null ? "" : format.format(difference.date().atZone(StorePortalSyncService.ZONE));
+            String key = switch (difference.kind()) {
+                case PICKUP_REOPENED -> "message.store-portal.difference.reopened";
+                case PICKUP_ADDED -> "message.store-portal.difference.added";
+                case WEEKLY_PLAN_CHANGED -> "message.store-portal.difference.weekly-plan";
+                case REGULAR_PICKUPS_OFF -> "message.store-portal.difference.regular-off";
+            };
+            return "- " + message(language, key, date, by);
+        }).collect(java.util.stream.Collectors.joining("\n"));
+        return joinParagraphs(
+                message(language, "message.store-portal.difference.intro", storeName),
+                lines,
+                message(language, "message.store-portal.difference.link", portalUrl),
+                message(language, "message.store-portal.owner.settings"));
+    }
+
     private String storePortalAuthor(LanguageCode language, String authorName) {
         return authorName == null || authorName.isBlank() ? message(language, "message.store-portal.store-author") : authorName;
     }

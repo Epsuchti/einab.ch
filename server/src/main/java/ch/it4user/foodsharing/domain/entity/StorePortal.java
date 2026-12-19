@@ -79,4 +79,23 @@ public class StorePortal extends BaseEntity {
     /** The store staff on the link do not see or change the weekly plan; people signed in with access still do. */
     @Column(name = "weekly_plan_hidden_for_store", nullable = false)
     private boolean weeklyPlanHiddenForStore;
+
+    /** Foodsharing's weekly pickups when they were changed there and differ from the portal's; null when not. */
+    @Column(name = "foodsharing_weekly_plan", length = 32600)
+    private String foodsharingWeeklyPlan;
+
+    /** Foodsharing's weekly pickups as last seen; a difference is flagged only when Foodsharing changes them. */
+    @Column(name = "foodsharing_weekly_plan_seen", length = 32600)
+    private String foodsharingWeeklyPlanSeen;
+
+    /** Who changed the weekly pickups on Foodsharing, when its store log says so. */
+    @Column(name = "foodsharing_weekly_plan_by", length = 255)
+    private String foodsharingWeeklyPlanBy;
+
+    @Column(name = "foodsharing_weekly_plan_at")
+    private Instant foodsharingWeeklyPlanAt;
+
+    /** Foodsharing's booking window is 0: weekly pickups are switched off there, so none are created. */
+    @Column(name = "regular_pickups_off", nullable = false)
+    private boolean regularPickupsOff;
 }

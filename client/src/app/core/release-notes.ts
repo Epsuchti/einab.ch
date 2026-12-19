@@ -19,6 +19,33 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '100',
+    createdAt: '2026-12-19T11:01:00+01:00',
+    changes: {
+      de: [
+        'Eine Abholung, die du im Firmenportal gelöscht hast, bleibt gelöscht, auch wenn sich danach die Zeit im Wochenplan ändert.',
+        'Wird im Firmenportal direkt auf Foodsharing etwas geändert, siehst du es rot markiert: eine gelöschte Abholung, die wieder geöffnet wurde, eine dort hinzugefügte Abholung oder ein geänderter Wochenplan. Mit einem Klick entscheidest du, ob das Portal gilt oder Foodsharing übernommen wird.',
+        'Die Verantwortlichen werden über solche Änderungen auf Foodsharing benachrichtigt, wenn möglich mit dem Namen der Person, die sie gemacht hat.',
+        'Sind auf Foodsharing die wöchentlichen Abholungen ausgeschaltet, zeigt das Firmenportal einen Hinweis und legt keine an.',
+        'Speicherst du den Wochenplan unverändert, bekommt das Team auf Foodsharing keine Benachrichtigung mehr. «Noch nicht buchbar» wird neutral statt als Warnung angezeigt.'
+      ],
+      en: [
+        'A pickup you deleted in the company portal stays deleted, even when the time in the weekly plan changes afterwards.',
+        'When something is changed directly on Foodsharing, the company portal marks it in red: a deleted pickup opened again, a pickup added there, or a changed weekly plan. With one click you decide whether the portal applies or Foodsharing is taken over.',
+        'The people responsible are notified about such changes on Foodsharing, with the name of the person who made them when it is known.',
+        'When weekly pickups are switched off on Foodsharing, the company portal shows a note and creates none.',
+        'Saving an unchanged weekly plan no longer notifies the team on Foodsharing. «Not bookable yet» is shown in a neutral colour instead of as a warning.'
+      ],
+      gws: [
+        'E Abholig, wo du im Firmeportal glöscht häsch, bliibt glöscht, au wänn sich nachher d Ziit im Wocheplan änderet.',
+        'Wird diräkt uf Foodsharing öppis gänderet, markiert s Firmeportal das rot: e glöschti Abholig, wo wieder ufgmacht worde isch, e det dezuecho Abholig oder en gänderete Wocheplan. Mit eim Klick entscheidsch du, öb s Portal gilt oder Foodsharing übernoh wird.',
+        'D Verantwortliche wärded über settigi Änderige uf Foodsharing benachrichtigt, wänn möglich mit em Name vo de Person, wo sie gmacht hät.',
+        'Sind uf Foodsharing di wöchentliche Abholige usgschaltet, zeigt s Firmeportal en Hiiwiis und leit kei aa.',
+        'Speichersch de Wocheplan unveränderet, überchunnt s Team uf Foodsharing kei Benachrichtigung meh. «No nid buechbar» wird neutral statt als Warnig aazeigt.'
+      ]
+    }
+  },
+  {
     version: '99',
     createdAt: '2026-12-16T14:44:00+01:00',
     changes: {
