@@ -12,6 +12,7 @@ import ch.it4user.foodsharing.repository.FoodsharingAdminConnectionRepository;
 import ch.it4user.foodsharing.repository.StorePortalEmailSubscriptionRepository;
 import ch.it4user.foodsharing.repository.StorePortalMessageRepository;
 import ch.it4user.foodsharing.repository.StorePortalOwnerNotificationRepository;
+import ch.it4user.foodsharing.repository.StorePortalRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -44,6 +45,7 @@ public class StorePortalChatNotificationService {
     static final int MAX_TEXT_LENGTH = 500;
 
     private final StorePortalMessageRepository messageRepository;
+    private final StorePortalRepository portalRepository;
     private final StorePortalOwnerNotificationRepository ownerNotificationRepository;
     private final StorePortalEmailSubscriptionRepository emailSubscriptionRepository;
     private final FoodsharingAdminConnectionRepository connectionRepository;
@@ -64,6 +66,7 @@ public class StorePortalChatNotificationService {
     });
 
     public StorePortalChatNotificationService(StorePortalMessageRepository messageRepository,
+                                              StorePortalRepository portalRepository,
                                               StorePortalOwnerNotificationRepository ownerNotificationRepository,
                                               StorePortalEmailSubscriptionRepository emailSubscriptionRepository,
                                               FoodsharingAdminConnectionRepository connectionRepository,
@@ -77,6 +80,7 @@ public class StorePortalChatNotificationService {
                                               PlatformTransactionManager transactionManager,
                                               @Value("${app.store-portal.unconfirmed-email-retention-hours:168}") long unconfirmedRetentionHours) {
         this.messageRepository = messageRepository;
+        this.portalRepository = portalRepository;
         this.ownerNotificationRepository = ownerNotificationRepository;
         this.emailSubscriptionRepository = emailSubscriptionRepository;
         this.connectionRepository = connectionRepository;
@@ -100,6 +104,19 @@ public class StorePortalChatNotificationService {
                 notifyAbout(event.messageId());
             } catch (RuntimeException exception) {
                 log.warn("Chat notifications for store portal message {} failed: {}", event.messageId(), exception.getMessage());
+            }
+        });
+    }
+
+    /** Changes made directly on Foodsharing: the responsible people are told, like about a chat message of the store. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onFoodsharingDifference(StorePortalFoodsharingDifferenceEvent event) {
+        if (event.differences().isEmpty()) return;
+        executor.submit(() -> {
+            try {
+                notifyAboutDifferences(event);
+            } catch (RuntimeException exception) {
+                log.warn("Difference notifications for store portal {} failed: {}", event.portalId(), exception.getMessage());
             }
         });
     }
@@ -144,18 +161,7 @@ public class StorePortalChatNotificationService {
         List<OwnerRecipient> owners = new ArrayList<>();
         List<EmailRecipient> emails = new ArrayList<>();
         if (message.getAuthor() == StorePortalActor.STORE) {
-            Map<UUID, StorePortalOwnerNotification> settings = new LinkedHashMap<>();
-            for (StorePortalOwnerNotification setting : ownerNotificationRepository.findAllByPortal(portal)) {
-                settings.put(setting.getUser().getId(), setting);
-            }
-            User creator = portal.getOwner();
-            StorePortalOwnerNotification creatorSetting = settings.remove(creator.getId());
-            if (creatorSetting == null || creatorSetting.isEnabled()) {
-                owners.add(ownerRecipient(creator, creatorSetting, true));
-            }
-            for (StorePortalOwnerNotification setting : settings.values()) {
-                if (setting.isEnabled()) owners.add(ownerRecipient(setting.getUser(), setting, false));
-            }
+            owners.addAll(ownerRecipients(portal));
         } else if (message.getAuthor() == StorePortalActor.OWNER) {
             for (StorePortalEmailSubscription subscription : emailSubscriptionRepository.findAllByPortalAndConfirmedAtIsNotNullOrderByEmailAsc(portal)) {
                 emails.add(new EmailRecipient(subscription.getEmail(), LanguageCode.fromCode(subscription.getLanguage()), subscription.getUnsubscribeToken()));
@@ -163,6 +169,24 @@ public class StorePortalChatNotificationService {
         }
         return new Plan(message.getAuthor(), portal.getId(), portal.getStoreId(), portal.getStoreName(), portal.getToken(),
                 message.getAuthorName(), text, owners, emails);
+    }
+
+    /** The responsible people to tell: the creator unless they switched it off, and the others who switched it on. */
+    private List<OwnerRecipient> ownerRecipients(StorePortal portal) {
+        List<OwnerRecipient> owners = new ArrayList<>();
+        Map<UUID, StorePortalOwnerNotification> settings = new LinkedHashMap<>();
+        for (StorePortalOwnerNotification setting : ownerNotificationRepository.findAllByPortal(portal)) {
+            settings.put(setting.getUser().getId(), setting);
+        }
+        User creator = portal.getOwner();
+        StorePortalOwnerNotification creatorSetting = settings.remove(creator.getId());
+        if (creatorSetting == null || creatorSetting.isEnabled()) {
+            owners.add(ownerRecipient(creator, creatorSetting, true));
+        }
+        for (StorePortalOwnerNotification setting : settings.values()) {
+            if (setting.isEnabled()) owners.add(ownerRecipient(setting.getUser(), setting, false));
+        }
+        return owners;
     }
 
     private OwnerRecipient ownerRecipient(User user, StorePortalOwnerNotification setting, boolean creator) {
@@ -203,6 +227,42 @@ public class StorePortalChatNotificationService {
         }
     }
 
+    private record DifferencePlan(UUID portalId, long storeId, String storeName, List<OwnerRecipient> owners) {}
+
+    private void notifyAboutDifferences(StorePortalFoodsharingDifferenceEvent event) {
+        DifferencePlan plan = readOnlyTransaction.execute(status -> portalRepository.findById(event.portalId())
+                .map(portal -> new DifferencePlan(portal.getId(), portal.getStoreId(), portal.getStoreName(), ownerRecipients(portal)))
+                .orElse(null));
+        if (plan == null) return;
+        for (OwnerRecipient recipient : plan.owners()) {
+            try {
+                if (!recipient.creator() && (recipient.connection() == null
+                        || !storeAccessService.cachedCanManageStore(recipient.connection(), plan.storeId()))) {
+                    continue;
+                }
+                String subject = messageTemplates.storePortalDifferenceSubject(recipient.language(), plan.storeName());
+                String body = messageTemplates.storePortalDifferenceBody(recipient.language(), plan.storeName(), event.differences(),
+                        ownerPortalUrl(recipient.bezirkSlug(), plan.portalId()));
+                if (recipient.foodsharingId() != null && !recipient.foodsharingId().isBlank()) {
+                    try {
+                        foodsharingMessageService.send(recipient.foodsharingId(), subject, body);
+                    } catch (RuntimeException exception) {
+                        log.warn("Store portal {} difference notification to user {} by Foodsharing message failed: {}", plan.portalId(), recipient.userId(), exception.getMessage());
+                    }
+                }
+                if (recipient.telegramChatId() != null && telegramService.hasTelegramBot(recipient.connection())) {
+                    try {
+                        telegramService.sendTelegram(recipient.connection(), recipient.telegramChatId(), subject + "\n\n" + body);
+                    } catch (RuntimeException exception) {
+                        log.warn("Store portal {} difference notification to user {} by Telegram failed: {}", plan.portalId(), recipient.userId(), exception.getMessage());
+                    }
+                }
+            } catch (RuntimeException exception) {
+                log.warn("Store portal {} difference notification to user {} failed: {}", plan.portalId(), recipient.userId(), exception.getMessage());
+            }
+        }
+    }
+
     private void notifyStaff(Plan plan, EmailRecipient recipient) {
         try {
             String unsubscribeUrl = emailPageUrl("unsubscribe", recipient.unsubscribeToken());
@@ -235,6 +295,10 @@ public class StorePortalChatNotificationService {
 
     private String ownerChatUrl(String bezirkSlug, UUID portalId) {
         return bezirkSlug == null ? baseUrl() + "/" : baseUrl() + "/bezirke/" + bezirkSlug + "/store-portals/" + portalId + "?tab=chat";
+    }
+
+    private String ownerPortalUrl(String bezirkSlug, UUID portalId) {
+        return bezirkSlug == null ? baseUrl() + "/" : baseUrl() + "/bezirke/" + bezirkSlug + "/store-portals/" + portalId;
     }
 
     private String emailPageUrl(String action, String token) {

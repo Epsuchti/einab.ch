@@ -4334,6 +4334,79 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/pickups/{pickupId}/foodsharing-difference:
+    post:
+      tags: [storePortal]
+      operationId: resolveStorePortalPickupDifferenceAsOwner
+      description: >-
+        Settles a pickup changed directly on Foodsharing. Reopened after it was deleted: KEEP_PORTAL cancels it again
+        (anyone signed in is signed out with the reason), ACCEPT_FOODSHARING restores it. Added on Foodsharing:
+        KEEP_PORTAL cancels it on Foodsharing, ACCEPT_FOODSHARING keeps it. Logged under the responsible person's name.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: pickupId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalDifferenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/weekly-plan-difference:
+    post:
+      tags: [storePortal]
+      operationId: resolveStorePortalWeeklyPlanDifferenceAsOwner
+      description: >-
+        Settles weekly pickups changed directly on Foodsharing: KEEP_PORTAL sends the portal's weekly plan to Foodsharing
+        again, ACCEPT_FOODSHARING makes Foodsharing's the portal's weekly plan. Logged under the responsible person's name.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalDifferenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/store-portals/{portalId}/settings:
     put:
       tags: [storePortal]
@@ -4665,6 +4738,72 @@ paths:
                 $ref: '#/components/schemas/StorePortalDetail'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/pickups/{pickupId}/foodsharing-difference:
+    post:
+      tags: [storePortal]
+      operationId: resolveStorePortalPickupDifference
+      description: Settles a pickup changed directly on Foodsharing (see resolveStorePortalPickupDifferenceAsOwner).
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pickupId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalDifferenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/public/store-portal/{token}/weekly-plan-difference:
+    post:
+      tags: [storePortal]
+      operationId: resolveStorePortalWeeklyPlanDifference
+      description: >-
+        Settles weekly pickups changed directly on Foodsharing (see resolveStorePortalWeeklyPlanDifferenceAsOwner).
+        Refused while the weekly plan is hidden from the store staff.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalDifferenceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
   /api/public/store-portal/{token}/messages:
@@ -5088,6 +5227,23 @@ components:
         weeklyPlanHidden:
           type: boolean
           description: The weekly plan is hidden from the store staff on the link (they then get no weekly slots).
+        foodsharingWeeklySlots:
+          type: array
+          description: >-
+            Foodsharing's weekly pickups, when they were changed directly there and differ from the portal's (empty when
+            not, and for the store staff while the weekly plan is hidden). Until settled, no weekly pickup is created.
+          items:
+            $ref: '#/components/schemas/StorePortalWeeklySlot'
+        foodsharingWeeklyPlanBy:
+          type: string
+          description: Who changed the weekly pickups on Foodsharing, when its store log says so.
+        foodsharingWeeklyPlanAt:
+          type: string
+          format: date-time
+          description: When the portal noticed the change.
+        regularPickupsOff:
+          type: boolean
+          description: Foodsharing's booking window is 0, so weekly pickups are switched off there and none are created.
     StorePortalWeeklySlot:
       type: object
       required: [weekday, startTime, totalSlots]
@@ -5160,6 +5316,29 @@ components:
           $ref: '#/components/schemas/StorePortalSyncStatus'
         syncMessage:
           type: string
+        foodsharingDifference:
+          $ref: '#/components/schemas/StorePortalFoodsharingDifference'
+        foodsharingDifferenceBy:
+          type: string
+          description: Who made the change on Foodsharing, when its store log says so.
+        foodsharingDifferenceAt:
+          type: string
+          format: date-time
+          description: When the portal noticed the change.
+    StorePortalFoodsharingDifference:
+      type: string
+      description: >-
+        A change made directly on Foodsharing. REOPENED_ON_FOODSHARING: a pickup the store deleted was opened again there
+        (shown with what Foodsharing has). ADDED_ON_FOODSHARING: a pickup was added there; the portal took it over.
+      enum: [REOPENED_ON_FOODSHARING, ADDED_ON_FOODSHARING]
+    StorePortalDifferenceRequest:
+      type: object
+      required: [resolution]
+      properties:
+        resolution:
+          type: string
+          enum: [KEEP_PORTAL, ACCEPT_FOODSHARING]
+          description: KEEP_PORTAL sets Foodsharing back to the portal; ACCEPT_FOODSHARING takes over what Foodsharing has.
     StorePortalPickupRequest:
       type: object
       required: [pickupDate, totalSlots]

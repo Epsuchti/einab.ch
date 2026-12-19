@@ -25,5 +25,17 @@ public enum StorePortalAction {
     /** The weekly plan was hidden from the store staff on the link. */
     WEEKLY_PLAN_HIDDEN,
     /** The weekly plan is shown to the store staff on the link again. */
-    WEEKLY_PLAN_SHOWN
+    WEEKLY_PLAN_SHOWN,
+    /** Sync: a pickup the store deleted was opened again directly on Foodsharing. */
+    FOODSHARING_PICKUP_REOPENED,
+    /** Sync: a pickup was added directly on Foodsharing; the portal took it over. */
+    FOODSHARING_PICKUP_ADDED,
+    /** Sync: the weekly pickups were changed directly on Foodsharing and differ from the portal's. */
+    FOODSHARING_WEEKLY_PLAN_CHANGED,
+    /** Sync: Foodsharing's booking window is 0, so weekly pickups are switched off there. */
+    FOODSHARING_REGULAR_PICKUPS_OFF,
+    /** Sync: weekly pickups are switched on again on Foodsharing. */
+    FOODSHARING_REGULAR_PICKUPS_ON,
+    /** A difference made on Foodsharing was settled: the portal stays, or it took over Foodsharing's. */
+    FOODSHARING_DIFFERENCE_RESOLVED
 }

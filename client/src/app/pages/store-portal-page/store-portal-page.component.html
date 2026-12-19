@@ -112,6 +112,43 @@
       @if (p.lastSyncError) {
         <p class="portal-alert portal-alert--danger"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ syncErrorText(p.lastSyncError) }}</p>
       }
+      @if (p.regularPickupsOff) {
+        <p class="portal-alert portal-alert--warning"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ i18n.t('storePortal.difference.regularOff') }}</p>
+      }
+      @if ((p.foodsharingWeeklySlots ?? []).length > 0) {
+        <section class="portal-alert portal-alert--danger portal-difference">
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <div class="portal-difference__body">
+            <p class="portal-difference__title">{{ i18n.t('storePortal.difference.weeklyPlan').replace('{by}', differenceBy(p.foodsharingWeeklyPlanBy)) }}</p>
+            <div class="portal-difference__plans">
+              <div>
+                <p class="portal-difference__label">{{ i18n.t('storePortal.difference.onFoodsharing') }}</p>
+                <ul>
+                  @for (slot of p.foodsharingWeeklySlots; track $index) {
+                    <li>{{ weekdayLabel(slot.weekday) }} {{ slot.startTime }} · {{ slot.totalSlots }} {{ i18n.t('storePortal.slots') }}@if (slot.description) { · {{ slot.description }}}</li>
+                  }
+                </ul>
+              </div>
+              <div>
+                <p class="portal-difference__label">{{ i18n.t('storePortal.difference.inPortal') }}</p>
+                <ul>
+                  @for (slot of p.weeklySlots; track $index) {
+                    <li>{{ weekdayLabel(slot.weekday) }} {{ slot.startTime }} · {{ slot.totalSlots }} {{ i18n.t('storePortal.slots') }}@if (slot.description) { · {{ slot.description }}}</li>
+                  } @empty {
+                    <li>{{ i18n.t('storePortal.difference.none') }}</li>
+                  }
+                </ul>
+              </div>
+            </div>
+            @if (canEdit()) {
+              <div class="portal-difference__actions">
+                <button pButton type="button" size="small" severity="danger" [outlined]="true" icon="pi pi-replay" [label]="i18n.t('storePortal.difference.keepPortalPlan')" (click)="resolveWeeklyPlanDifference(Resolution.KeepPortal)" [disabled]="busy()"></button>
+                <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-download" [label]="i18n.t('storePortal.difference.acceptFoodsharingPlan')" (click)="resolveWeeklyPlanDifference(Resolution.AcceptFoodsharing)" [disabled]="busy()"></button>
+              </div>
+            }
+          </div>
+        </section>
+      }
 
       <nav class="portal-tabs" role="tablist">
         <button type="button" role="tab" [class.active]="tab() === 'calendar'" [attr.aria-selected]="tab() === 'calendar'" (click)="selectTab('calendar')"><i class="pi pi-calendar" aria-hidden="true"></i>{{ i18n.t('storePortal.tabCalendar') }}</button>
@@ -149,7 +186,7 @@
               <h3 class="portal-day__title">{{ weekdayOf(day.pickups[0].pickupDate) }} {{ day.pickups[0].pickupDate | zurichDateTime: 'date' }}@if ((day.pickups[0].pickupDate | zurichDateTime: 'day') !== (day.pickups[0].pickupDate | zurichDateTime: 'date')) {<span class="portal-day__relative"> · {{ day.pickups[0].pickupDate | zurichDateTime: 'day' }}</span>}</h3>
               <ul class="portal-pickups">
                 @for (pickup of day.pickups; track pickup.id) {
-                  <li class="portal-pickup" [class.portal-pickup--removed]="pickup.removed" [class.portal-pickup--past]="isPast(pickup)">
+                  <li class="portal-pickup" [class.portal-pickup--removed]="pickup.removed && !pickup.foodsharingDifference" [class.portal-pickup--difference]="!!pickup.foodsharingDifference" [class.portal-pickup--past]="isPast(pickup)">
                     <div class="portal-pickup__time">{{ pickup.pickupDate | zurichDateTime: 'time' }}</div>
                     <div class="portal-pickup__main">
                       <div class="portal-pickup__line">
@@ -180,10 +217,19 @@
                       @if (pickup.syncMessage) {
                         <p class="portal-pickup__note portal-pickup__note--warn"><i class="pi pi-exclamation-circle" aria-hidden="true"></i>{{ pickup.syncMessage }}</p>
                       }
+                      @if (pickup.foodsharingDifference) {
+                        <p class="portal-pickup__note portal-pickup__note--danger"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ differenceText(pickup) }}</p>
+                      }
                     </div>
                     @if (canEdit() && !isPast(pickup)) {
                       <div class="portal-pickup__actions">
-                        @if (pickup.removed) {
+                        @if (pickup.foodsharingDifference === Difference.ReopenedOnFoodsharing) {
+                          <button pButton type="button" size="small" severity="danger" [outlined]="true" icon="pi pi-ban" [label]="i18n.t('storePortal.difference.cancelAgain')" (click)="resolveDifference(pickup, Resolution.KeepPortal)" [disabled]="busy()"></button>
+                          <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-undo" [label]="i18n.t('storePortal.restore')" (click)="resolveDifference(pickup, Resolution.AcceptFoodsharing)" [disabled]="busy()"></button>
+                        } @else if (pickup.foodsharingDifference === Difference.AddedOnFoodsharing) {
+                          <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-check" [label]="i18n.t('storePortal.difference.keep')" (click)="resolveDifference(pickup, Resolution.AcceptFoodsharing)" [disabled]="busy()"></button>
+                          <button pButton type="button" size="small" severity="danger" [outlined]="true" icon="pi pi-ban" [label]="i18n.t('storePortal.difference.cancelOnFoodsharing')" (click)="resolveDifference(pickup, Resolution.KeepPortal)" [disabled]="busy()"></button>
+                        } @else if (pickup.removed) {
                           <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-undo" [label]="i18n.t('storePortal.restore')" (click)="restore(pickup)" [disabled]="busy()"></button>
                         } @else {
                           <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-pencil" [label]="i18n.t('common.edit')" (click)="openEdit(pickup)"></button>

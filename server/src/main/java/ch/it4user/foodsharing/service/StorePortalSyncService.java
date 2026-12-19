@@ -6,6 +6,7 @@ import ch.it4user.foodsharing.domain.entity.StorePortalPickup;
 import ch.it4user.foodsharing.domain.entity.StorePortalWeeklySlot;
 import ch.it4user.foodsharing.domain.enumtype.StorePortalAction;
 import ch.it4user.foodsharing.domain.enumtype.StorePortalActor;
+import ch.it4user.foodsharing.domain.enumtype.StorePortalFoodsharingDifference;
 import ch.it4user.foodsharing.domain.enumtype.StorePortalSyncStatus;
 import ch.it4user.foodsharing.repository.FoodsharingAdminConnectionRepository;
 import ch.it4user.foodsharing.repository.StorePortalPickupRepository;
@@ -83,6 +84,12 @@ public class StorePortalSyncService {
     private static final Duration RETRY_AFTER_FAILURE = Duration.ofMinutes(30);
     private static final Duration ROUTINE_CHECK = Duration.ofDays(1);
     private static final Duration INTERVAL_CHECK = Duration.ofDays(1);
+    /** Earliest new reading of the booking window when pickups Foodsharing showed are gone. */
+    private static final Duration INTERVAL_RECHECK = Duration.ofMinutes(10);
+    /** Foodsharing store log: the slots of a pickup were set (also adding, cancelling or opening it again). */
+    static final int LOG_SLOT_COUNT_CHANGED = 22;
+    /** Foodsharing store log: the weekly pickups were changed. */
+    static final int LOG_REGULAR_PICKUPS_CHANGED = 26;
     private static final DateTimeFormatter MESSAGE_DATE = DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy 'um' HH:mm 'Uhr'", Locale.GERMAN).withZone(ZONE);
     private static final DateTimeFormatter MESSAGE_TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN).withZone(ZONE);
     private static final DateTimeFormatter COMMENT_DATE_TIME = DateTimeFormatter.ofPattern("d.M. HH:mm", Locale.GERMAN).withZone(ZONE);
@@ -94,6 +101,7 @@ public class StorePortalSyncService {
     private final FoodsharingPickupApiClient client;
     private final FoodsharingAvailability availability;
     private final StorePortalActivityLog activityLog;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate transaction;
     private final Map<UUID, ReentrantLock> locks = new ConcurrentHashMap<>();
     private final Set<UUID> queued = ConcurrentHashMap.newKeySet();
@@ -106,8 +114,9 @@ public class StorePortalSyncService {
     public StorePortalSyncService(StorePortalRepository portalRepository, StorePortalWeeklySlotRepository weeklySlotRepository,
                                   StorePortalPickupRepository pickupRepository, FoodsharingAdminConnectionRepository connectionRepository,
                                   FoodsharingPickupApiClient client, FoodsharingAvailability availability, StorePortalActivityLog activityLog,
-                                  PlatformTransactionManager transactionManager) {
+                                  PlatformTransactionManager transactionManager, org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.activityLog = activityLog;
+        this.eventPublisher = eventPublisher;
         this.portalRepository = portalRepository;
         this.weeklySlotRepository = weeklySlotRepository;
         this.pickupRepository = pickupRepository;
@@ -217,8 +226,10 @@ public class StorePortalSyncService {
         }
         extendCalendar(portal, LocalDate.now(ZONE));
         FoodsharingAdminConnection connection = requireConnection(portal);
-        Duration releaseWindow = releaseWindow(portal, connection, now);
-        Instant releasedUntil = now.plus(releaseWindow);
+        List<StorePortalFoodsharingDifferenceEvent.Difference> differences = new ArrayList<>();
+        // Weekly pickups changed directly on Foodsharing: shown as a difference; until it is settled, no weekly pickup
+        // is created or taken over (they would be duplicates of Foodsharing's new times).
+        boolean planDiffers = checkWeeklyPlan(portal, connection, now, differences);
         Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing = new HashMap<>();
         // A pickup with 0 slots and nobody signed in is a cancellation (Foodsharing normally hides those).
         client.storePickups(connection, portal.getStoreId()).stream()
@@ -226,12 +237,19 @@ public class StorePortalSyncService {
                 .forEach(pickup -> onFoodsharing.put(pickup.date(), pickup));
 
         List<StorePortalPickup> pickups = pickupRepository.findAllByPortalAndPickupDateAfterOrderByPickupDateAsc(portal, now.minus(Duration.ofDays(1)));
-        adoptUnknownFoodsharingPickups(portal, pickups, onFoodsharing, now);
+        // Pickups Foodsharing showed and no longer does: its booking window may have changed, so it is read again
+        // before anything is created again.
+        boolean gone = pickups.stream().anyMatch(p -> !p.isRemoved() && p.getFoodsharingDate() != null
+                && p.getFoodsharingDate().isAfter(now) && !onFoodsharing.containsKey(p.getFoodsharingDate()));
+        Duration releaseWindow = releaseWindow(portal, connection, now, gone, differences);
+        Instant releasedUntil = now.plus(releaseWindow);
+        boolean pauseWeekly = planDiffers || portal.isRegularPickupsOff();
+        if (!planDiffers) adoptUnknownFoodsharingPickups(portal, connection, pickups, onFoodsharing, now, differences);
         int failed = 0;
         for (StorePortalPickup pickup : pickups) {
             if (!isOpen(pickup, now)) continue;
             try {
-                syncPickup(portal, connection, pickup, onFoodsharing, releasedUntil, now);
+                syncPickup(portal, connection, pickup, onFoodsharing, releasedUntil, now, pauseWeekly);
             } catch (RuntimeException exception) {
                 failed++;
                 if (pickup.getSyncStatus() != StorePortalSyncStatus.FAILED) {
@@ -242,6 +260,10 @@ public class StorePortalSyncService {
                 pickup.setSyncMessage(truncate(describe(exception), 2000));
                 log.warn("Store portal {} pickup {} at {} could not be synced: {}", portal.getId(), pickup.getId(), pickup.getPickupDate(), describe(exception));
             }
+        }
+        if (!planDiffers) checkReopenedPickups(portal, connection, pickups, onFoodsharing, now, differences);
+        if (!differences.isEmpty()) {
+            eventPublisher.publishEvent(new StorePortalFoodsharingDifferenceEvent(portal.getId(), List.copyOf(differences)));
         }
         portal.setLastSyncAt(now);
         portal.setLastSyncError(failed == 0 ? null : failed + " Abholung(en) konnten nicht an Foodsharing übertragen werden.");
@@ -254,14 +276,27 @@ public class StorePortalSyncService {
         portal.setNextSyncAt(next);
     }
 
-    /** The store's release window ({@code calendarInterval}), read from Foodsharing at most once a day. */
-    private Duration releaseWindow(StorePortal portal, FoodsharingAdminConnection connection, Instant now) {
+    /**
+     * The store's release window ({@code calendarInterval}), read from Foodsharing at most once a day, or again (at most
+     * every 10 minutes) when pickups Foodsharing showed are gone. 0 means weekly pickups are switched off there.
+     */
+    private Duration releaseWindow(StorePortal portal, FoodsharingAdminConnection connection, Instant now, boolean recheck,
+                                   List<StorePortalFoodsharingDifferenceEvent.Difference> differences) {
         Instant checked = portal.getCalendarIntervalCheckedAt();
-        if (portal.getCalendarIntervalSeconds() == null || checked == null || checked.isBefore(now.minus(INTERVAL_CHECK))) {
+        if (portal.getCalendarIntervalSeconds() == null || checked == null || checked.isBefore(now.minus(INTERVAL_CHECK))
+                || (recheck && checked.isBefore(now.minus(INTERVAL_RECHECK)))) {
             portal.setCalendarIntervalSeconds(client.calendarIntervalSeconds(connection, portal.getStoreId()));
             portal.setCalendarIntervalCheckedAt(now);
         }
         long seconds = portal.getCalendarIntervalSeconds();
+        boolean off = seconds <= 0;
+        if (off != portal.isRegularPickupsOff()) {
+            portal.setRegularPickupsOff(off);
+            activityLog.entry(portal, StorePortalActor.SYSTEM,
+                    off ? StorePortalAction.FOODSHARING_REGULAR_PICKUPS_OFF : StorePortalAction.FOODSHARING_REGULAR_PICKUPS_ON).save();
+            if (off) differences.add(new StorePortalFoodsharingDifferenceEvent.Difference(
+                    StorePortalFoodsharingDifferenceEvent.Kind.REGULAR_PICKUPS_OFF, null, null));
+        }
         return seconds > 0 ? Duration.ofSeconds(seconds) : DEFAULT_RELEASE_WINDOW;
     }
 
@@ -293,7 +328,8 @@ public class StorePortalSyncService {
     }
 
     private void syncPickup(StorePortal portal, FoodsharingAdminConnection connection, StorePortalPickup pickup,
-                            Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing, Instant releasedUntil, Instant now) {
+                            Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing, Instant releasedUntil, Instant now,
+                            boolean pauseWeekly) {
         long storeId = portal.getStoreId();
         if (!pickup.isRemoved() && pickup.getFoodsharingDate() != null && !pickup.getFoodsharingDate().isAfter(now)) {
             // The pickup on Foodsharing has taken place (after a small time change at its earlier time, while the
@@ -311,6 +347,7 @@ public class StorePortalSyncService {
         if (pickup.isRemoved()) {
             if (source != null && source.isAfter(now)) {
                 cancel(portal, connection, source, null, existing, pickup.getNote(), removalMessage(portal, source, pickup.getNote()));
+                onFoodsharing.remove(source);
                 pickup.setFoodsharingDate(null);
                 if (source.equals(pickup.getScheduleDate())) pickup.setScheduleCancelled(true);
             }
@@ -342,9 +379,19 @@ public class StorePortalSyncService {
                 return;
             }
             cancel(portal, connection, source, wanted, existing, pickup.getNote(), moveMessage(portal, source, wanted, pickup.getNote()));
+            // Gone for the rest of this sync too: no other pickup may take it as its own.
+            onFoodsharing.remove(source);
             pickup.setFoodsharingDate(null);
             pickup.setBookedSlots(0);
             if (source.equals(pickup.getScheduleDate())) pickup.setScheduleCancelled(true);
+        }
+        if (pauseWeekly && source == null && !pickup.isManuallyChanged()) {
+            // Foodsharing's weekly pickups differ or are switched off: a weekly pickup it does not show is not created.
+            pickup.setSyncStatus(StorePortalSyncStatus.WAITING_FOR_RELEASE);
+            pickup.setSyncMessage(portal.isRegularPickupsOff()
+                    ? "Wöchentliche Abholungen sind auf Foodsharing ausgeschaltet."
+                    : "Die wöchentlichen Abholungen auf Foodsharing weichen vom Portal ab.");
+            return;
         }
         if (wanted.isAfter(releasedUntil)) {
             pickup.setSyncStatus(StorePortalSyncStatus.WAITING_FOR_RELEASE);
@@ -501,14 +548,23 @@ public class StorePortalSyncService {
      * Pickups on Foodsharing that no row stands for (e.g. added on Foodsharing itself) become rows, so the portal shows
      * the real calendar.
      */
-    private void adoptUnknownFoodsharingPickups(StorePortal portal, List<StorePortalPickup> pickups,
-                                                Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing, Instant now) {
+    private void adoptUnknownFoodsharingPickups(StorePortal portal, FoodsharingAdminConnection connection, List<StorePortalPickup> pickups,
+                                                Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing, Instant now,
+                                                List<StorePortalFoodsharingDifferenceEvent.Difference> differences) {
         Set<Instant> claimed = new HashSet<>();
         for (StorePortalPickup pickup : pickups) {
             if (pickup.getFoodsharingDate() != null) claimed.add(pickup.getFoodsharingDate());
+            if (pickup.isRemoved() && !pickup.isManuallyChanged()) {
+                // Removed by the weekly plan: a pickup opened at its time on Foodsharing is a new one added there.
+                if (pickup.getScheduleDate() != null && !pickup.isScheduleCancelled()) claimed.add(pickup.getScheduleDate());
+                continue;
+            }
+            // A pickup the store deleted claims its time: opened again on Foodsharing, it is shown as reopened.
             if (pickup.getScheduleDate() != null) claimed.add(pickup.getScheduleDate());
             claimed.add(pickup.getPickupDate());
         }
+        // The first sync of a new portal takes over what Foodsharing has without calling it a difference.
+        boolean flag = portal.getLastSyncAt() != null;
         for (FoodsharingPickupApiClient.StorePickup foodsharingPickup : onFoodsharing.values()) {
             if (claimed.contains(foodsharingPickup.date()) || !foodsharingPickup.date().isAfter(now) || foodsharingPickup.totalSlots() <= 0) continue;
             StorePortalPickup pickup = new StorePortalPickup();
@@ -521,9 +577,146 @@ public class StorePortalSyncService {
             pickup.setManuallyChanged(true);
             pickup.setSyncStatus(StorePortalSyncStatus.SYNCED);
             pickup.setSyncedAt(now);
+            if (flag) {
+                String by = lastActor(connection, portal.getStoreId(), LOG_SLOT_COUNT_CHANGED, foodsharingPickup.date(), now);
+                pickup.setFoodsharingDifference(StorePortalFoodsharingDifference.ADDED_ON_FOODSHARING);
+                pickup.setFoodsharingDifferenceBy(by);
+                pickup.setFoodsharingDifferenceAt(now);
+                activityLog.entry(portal, StorePortalActor.SYSTEM, StorePortalAction.FOODSHARING_PICKUP_ADDED).actorName(by)
+                        .pickupDate(foodsharingPickup.date()).totalSlots(foodsharingPickup.totalSlots()).save();
+                differences.add(new StorePortalFoodsharingDifferenceEvent.Difference(
+                        StorePortalFoodsharingDifferenceEvent.Kind.PICKUP_ADDED, foodsharingPickup.date(), by));
+            }
             pickups.add(pickupRepository.save(pickup));
         }
         pickups.sort(Comparator.comparing(StorePortalPickup::getPickupDate));
+    }
+
+    /**
+     * A pickup the store deleted (and the sync cancelled on Foodsharing) that Foodsharing shows again: it was opened
+     * again there. It is shown in red with what Foodsharing has, until the store cancels it again or restores it; the
+     * mark goes when Foodsharing no longer shows it.
+     */
+    private void checkReopenedPickups(StorePortal portal, FoodsharingAdminConnection connection, List<StorePortalPickup> pickups,
+                                      Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing, Instant now,
+                                      List<StorePortalFoodsharingDifferenceEvent.Difference> differences) {
+        for (StorePortalPickup pickup : pickups) {
+            if (!pickup.isRemoved() || !pickup.isManuallyChanged()) continue;
+            boolean cancelled = pickup.getFoodsharingDate() == null && (pickup.getScheduleDate() == null || pickup.isScheduleCancelled());
+            if (!cancelled) continue;
+            Instant open = java.util.stream.Stream.of(pickup.getPickupDate(), pickup.getScheduleDate()).filter(Objects::nonNull)
+                    .filter(date -> date.isAfter(now) && onFoodsharing.containsKey(date) && pickups.stream().noneMatch(other -> other != pickup
+                            && !other.isRemoved() && (date.equals(other.getPickupDate()) || date.equals(other.getFoodsharingDate()))))
+                    .findFirst().orElse(null);
+            if (open == null) {
+                if (pickup.getFoodsharingDifference() == StorePortalFoodsharingDifference.REOPENED_ON_FOODSHARING) clearDifference(pickup);
+                continue;
+            }
+            FoodsharingPickupApiClient.StorePickup shown = onFoodsharing.get(open);
+            pickup.setBookedSlots(shown.userIds().size());
+            pickup.setTotalSlots(shown.totalSlots());
+            pickup.setDescription(truncate(shown.description(), MAX_DESCRIPTION_LENGTH));
+            if (pickup.getFoodsharingDifference() == StorePortalFoodsharingDifference.REOPENED_ON_FOODSHARING && open.equals(pickup.getPickupDate())) continue;
+            String by = lastActor(connection, portal.getStoreId(), LOG_SLOT_COUNT_CHANGED, open, now);
+            pickup.setPickupDate(open);
+            pickup.setFoodsharingDifference(StorePortalFoodsharingDifference.REOPENED_ON_FOODSHARING);
+            pickup.setFoodsharingDifferenceBy(by);
+            pickup.setFoodsharingDifferenceAt(now);
+            activityLog.entry(portal, StorePortalActor.SYSTEM, StorePortalAction.FOODSHARING_PICKUP_REOPENED).actorName(by)
+                    .pickupDate(open).totalSlots(shown.totalSlots()).affectedCount(shown.userIds().size()).save();
+            differences.add(new StorePortalFoodsharingDifferenceEvent.Difference(
+                    StorePortalFoodsharingDifferenceEvent.Kind.PICKUP_REOPENED, open, by));
+        }
+    }
+
+    static void clearDifference(StorePortalPickup pickup) {
+        pickup.setFoodsharingDifference(null);
+        pickup.setFoodsharingDifferenceBy(null);
+        pickup.setFoodsharingDifferenceAt(null);
+    }
+
+    /** Who last did {@code actionType} (at the pickup {@code date}, or any when null) by Foodsharing's store log; null if unknown. */
+    private String lastActor(FoodsharingAdminConnection connection, long storeId, int actionType, Instant date, Instant now) {
+        try {
+            List<FoodsharingPickupModels.StoreLogEntry> entries = date == null
+                    ? client.storeLogAll(connection, storeId, now.minus(Duration.ofDays(7)), now.plus(Duration.ofHours(1)), actionType)
+                    : client.storeLog(connection, storeId, now.minus(Duration.ofDays(30)), now.plus(Duration.ofHours(1)), actionType);
+            return entries.stream().filter(entry -> date == null || date.equals(entry.dateReference()))
+                    .max(Comparator.comparing(FoodsharingPickupModels.StoreLogEntry::performedAt))
+                    .map(entry -> emptyToNull(entry.actorName())).orElse(null);
+        } catch (RuntimeException exception) {
+            log.debug("Store log of store {} could not be read: {}", storeId, exception.getMessage());
+            return null;
+        }
+    }
+
+    // ---------------------------------------------------------------- weekly pickups changed on Foodsharing
+
+    /** Weekly pickups as one comparable text: a line per pickup ({@code weekday|HH:mm|slots|description}), sorted. */
+    static String planText(List<FoodsharingPickupApiClient.RegularPickupSlot> slots) {
+        return slots.stream()
+                .map(slot -> slot.isoWeekday() + "|" + slot.startTime() + "|" + slot.totalSlots() + "|" + oneLine(slot.description()))
+                .sorted().collect(Collectors.joining("\n"));
+    }
+
+    static List<FoodsharingPickupApiClient.RegularPickupSlot> parsePlanText(String text) {
+        List<FoodsharingPickupApiClient.RegularPickupSlot> result = new ArrayList<>();
+        if (text == null || text.isBlank()) return result;
+        for (String line : text.split("\n")) {
+            String[] parts = line.split("\\|", 4);
+            if (parts.length < 3) continue;
+            result.add(new FoodsharingPickupApiClient.RegularPickupSlot(Integer.parseInt(parts[0]), parts[1], Integer.parseInt(parts[2]),
+                    parts.length > 3 ? emptyToNull(parts[3]) : null));
+        }
+        return result;
+    }
+
+    private static String oneLine(String text) {
+        String value = emptyToNull(text);
+        return value == null ? "" : value.replace('\n', ' ').replace('\r', ' ').replace('|', '/').trim();
+    }
+
+    /**
+     * Compares Foodsharing's weekly pickups with the portal's. Changed there and different from the portal: kept as a
+     * difference (shown until the store decides). The first look after the update only records what Foodsharing has.
+     * Returns whether they differ (as shown).
+     */
+    private boolean checkWeeklyPlan(StorePortal portal, FoodsharingAdminConnection connection, Instant now,
+                                    List<StorePortalFoodsharingDifferenceEvent.Difference> differences) {
+        String onFoodsharing = planText(client.regularPickups(connection, portal.getStoreId()));
+        String seen = portal.getFoodsharingWeeklyPlanSeen();
+        portal.setFoodsharingWeeklyPlanSeen(onFoodsharing);
+        if (onFoodsharing.equals(planText(currentSlots(portal)))) {
+            clearPlanDifference(portal);
+            return false;
+        }
+        if (seen == null) return false;
+        if (onFoodsharing.equals(seen)) return portal.getFoodsharingWeeklyPlan() != null;
+        String by = lastActor(connection, portal.getStoreId(), LOG_REGULAR_PICKUPS_CHANGED, null, now);
+        portal.setFoodsharingWeeklyPlan(onFoodsharing);
+        portal.setFoodsharingWeeklyPlanBy(by);
+        portal.setFoodsharingWeeklyPlanAt(now);
+        activityLog.entry(portal, StorePortalActor.SYSTEM, StorePortalAction.FOODSHARING_WEEKLY_PLAN_CHANGED).actorName(by)
+                .details(describePlan(parsePlanText(onFoodsharing))).save();
+        differences.add(new StorePortalFoodsharingDifferenceEvent.Difference(
+                StorePortalFoodsharingDifferenceEvent.Kind.WEEKLY_PLAN_CHANGED, null, by));
+        return true;
+    }
+
+    static void clearPlanDifference(StorePortal portal) {
+        portal.setFoodsharingWeeklyPlan(null);
+        portal.setFoodsharingWeeklyPlanBy(null);
+        portal.setFoodsharingWeeklyPlanAt(null);
+    }
+
+    private static final String[] WEEKDAYS = {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
+
+    static String describePlan(List<FoodsharingPickupApiClient.RegularPickupSlot> slots) {
+        if (slots.isEmpty()) return "Keine wöchentlichen Abholungen";
+        return slots.stream().sorted(Comparator.comparing(FoodsharingPickupApiClient.RegularPickupSlot::isoWeekday)
+                        .thenComparing(FoodsharingPickupApiClient.RegularPickupSlot::startTime))
+                .map(slot -> WEEKDAYS[Math.floorMod(slot.isoWeekday() - 1, 7)] + " " + slot.startTime() + " (" + slot.totalSlots() + ")")
+                .collect(Collectors.joining(", "));
     }
 
     /**
@@ -538,26 +731,38 @@ public class StorePortalSyncService {
         if (planned != null) applyPlan(portal, planned.from(), currentSlots(portal), null);
         List<StorePortalPickup> pickups = pickupRepository.findAllByPortalAndPickupDateAfterOrderByPickupDateAsc(portal, Instant.now().minus(Duration.ofDays(1)));
         Instant now = Instant.now();
-        for (FoodsharingPickupApiClient.StorePickup shown : client.storePickups(connection, portal.getStoreId())) {
-            if (!shown.date().isAfter(now) || shown.totalSlots() <= 0) continue;
-            client.editPickup(connection, portal.getStoreId(), shown.date(), shown.totalSlots(), nullToEmpty(shown.description()));
-            pickups.stream()
-                    .filter(pickup -> pickup.getFoodsharingDate() == null && shown.date().equals(pickup.getScheduleDate()) && !pickup.isScheduleCancelled())
-                    .forEach(pickup -> pickup.setFoodsharingDate(shown.date()));
-        }
-        // A regular pickup that is removed or moved but not cancelled yet (the sync had not run): cancel it now. Else it
-        // counts as gone below, and new weekly slots at the same time would bring it back on Foodsharing.
-        for (StorePortalPickup pickup : pickups) {
-            if (pickup.getFoodsharingDate() == null && pickup.getScheduleDate() != null && !pickup.isScheduleCancelled()
-                    && pickup.getScheduleDate().isAfter(now)
-                    && (pickup.isRemoved() || !pickup.getScheduleDate().equals(pickup.getPickupDate()))) {
-                client.editPickup(connection, portal.getStoreId(), pickup.getScheduleDate(), 0, "");
-                pickup.setScheduleCancelled(true);
+        // Foodsharing has these weekly pickups already (e.g. taken over from there): nothing to send, and the whole
+        // store team gets no notification about a change.
+        if (!planText(client.regularPickups(connection, portal.getStoreId())).equals(planText(slots))) {
+            for (FoodsharingPickupApiClient.StorePickup shown : client.storePickups(connection, portal.getStoreId())) {
+                if (!shown.date().isAfter(now) || shown.totalSlots() <= 0) continue;
+                // Only pickups of the portal, or with sign-ups, are kept as they are; others of weekly pickups changed on
+                // Foodsharing go with them.
+                boolean ours = pickups.stream().anyMatch(pickup -> shown.date().equals(pickup.getFoodsharingDate())
+                        || shown.date().equals(pickup.getScheduleDate()) || shown.date().equals(pickup.getPickupDate()));
+                if (!ours && shown.userIds().isEmpty()) continue;
+                client.editPickup(connection, portal.getStoreId(), shown.date(), shown.totalSlots(), nullToEmpty(shown.description()));
+                pickups.stream()
+                        .filter(pickup -> pickup.getFoodsharingDate() == null && shown.date().equals(pickup.getScheduleDate()) && !pickup.isScheduleCancelled())
+                        .forEach(pickup -> pickup.setFoodsharingDate(shown.date()));
             }
+            // A regular pickup that is removed or moved but not cancelled yet (the sync had not run): cancel it now. Else
+            // it counts as gone below, and new weekly slots at the same time would bring it back on Foodsharing.
+            for (StorePortalPickup pickup : pickups) {
+                if (pickup.getFoodsharingDate() == null && pickup.getScheduleDate() != null && !pickup.isScheduleCancelled()
+                        && pickup.getScheduleDate().isAfter(now)
+                        && (pickup.isRemoved() || !pickup.getScheduleDate().equals(pickup.getPickupDate()))) {
+                    client.editPickup(connection, portal.getStoreId(), pickup.getScheduleDate(), 0, "");
+                    pickup.setScheduleCancelled(true);
+                }
+            }
+            client.replaceRegularPickups(connection, portal.getStoreId(), slots);
+            // Regular pickups of the old weekly slots that are not shown yet no longer exist on Foodsharing.
+            pickups.stream().filter(pickup -> pickup.getFoodsharingDate() == null).forEach(pickup -> pickup.setScheduleCancelled(true));
         }
-        client.replaceRegularPickups(connection, portal.getStoreId(), slots);
-        // Regular pickups of the old weekly slots that are not shown yet no longer exist on Foodsharing.
-        pickups.stream().filter(pickup -> pickup.getFoodsharingDate() == null).forEach(pickup -> pickup.setScheduleCancelled(true));
+        // Foodsharing and the portal agree again.
+        portal.setFoodsharingWeeklyPlanSeen(planText(slots));
+        clearPlanDifference(portal);
 
         List<FoodsharingPickupApiClient.RegularPickupSlot> oldSlots = currentSlots(portal);
         weeklySlotRepository.deleteAllByPortalAndValidFromIsNull(portal);
@@ -655,9 +860,11 @@ public class StorePortalSyncService {
     /**
      * What the current weekly pickups of {@code day} become. Before the planned plan's first day (or without one) they
      * stay; from then on each is moved to a pickup of the planned plan (same time first, then in order) or removed, and
-     * pickups the planned plan has in addition are new.
+     * pickups the planned plan has in addition are new. When the day has fewer pickups than before, the weekly pickups
+     * in {@code removedFirst} (deleted by the store on that day) are the ones that go, so the others keep a pickup.
      */
-    static List<Target> targets(LocalDate day, List<FoodsharingPickupApiClient.RegularPickupSlot> current, PlannedPlan planned) {
+    static List<Target> targets(LocalDate day, List<FoodsharingPickupApiClient.RegularPickupSlot> current, PlannedPlan planned,
+                                Set<Instant> removedFirst) {
         List<Occurrence> old = occurrences(current, day, day);
         List<Target> result = new ArrayList<>();
         if (planned == null || day.isBefore(planned.from())) {
@@ -673,6 +880,13 @@ public class StorePortalSyncService {
             } else {
                 wanted.remove(same);
                 result.add(new Target(o.date(), same.date(), same.totalSlots(), same.description(), false));
+            }
+        }
+        for (java.util.Iterator<Occurrence> it = left.iterator(); it.hasNext() && left.size() > wanted.size(); ) {
+            Occurrence o = it.next();
+            if (removedFirst.contains(o.date())) {
+                it.remove();
+                result.add(new Target(o.date(), o.date(), o.totalSlots(), o.description(), true));
             }
         }
         for (int i = 0; i < Math.max(left.size(), wanted.size()); i++) {
@@ -703,6 +917,7 @@ public class StorePortalSyncService {
         List<StorePortalPickup> pickups = pickupRepository.findAllByPortalAndPickupDateAfterOrderByPickupDateAsc(portal, now.minus(Duration.ofDays(1)));
         Set<Instant> kept = pickups.stream().filter(StorePortalPickup::isManuallyChanged)
                 .flatMap(p -> java.util.stream.Stream.of(p.getScheduleDate(), p.getPickupDate())).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Instant> removedByStore = removedByStore(pickups);
         Map<LocalDate, List<StorePortalPickup>> generatedByDay = pickups.stream()
                 .filter(p -> !p.isManuallyChanged() && anchor(p).isAfter(now))
                 .filter(p -> !anchor(p).atZone(ZONE).toLocalDate().isBefore(first))
@@ -715,7 +930,7 @@ public class StorePortalSyncService {
                 if (row.getScheduleDate() != null && !bySchedule.containsKey(row.getScheduleDate())) bySchedule.put(row.getScheduleDate(), row);
                 else added.add(row);
             });
-            for (Target target : targets(day, current, planned)) {
+            for (Target target : targets(day, current, planned, removedByStore)) {
                 if (!target.pickupDate().isAfter(now) && (target.scheduleDate() == null || !target.scheduleDate().isAfter(now))) continue;
                 StorePortalPickup row;
                 if (target.scheduleDate() != null) {
@@ -791,6 +1006,7 @@ public class StorePortalSyncService {
         LocalDate today = LocalDate.now(ZONE);
         LocalDate until = portal.getGeneratedUntil() == null ? today.plusWeeks(CALENDAR_WEEKS) : portal.getGeneratedUntil();
         List<StorePortalPickup> all = new ArrayList<>(pickups);
+        Set<Instant> removedByStore = removedByStore(pickups);
         for (LocalDate day = today; !day.isAfter(until); day = day.plusDays(1)) {
             LocalDate thisDay = day;
             // Also earlier today: a pickup removed at 10:00 still stands for its weekly pickup moved to 11:00.
@@ -802,7 +1018,7 @@ public class StorePortalSyncService {
                             && p.getPickupDate().atZone(ZONE).toLocalDate().equals(thisDay))
                     .collect(Collectors.groupingBy(StorePortalPickup::getPickupDate, java.util.LinkedHashMap::new, Collectors.toList()));
             List<Target> toCreate = new ArrayList<>();
-            for (Target target : targets(day, oldSlots, new PlannedPlan(day, slots))) {
+            for (Target target : targets(day, oldSlots, new PlannedPlan(day, slots), removedByStore)) {
                 if (target.scheduleDate() == null) {
                     if (target.pickupDate().isAfter(now)) toCreate.add(target);
                     continue;
@@ -839,6 +1055,12 @@ public class StorePortalSyncService {
             }
         }
         portal.setGeneratedUntil(until);
+    }
+
+    /** The weekly pickups the store deleted on their day. */
+    private static Set<Instant> removedByStore(List<StorePortalPickup> pickups) {
+        return pickups.stream().filter(p -> p.isRemoved() && p.isManuallyChanged() && p.getScheduleDate() != null)
+                .map(StorePortalPickup::getScheduleDate).collect(Collectors.toSet());
     }
 
     /** The next new pickup whose time the store does not keep otherwise. */
@@ -913,7 +1135,7 @@ public class StorePortalSyncService {
         Set<Instant> existing = pickupRepository.findAllByPortalAndPickupDateAfterOrderByPickupDateAsc(portal, now.minus(Duration.ofDays(1))).stream()
                 .flatMap(p -> java.util.stream.Stream.of(p.getScheduleDate(), p.getPickupDate())).filter(Objects::nonNull).collect(Collectors.toSet());
         for (LocalDate day = from.plusDays(1); !day.isAfter(until); day = day.plusDays(1)) {
-            for (Target target : targets(day, slots, planned)) {
+            for (Target target : targets(day, slots, planned, Set.of())) {
                 if (!target.pickupDate().isAfter(now) || existing.contains(target.pickupDate())
                         || (target.scheduleDate() != null && existing.contains(target.scheduleDate()))) continue;
                 applyTarget(portal, null, target, note);

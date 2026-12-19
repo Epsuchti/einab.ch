@@ -91,6 +91,48 @@
   color: var(--app-danger);
 }
 
+.portal-alert--warning {
+  background: #fbf3e6;
+  color: var(--app-warning);
+}
+
+.portal-difference {
+  border: 1px solid var(--app-danger);
+}
+
+.portal-difference__body {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.portal-difference__title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.portal-difference__plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem 1rem;
+
+  ul {
+    margin: 0;
+    padding-left: 1.1rem;
+  }
+}
+
+.portal-difference__label {
+  margin: 0 0 0.2rem;
+  font-weight: 600;
+}
+
+.portal-difference__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 .portal-alert--info {
   background: #e8f3f8;
   color: var(--app-info);
@@ -219,6 +261,12 @@
   opacity: 0.6;
 }
 
+// Changed directly on Foodsharing: red until the store decides.
+.portal-pickup--difference {
+  border-color: var(--app-danger);
+  background: #fbeceb;
+}
+
 .portal-pickup__time {
   font-size: 1.15rem;
   font-weight: 700;
@@ -258,6 +306,11 @@
 
 .portal-pickup__note--warn {
   color: var(--app-warning);
+}
+
+.portal-pickup__note--danger {
+  color: var(--app-danger);
+  font-weight: 600;
 }
 
 .portal-pickup__actions {
