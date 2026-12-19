@@ -330,6 +330,9 @@ export class StorePortalPageComponent implements OnInit {
         return 'danger';
       case StorePortalSyncStatus.TimeChangeNotified:
         return 'info';
+      case StorePortalSyncStatus.WaitingForRelease:
+        // Normal: the pickup lies beyond Foodsharing's booking window and is sent once its date opens.
+        return 'muted';
       default:
         return 'warning';
     }
