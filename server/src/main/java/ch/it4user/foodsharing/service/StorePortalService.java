@@ -553,6 +553,8 @@ public class StorePortalService {
             pickup.setDescription(StorePortalSyncService.emptyToNull(description));
             pickup.setNote(StorePortalSyncService.emptyToNull(reason));
             pickup.setManuallyChanged(true);
+            // Deleted on Foodsharing: changing it opens it again there, like "Open again".
+            if (pickup.getFoodsharingDifference() == StorePortalFoodsharingDifference.REMOVED_ON_FOODSHARING) pickup.setFoodsharingDate(null);
             StorePortalSyncService.clearDifference(pickup);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
             activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_CHANGED).actorName(by.name())
