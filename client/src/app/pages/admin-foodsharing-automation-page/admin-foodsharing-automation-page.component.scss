@@ -497,13 +497,18 @@
 
 .advert-preview {
   margin-top: 0.5rem;
+  box-sizing: border-box;
+  width: 100%;
   max-width: 28rem;
+  min-width: 0;
   padding: 0.5rem;
   border: 1px dashed #cbd5e1;
   border-radius: 6px;
   background: #f8fafc;
   color: #334155;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .advert-config {
@@ -1152,6 +1157,9 @@
 }
 
 .advert-preview-accordion {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
   margin-top: 0.75rem;
 }
 
