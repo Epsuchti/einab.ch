@@ -317,11 +317,18 @@ export class StorePortalPageComponent implements OnInit {
   differenceText(pickup: StorePortalPickupItem): string {
     const key = pickup.foodsharingDifference === StorePortalFoodsharingDifference.ReopenedOnFoodsharing
       ? 'storePortal.difference.reopened'
-      : 'storePortal.difference.added';
+      : pickup.foodsharingDifference === StorePortalFoodsharingDifference.RemovedOnFoodsharing
+        ? 'storePortal.difference.removed'
+        : 'storePortal.difference.added';
     return this.i18n.t(key)
       .replace('{by}', this.differenceBy(pickup.foodsharingDifferenceBy))
       .replace('{slots}', String(pickup.totalSlots))
       .replace('{count}', String(pickup.bookedSlots));
+  }
+
+  /** Deleted on Foodsharing and not settled yet: it is shown as removed there, not as booked or synced. */
+  goneOnFoodsharing(pickup: StorePortalPickupItem): boolean {
+    return pickup.foodsharingDifference === StorePortalFoodsharingDifference.RemovedOnFoodsharing;
   }
 
   differenceBy(name: string | undefined | null): string {
@@ -527,6 +534,7 @@ export class StorePortalPageComponent implements OnInit {
         return 'pi-eye';
       case 'FOODSHARING_PICKUP_REOPENED':
       case 'FOODSHARING_PICKUP_ADDED':
+      case 'FOODSHARING_PICKUP_REMOVED':
       case 'FOODSHARING_WEEKLY_PLAN_CHANGED':
       case 'FOODSHARING_REGULAR_PICKUPS_OFF':
         return 'pi-exclamation-triangle';

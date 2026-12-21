@@ -553,6 +553,8 @@ public class StorePortalService {
             pickup.setDescription(StorePortalSyncService.emptyToNull(description));
             pickup.setNote(StorePortalSyncService.emptyToNull(reason));
             pickup.setManuallyChanged(true);
+            // Deleted on Foodsharing: changing it opens it again there, like "Open again".
+            if (pickup.getFoodsharingDifference() == StorePortalFoodsharingDifference.REMOVED_ON_FOODSHARING) pickup.setFoodsharingDate(null);
             StorePortalSyncService.clearDifference(pickup);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
             activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_CHANGED).actorName(by.name())
@@ -606,7 +608,7 @@ public class StorePortalService {
         });
     }
 
-    /** Settles a pickup changed directly on Foodsharing (reopened after it was deleted, or added there). */
+    /** Settles a pickup changed directly on Foodsharing (reopened after it was deleted, added there, or deleted there). */
     public DetailView resolvePickupDifference(Editor editor, UUID pickupId, StorePortalDifferenceResolution resolution) {
         if (resolution == null) throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED);
         return calendarChange(editor, (portal, by) -> {
@@ -629,6 +631,20 @@ public class StorePortalService {
                     details = "Wiederhergestellt";
                 }
                 pickup.setFoodsharingDate(pickup.getPickupDate());
+            } else if (difference == StorePortalFoodsharingDifference.REMOVED_ON_FOODSHARING) {
+                if (keepPortal) {
+                    if (!pickup.getPickupDate().isAfter(Instant.now())) {
+                        throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_PICKUP_IN_PAST);
+                    }
+                    // The sync opens it again on Foodsharing.
+                    details = "Auf Foodsharing wieder geöffnet";
+                } else {
+                    pickup.setRemoved(true);
+                    // Its weekly pickup is gone on Foodsharing already: nothing is left to cancel.
+                    if (pickup.getPickupDate().equals(pickup.getScheduleDate())) pickup.setScheduleCancelled(true);
+                    details = "Löschung übernommen";
+                }
+                pickup.setFoodsharingDate(null);
             } else if (keepPortal) {
                 if (!pickup.getPickupDate().isAfter(Instant.now())) {
                     throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.STORE_PORTAL_PICKUP_IN_PAST);

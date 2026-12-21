@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '101',
+    createdAt: '2026-12-21T13:36:00+01:00',
+    changes: {
+      de: [
+        'Wird eine Abholung direkt auf Foodsharing gelöscht, öffnet das Firmenportal sie nicht mehr still wieder. Sie wird rot markiert, und du entscheidest, ob sie wieder geöffnet wird oder gelöscht bleibt.',
+        'Die Verantwortlichen werden auch über solche Löschungen auf Foodsharing benachrichtigt.'
+      ],
+      en: [
+        'When a pickup is deleted directly on Foodsharing, the company portal no longer quietly opens it again. It is marked in red, and you decide whether it is opened again or stays deleted.',
+        'The people responsible are also notified about such deletions on Foodsharing.'
+      ],
+      gws: [
+        'Wänn e Abholig diräkt uf Foodsharing glöscht wird, macht s Firmeportal si nümm still wieder uf. Si wird rot markiert, und du entscheidsch, ob si wieder ufgmacht wird oder glöscht bliibt.',
+        'D Verantwortliche werded au über settigi Löschige uf Foodsharing benachrichtigt.'
+      ]
+    }
+  },
+  {
     version: '100',
     createdAt: '2026-12-19T11:01:00+01:00',
     changes: {

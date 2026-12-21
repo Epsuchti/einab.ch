@@ -30,6 +30,8 @@ public enum StorePortalAction {
     FOODSHARING_PICKUP_REOPENED,
     /** Sync: a pickup was added directly on Foodsharing; the portal took it over. */
     FOODSHARING_PICKUP_ADDED,
+    /** Sync: a pickup was deleted directly on Foodsharing; the portal does not open it again until the store decides. */
+    FOODSHARING_PICKUP_REMOVED,
     /** Sync: the weekly pickups were changed directly on Foodsharing and differ from the portal's. */
     FOODSHARING_WEEKLY_PLAN_CHANGED,
     /** Sync: Foodsharing's booking window is 0, so weekly pickups are switched off there. */
