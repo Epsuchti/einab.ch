@@ -192,7 +192,7 @@
                     <div class="portal-pickup__time">{{ pickup.pickupDate | zurichDateTime: 'time' }}</div>
                     <div class="portal-pickup__main">
                       <div class="portal-pickup__line">
-                        @if (!pickup.removed) {
+                        @if (!pickup.removed && !goneOnFoodsharing(pickup)) {
                           <span class="portal-booked" [class.portal-booked--full]="pickup.bookedSlots >= pickup.totalSlots" [class.portal-booked--empty]="pickup.bookedSlots === 0">
                             <i class="pi pi-users" aria-hidden="true"></i>{{ bookedLabel(pickup) }}
                           </span>
@@ -205,7 +205,9 @@
                         } @else if (pickup.changed && !pickup.removed) {
                           <span class="portal-chip portal-chip--info">{{ i18n.t('storePortal.changed') }}</span>
                         }
-                        <span class="portal-chip" [ngClass]="'portal-chip--' + syncSeverity(pickup)">{{ syncLabel(pickup.syncStatus) }}</span>
+                        @if (!goneOnFoodsharing(pickup)) {
+                          <span class="portal-chip" [ngClass]="'portal-chip--' + syncSeverity(pickup)">{{ syncLabel(pickup.syncStatus) }}</span>
+                        }
                       </div>
                       @if (pickup.description) {
                         <p class="portal-pickup__description">{{ pickup.description }}</p>
@@ -231,6 +233,9 @@
                         } @else if (pickup.foodsharingDifference === Difference.AddedOnFoodsharing) {
                           <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-check" [label]="i18n.t('storePortal.difference.keep')" (click)="resolveDifference(pickup, Resolution.AcceptFoodsharing)" [disabled]="busy()"></button>
                           <button pButton type="button" size="small" severity="danger" [outlined]="true" icon="pi pi-ban" [label]="i18n.t('storePortal.difference.cancelOnFoodsharing')" (click)="resolveDifference(pickup, Resolution.KeepPortal)" [disabled]="busy()"></button>
+                        } @else if (pickup.foodsharingDifference === Difference.RemovedOnFoodsharing) {
+                          <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-replay" [label]="i18n.t('storePortal.difference.openAgain')" (click)="resolveDifference(pickup, Resolution.KeepPortal)" [disabled]="busy()"></button>
+                          <button pButton type="button" size="small" severity="danger" [outlined]="true" icon="pi pi-check" [label]="i18n.t('storePortal.difference.acceptRemoval')" (click)="resolveDifference(pickup, Resolution.AcceptFoodsharing)" [disabled]="busy()"></button>
                         } @else if (pickup.removed) {
                           <button pButton type="button" size="small" severity="secondary" [outlined]="true" icon="pi pi-undo" [label]="i18n.t('storePortal.restore')" (click)="restore(pickup)" [disabled]="busy()"></button>
                         } @else {

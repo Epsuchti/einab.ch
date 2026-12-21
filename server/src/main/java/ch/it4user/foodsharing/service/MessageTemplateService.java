@@ -411,6 +411,7 @@ public class MessageTemplateService {
             String key = switch (difference.kind()) {
                 case PICKUP_REOPENED -> "message.store-portal.difference.reopened";
                 case PICKUP_ADDED -> "message.store-portal.difference.added";
+                case PICKUP_REMOVED -> "message.store-portal.difference.removed";
                 case WEEKLY_PLAN_CHANGED -> "message.store-portal.difference.weekly-plan";
                 case REGULAR_PICKUPS_OFF -> "message.store-portal.difference.regular-off";
             };

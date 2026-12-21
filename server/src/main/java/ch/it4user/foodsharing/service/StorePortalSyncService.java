@@ -243,6 +243,7 @@ public class StorePortalSyncService {
         // Pickups Foodsharing showed and no longer does: its booking window may have changed, so it is read again
         // before anything is created again.
         boolean gone = pickups.stream().anyMatch(p -> !p.isRemoved() && p.getFoodsharingDate() != null
+                && p.getFoodsharingDifference() != StorePortalFoodsharingDifference.REMOVED_ON_FOODSHARING
                 && p.getFoodsharingDate().isAfter(now) && !onFoodsharing.containsKey(p.getFoodsharingDate()));
         Duration releaseWindow = releaseWindow(portal, connection, now, gone, baseline, differences);
         Instant releasedUntil = now.plus(releaseWindow);
@@ -252,7 +253,7 @@ public class StorePortalSyncService {
         for (StorePortalPickup pickup : pickups) {
             if (!isOpen(pickup, now)) continue;
             try {
-                syncPickup(portal, connection, pickup, onFoodsharing, releasedUntil, now, pauseWeekly);
+                syncPickup(portal, connection, pickup, onFoodsharing, releasedUntil, now, pauseWeekly, differences);
             } catch (RuntimeException exception) {
                 failed++;
                 if (pickup.getSyncStatus() != StorePortalSyncStatus.FAILED) {
@@ -337,7 +338,7 @@ public class StorePortalSyncService {
 
     private void syncPickup(StorePortal portal, FoodsharingAdminConnection connection, StorePortalPickup pickup,
                             Map<Instant, FoodsharingPickupApiClient.StorePickup> onFoodsharing, Instant releasedUntil, Instant now,
-                            boolean pauseWeekly) {
+                            boolean pauseWeekly, List<StorePortalFoodsharingDifferenceEvent.Difference> differences) {
         long storeId = portal.getStoreId();
         if (!pickup.isRemoved() && pickup.getFoodsharingDate() != null && !pickup.getFoodsharingDate().isAfter(now)) {
             // The pickup on Foodsharing has taken place (after a small time change at its earlier time, while the
@@ -368,6 +369,26 @@ public class StorePortalSyncService {
         }
 
         Instant wanted = pickup.getPickupDate();
+        if (pickup.getFoodsharingDifference() == StorePortalFoodsharingDifference.REMOVED_ON_FOODSHARING) {
+            // Opened again on Foodsharing (or settled meanwhile): the difference is gone.
+            if (source != null || !wanted.equals(pickup.getFoodsharingDate())) clearDifference(pickup);
+        }
+        if (removedOnFoodsharing(pickup, source, releasedUntil, pauseWeekly)) {
+            // Foodsharing showed it and deleted it there: it is not opened again, but shown in red for the store to settle.
+            if (pickup.getFoodsharingDifference() != StorePortalFoodsharingDifference.REMOVED_ON_FOODSHARING) {
+                String by = lastActor(connection, storeId, LOG_SLOT_COUNT_CHANGED, wanted, now);
+                pickup.setFoodsharingDifference(StorePortalFoodsharingDifference.REMOVED_ON_FOODSHARING);
+                pickup.setFoodsharingDifferenceBy(by);
+                pickup.setFoodsharingDifferenceAt(now);
+                activityLog.entry(portal, StorePortalActor.SYSTEM, StorePortalAction.FOODSHARING_PICKUP_REMOVED).actorName(by)
+                        .pickupDate(wanted).totalSlots(pickup.getTotalSlots()).save();
+                differences.add(new StorePortalFoodsharingDifferenceEvent.Difference(
+                        StorePortalFoodsharingDifferenceEvent.Kind.PICKUP_REMOVED, wanted, by));
+            }
+            pickup.setBookedSlots(0);
+            markSynced(pickup, null, now);
+            return;
+        }
         if (!wanted.isAfter(now)) {
             if (source != null) pickup.setFoodsharingDate(source);
             markSynced(pickup, null, now);
@@ -413,6 +434,17 @@ public class StorePortalSyncService {
         pickup.setFoodsharingDate(wanted);
         pickup.setNotifiedUserIds(null);
         markSynced(pickup, null, now);
+    }
+
+    /**
+     * The pickup was shown on Foodsharing at its time and is gone there, though it lies within the booking window: it was
+     * deleted on Foodsharing. Not for weekly pickups while Foodsharing's weekly pickups differ or are off (those go with
+     * the weekly plan, which is its own difference), nor for a pickup the store moved (the sync moves it).
+     */
+    private static boolean removedOnFoodsharing(StorePortalPickup pickup, Instant source, Instant releasedUntil, boolean pauseWeekly) {
+        Instant shown = pickup.getFoodsharingDate();
+        return source == null && shown != null && shown.equals(pickup.getPickupDate()) && !shown.isAfter(releasedUntil)
+                && !(pauseWeekly && !pickup.isManuallyChanged());
     }
 
     /**

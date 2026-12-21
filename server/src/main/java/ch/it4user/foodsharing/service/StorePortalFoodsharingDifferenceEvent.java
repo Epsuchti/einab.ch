@@ -12,6 +12,8 @@ public record StorePortalFoodsharingDifferenceEvent(UUID portalId, List<Differen
         PICKUP_REOPENED,
         /** A pickup was added on Foodsharing. */
         PICKUP_ADDED,
+        /** A pickup was deleted on Foodsharing. */
+        PICKUP_REMOVED,
         /** The weekly pickups were changed on Foodsharing. */
         WEEKLY_PLAN_CHANGED,
         /** Foodsharing's booking window is 0: weekly pickups are switched off there. */
