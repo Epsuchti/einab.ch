@@ -285,6 +285,23 @@ public class StorePortalService {
         });
     }
 
+    private static final int MAX_INFO_TEXT_LENGTH = 32600;
+
+    /** Saves the additional information (Markdown) shown at the top of the portal; blank removes it. */
+    public DetailView setInfoText(UUID portalId, String text) {
+        String infoText = text == null || text.isBlank() ? null : text.strip();
+        if (infoText != null && infoText.length() > MAX_INFO_TEXT_LENGTH) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("infoText"));
+        }
+        return ownerChange(portalId, (portal, owner) -> {
+            if (!java.util.Objects.equals(portal.getInfoText(), infoText)) {
+                portal.setInfoText(infoText);
+                activityLog.entry(portal, StorePortalActor.OWNER, StorePortalAction.INFO_TEXT_CHANGED).actorName(owner.getName()).save();
+            }
+            return detail(portal, StorePortalActor.OWNER, false);
+        });
+    }
+
     // ---------------------------------------------------------------- chat notifications of the responsible people
 
     public record OwnerNotificationView(boolean enabled, String telegramChatId, boolean telegramAvailable,
