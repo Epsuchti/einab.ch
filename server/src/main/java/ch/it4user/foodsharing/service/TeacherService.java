@@ -20,9 +20,14 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Locale;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.context.ApplicationEventPublisher;
@@ -142,6 +147,60 @@ public class TeacherService {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         Slot slot = requireTeacherBookedSlot(slotId, teacher, bezirk);
         return bookingCommentRepository.findAllBySlotAndBookingUserOrderByCreatedAtAsc(slot, slot.getBookingUser());
+    }
+
+    /**
+     * Comments on the booked people of several slots in one go, oldest first. Slots that are not the
+     * teacher's own or have no active booking are left out instead of failing the whole request.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, List<BookingComment>> findSlotsComments(String bezirkSlug, User teacher, List<UUID> slotIds) {
+        Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
+        if (slotIds == null || slotIds.isEmpty()) {
+            return Map.of();
+        }
+        if (slotIds.size() > 200) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("slotIds"));
+        }
+        List<Slot> slots = slotRepository.findAllByIdInAndEinAbBezirk(new LinkedHashSet<>(slotIds), bezirk).stream()
+                .filter(slot -> isSlotTeacher(teacher, slot))
+                .filter(slot -> slot.getBookingUser() != null && slot.getBookingUser().isActive())
+                .toList();
+        Map<UUID, List<BookingComment>> commentsBySlotId = new LinkedHashMap<>();
+        slots.forEach(slot -> commentsBySlotId.put(slot.getId(), new ArrayList<>()));
+        if (!slots.isEmpty()) {
+            bookingCommentRepository.findAllOnBookedPersonBySlotIn(slots)
+                    .forEach(comment -> commentsBySlotId.get(comment.getSlot().getId()).add(comment));
+        }
+        return commentsBySlotId;
+    }
+
+    /**
+     * The teacher's 100 most recent past EinAbs with only the slots whose active booked person has no
+     * comment on that slot yet, newest first. EinAbs without such slots are left out.
+     */
+    @Transactional(readOnly = true)
+    public Map<EinAb, List<Slot>> findCommentTodos(String bezirkSlug, User teacher) {
+        Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
+        List<EinAb> pastEinAbs = einAbRepository.findAllByTeacherAndBezirk(teacher, bezirk, true, PageRequest.of(0, 100)).getContent();
+        Map<EinAb, List<Slot>> todos = new LinkedHashMap<>();
+        if (pastEinAbs.isEmpty()) {
+            return todos;
+        }
+        List<Slot> bookedSlots = slotRepository.findAllByEinAbInOrderByEinAbStartDateTimeAsc(pastEinAbs).stream()
+                .filter(slot -> slot.getBookingUser() != null && slot.getBookingUser().isActive())
+                .toList();
+        Set<UUID> commented = bookedSlots.isEmpty() ? Set.of() : new HashSet<>(bookingCommentRepository.findCommentedSlotIds(bookedSlots));
+        Map<UUID, List<Slot>> missingByEinAb = bookedSlots.stream()
+                .filter(slot -> !commented.contains(slot.getId()))
+                .collect(Collectors.groupingBy(slot -> slot.getEinAb().getId()));
+        pastEinAbs.forEach(einAb -> {
+            List<Slot> missing = missingByEinAb.get(einAb.getId());
+            if (missing != null) {
+                todos.put(einAb, missing);
+            }
+        });
+        return todos;
     }
 
     /** Comments other EinAbs left on the person booked in this slot, so EinAb givers know their history. */

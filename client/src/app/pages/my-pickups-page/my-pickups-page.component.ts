@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, switchMap, timer } from 'rxjs';
 
 import { MyPickupListResponse, MyPickupResponse, MyPickupStoreResponse, UserService } from '../../api';
 import { resolveApiError } from '../../core/api-error';
@@ -12,6 +14,10 @@ import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
+
+/** While the server reads newer pickups in the background, the page asks again this often, at most this many times. */
+const REFRESH_POLL_MS = 4_000;
+const REFRESH_POLL_ATTEMPTS = 5;
 
 @Component({
   selector: 'app-my-pickups-page',
@@ -30,14 +36,35 @@ export class MyPickupsPageComponent implements OnInit {
   private readonly bezirkContext = inject(BezirkContextService);
   private readonly messageService = inject(MessageService);
   private readonly confirmationService = inject(ConfirmationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private refreshPoll: Subscription | null = null;
 
   ngOnInit(): void {
     this.userApi.getMyPickups({ bezirkSlug: this.bezirkContext.currentSlug() }).subscribe({
-      next: (response) => this.apply(response),
+      next: (response) => {
+        this.apply(response);
+        this.pollWhileRefreshing(response, REFRESH_POLL_ATTEMPTS);
+      },
       error: (error) => {
         this.loading.set(false);
         this.messageService.add({ severity: 'error', summary: resolveApiError(error, this.i18n) });
       },
+    });
+  }
+
+  private pollWhileRefreshing(response: MyPickupListResponse, attemptsLeft: number): void {
+    if (!response.refreshing || attemptsLeft <= 0) {
+      return;
+    }
+    this.refreshPoll = timer(REFRESH_POLL_MS).pipe(
+      switchMap(() => this.userApi.getMyPickups({ bezirkSlug: this.bezirkContext.currentSlug() })),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: (newer) => {
+        this.apply(newer);
+        this.pollWhileRefreshing(newer, attemptsLeft - 1);
+      },
+      error: () => { /* the pickups already shown stay */ }
     });
   }
 
@@ -59,6 +86,8 @@ export class MyPickupsPageComponent implements OnInit {
   }
 
   private addSlot(store: MyPickupStoreResponse, pickup: MyPickupResponse): void {
+    // The answer to adding the slot is newer than any poll still running.
+    this.refreshPoll?.unsubscribe();
     this.savingKey.set(this.key(store, pickup));
     this.userApi
       .addMyPickupExtraSlot({

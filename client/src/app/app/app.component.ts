@@ -3,8 +3,9 @@ import { Component, HostListener, computed, effect, inject, signal, untracked } 
 import { FormsModule } from '@angular/forms';
 import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter, timer } from 'rxjs';
+import { filter } from 'rxjs';
 
+import { visibleInterval } from '../core/visible-interval';
 import { InfoNoteSeverity, PublicService, UserPermission, UserService } from '../api';
 import { resolveApiError } from '../core/api-error';
 import { BezirkContextService } from '../core/bezirk-context.service';
@@ -157,7 +158,8 @@ export class App {
 
   constructor() {
     this.bezirkContext.loadBezirke().subscribe({ error: () => { /* the menu just shows no Bezirk switcher */ } });
-    timer(0, 60_000)
+    // Only while the tab is visible; a hidden tab catches up as soon as it is shown again.
+    visibleInterval(60_000, { immediate: true })
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.publicApi.getFoodsharingAvailability().subscribe({
         next: (status) => this.foodsharingOnline.set(status.online),

@@ -178,6 +178,8 @@ public class StorePortalService {
             connection.setCsrfTokenCiphertext(cryptoService.encrypt(session.csrf()));
             connection.setAuthenticatedAt(Instant.now());
             connectionRepository.save(connection);
+            // The cached stores belong to the previous account of this connection.
+            storeAccessService.forget(connection);
         });
         log.info("Foodsharing account saved for company portals user={} foodsharingUserId={}", owner.getId(), session.foodsharingUserId());
         return overview();
@@ -190,7 +192,10 @@ public class StorePortalService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("The Foodsharing account is also used by your automations. Remove it on the automation page."));
         }
-        transaction.executeWithoutResult(status -> connectionRepository.findByAdminUser(owner).ifPresent(connectionRepository::delete));
+        transaction.executeWithoutResult(status -> connectionRepository.findByAdminUser(owner).ifPresent(connection -> {
+            storeAccessService.forget(connection);
+            connectionRepository.delete(connection);
+        }));
     }
 
     public SummaryView create(long storeId) {

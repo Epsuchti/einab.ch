@@ -231,11 +231,8 @@ public class NewcomerProgressService {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         Instant now = Instant.now();
         Instant registeredAfter = days == null ? null : now.minus(Duration.ofDays(days));
-        List<User> users = userRepository.findAllByBezirk(bezirk).stream()
-                .filter(User::isActive)
-                .filter(user -> !user.isCanGiveEinAbs())
-                .filter(user -> registeredAfter == null || user.getCreatedAt().isAfter(registeredAfter))
-                .toList();
+        // Filtered in the database, so the whole Bezirk is not loaded for every dashboard view.
+        List<User> users = userRepository.findActiveNewcomersByBezirk(bezirk, registeredAfter == null ? Instant.EPOCH : registeredAfter);
         Map<UUID, List<Slot>> bookingsByUser = users.isEmpty()
                 ? Map.of()
                 : slotRepository.findAllByActiveBookingUsersAndStatusesAndBezirk(users, COUNTING_STATUSES, bezirk).stream()

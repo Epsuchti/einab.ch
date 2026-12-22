@@ -29,7 +29,6 @@ import {
   BulkAddTeacherResult,
   BulkAddTeacherResultStatusEnum,
   CreateBookingCommentRequest,
-  PublicService,
   SlotStatus,
   AdminVerificationMessageSentResponseCleaningStoreTeamEnum,
   CleaningStoreInvite,
@@ -169,7 +168,8 @@ export class AdminDashboardPageComponent implements OnInit {
     reason: ['', [Validators.required, Validators.maxLength(1000)]]
   });
   protected readonly bezirkSettings = signal<AdminBezirkResponse | null>(null);
-  protected readonly bezirke = signal<BezirkResponse[]>([]);
+  /** The shared list from BezirkContextService (already loaded when the Bezirk route was resolved). */
+  protected readonly bezirke = computed<BezirkResponse[]>(() => this.bezirkContext.bezirke());
   /** All Bezirke including disabled ones, for creating and disabling Bezirke. */
   protected readonly adminBezirke = signal<AdminBezirkSummary[]>([]);
   protected readonly adminBezirkeLoading = signal(true);
@@ -314,7 +314,6 @@ export class AdminDashboardPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly adminApi = inject(AdminService);
   private readonly verificationApi = inject(VerificationService);
-  private readonly publicApi = inject(PublicService);
   private readonly bezirkContext = inject(BezirkContextService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly messageService = inject(MessageService);
@@ -329,9 +328,8 @@ export class AdminDashboardPageComponent implements OnInit {
   ngOnInit(): void {
     this.selectedBezirkFilter.set(this.bezirkContext.currentSlug());
     this.loadBezirkSettings();
-    this.loadMessagingTelegram();
-    this.loadBezirke();
-    this.loadAdminBezirke();
+    // Normally answered from the cache without a request; Telegram and all Bezirke load when their tab opens.
+    this.bezirkContext.loadBezirke().subscribe({ error: (error) => this.errorNotifier.notify(error) });
     // The Foodsharing message about a new support request links to ?tab=support.
     const presetTab = this.route.snapshot.queryParamMap.get('tab');
     if (presetTab === 'add') {
@@ -424,7 +422,19 @@ export class AdminDashboardPageComponent implements OnInit {
     if (tab === 'einabs') {
       this.loadEinAbsPage(0);
     }
+    // Only the settings tab shows Telegram, only the Bezirke and Infos tabs need all Bezirke: load on first visit.
+    if (tab === 'settings' && !this.messagingTelegramRequested) {
+      this.messagingTelegramRequested = true;
+      this.loadMessagingTelegram();
+    }
+    if ((tab === 'bezirke' || tab === 'notes') && !this.adminBezirkeRequested) {
+      this.adminBezirkeRequested = true;
+      this.loadAdminBezirke();
+    }
   }
+
+  private messagingTelegramRequested = false;
+  private adminBezirkeRequested = false;
 
   onEinAbsToggle(event: Event): void {
     if ((event.target as HTMLDetailsElement).open) {
@@ -736,6 +746,9 @@ export class AdminDashboardPageComponent implements OnInit {
       return;
     }
     this.settingsSaving.set(true);
+    // The Telegram status names the message account, so it only changes with the account email or password.
+    const messagingAccountChanged = !!this.foodsharingMessagingPassword
+      || (this.bezirkSettings()?.foodsharingMessagingEmail ?? '') !== this.foodsharingMessagingEmail().trim();
     this.adminApi.updateAdminBezirk({
       bezirkSlug: this.bezirkContext.currentSlug(),
       updateBezirkRequest: {
@@ -793,7 +806,9 @@ export class AdminDashboardPageComponent implements OnInit {
         this.bezirkContext.setInfoAvailable(response.slug, response.infoAvailable === true);
         this.settingsSaving.set(false);
         this.changingFoodsharingMessagingPassword.set(false);
-        this.loadMessagingTelegram();
+        if (messagingAccountChanged) {
+          this.loadMessagingTelegram();
+        }
         this.messageService.add({ severity: 'success', summary: this.i18n.t('common.saved') });
       },
       error: (error) => {
@@ -884,7 +899,11 @@ export class AdminDashboardPageComponent implements OnInit {
           this.messagingTelegramChats.set([{ id: response.telegramChatId, title: response.telegramChatTitle ?? response.telegramChatId, type: '' }]);
         }
       },
-      error: () => this.messagingTelegram.set(null)
+      error: () => {
+        this.messagingTelegram.set(null);
+        // Try again when the settings tab is opened the next time.
+        this.messagingTelegramRequested = false;
+      }
     });
   }
 
@@ -1476,7 +1495,7 @@ export class AdminDashboardPageComponent implements OnInit {
       en: response.verificationDescriptionEn ?? ''
     });
     if (!response.verificationsEnabled && this.activeTab() === 'verifications') {
-      this.activeTab.set('settings');
+      this.selectTab('settings');
     }
   }
 
@@ -1559,6 +1578,8 @@ export class AdminDashboardPageComponent implements OnInit {
       },
       error: (error) => {
         this.adminBezirkeLoading.set(false);
+        // Try again when a tab that needs the list is opened the next time.
+        this.adminBezirkeRequested = false;
         this.errorNotifier.notify(error);
       }
     });
@@ -1656,17 +1677,6 @@ export class AdminDashboardPageComponent implements OnInit {
   /** Keeps the Bezirk switch in the menu and the user Bezirk choices in step with created/disabled Bezirke. */
   private refreshBezirkLists(): void {
     this.bezirkContext.reloadBezirke().subscribe({ error: (error) => this.errorNotifier.notify(error) });
-    this.loadBezirke();
-  }
-
-  private loadBezirke(): void {
-    this.publicApi.getBezirke().subscribe({
-      next: (response) => this.bezirke.set(response.bezirke ?? []),
-      error: (error) => {
-        this.bezirke.set([]);
-        this.errorNotifier.notify(error);
-      }
-    });
   }
 
   private patchUser(updatedUser: BookingUserResponse): void {

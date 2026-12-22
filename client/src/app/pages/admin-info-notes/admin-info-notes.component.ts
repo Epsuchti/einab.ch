@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -10,7 +10,7 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 
-import { AdminBezirkSummary, AdminInfoNoteResponse, AdminService, InfoNoteRequest, InfoNoteService, InfoNoteSeverity } from '../../api';
+import { AdminBezirkSummary, AdminInfoNoteResponse, InfoNoteRequest, InfoNoteService, InfoNoteSeverity } from '../../api';
 import { resolveApiError } from '../../core/api-error';
 import { BezirkContextService } from '../../core/bezirk-context.service';
 import { confirmAction } from '../../core/confirm-action';
@@ -39,7 +39,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export class AdminInfoNotesComponent implements OnInit {
   readonly i18n = inject(I18nService);
   private readonly infoNoteApi = inject(InfoNoteService);
-  private readonly adminApi = inject(AdminService);
   private readonly bezirkContext = inject(BezirkContextService);
   private readonly infoNotes = inject(InfoNotesService);
   private readonly messageService = inject(MessageService);
@@ -49,7 +48,8 @@ export class AdminInfoNotesComponent implements OnInit {
   protected readonly maxMessageLength = 2000;
   protected readonly notes = signal<AdminInfoNoteResponse[]>([]);
   protected readonly loading = signal(true);
-  protected readonly bezirke = signal<AdminBezirkSummary[]>([]);
+  /** All Bezirke incl. disabled ones; the admin dashboard loads them once and keeps them current after edits. */
+  readonly bezirke = input<AdminBezirkSummary[]>([]);
   protected readonly busyId = signal<string | null>(null);
 
   protected readonly dialogVisible = signal(false);
@@ -95,10 +95,6 @@ export class AdminInfoNotesComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.adminApi.getAdminBezirke().subscribe({
-      next: (response) => this.bezirke.set(response.bezirke),
-      error: (error) => this.toastError(error)
-    });
   }
 
   load(): void {

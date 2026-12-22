@@ -3,7 +3,8 @@ import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angula
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Observable, interval } from 'rxjs';
+import { Observable } from 'rxjs';
+import { visibleInterval } from '../../core/visible-interval';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
@@ -156,7 +157,7 @@ export class StorePortalPageComponent implements OnInit {
     }
     this.load(true);
     // Keeps booking numbers, sync states and the chat current while the page is open.
-    interval(60_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+    visibleInterval(60_000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (!this.busy() && !this.pickupForm() && !this.removeTarget()) {
         this.load(false);
       }

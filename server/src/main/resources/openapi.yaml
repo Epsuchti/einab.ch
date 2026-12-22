@@ -1722,6 +1722,49 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/teacher/bezirke/{bezirkSlug}/slot-comments:
+    get:
+      tags: [teacher]
+      operationId: getTeacherSlotsComments
+      summary: Comments of several booked slots in one request
+      description: Returns the comments on the booked person for each requested slot, oldest first. Slots that are not the teacher's own or have no active booking are left out.
+      parameters:
+        - $ref: '#/components/parameters/BezirkSlug'
+        - name: slotIds
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 200
+            items:
+              type: string
+              format: uuid
+      responses:
+        '200':
+          description: Comments per slot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotCommentsListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/teacher/bezirke/{bezirkSlug}/comment-todos:
+    get:
+      tags: [teacher]
+      operationId: getTeacherCommentTodos
+      summary: Past EinAbs with booked people who have no comment yet
+      description: The teacher's 100 most recent past EinAbs, each with only the slots whose active booked person has no comment on that slot yet. EinAbs without such slots are left out.
+      parameters:
+        - $ref: '#/components/parameters/BezirkSlug'
+      responses:
+        '200':
+          description: EinAbs with missing comments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherCommentTodoListResponse'
   /api/teacher/bezirke/{bezirkSlug}/slots/{slotId}/comments:
     get:
       tags: [teacher]
@@ -8371,6 +8414,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MyPickupStoreResponse'
+        refreshing:
+          type: boolean
+          description: Older cached pickups are shown while newer ones are read from Foodsharing in the background; ask again shortly.
     MyPickupStoreResponse:
       type: object
       required: [storeId, storeName, refreshedAt, pickups]
@@ -8817,6 +8863,33 @@ components:
         createdAt:
           type: string
           format: date-time
+    SlotCommentsResponse:
+      type: object
+      required: [slotId, comments]
+      properties:
+        slotId:
+          type: string
+          format: uuid
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookingCommentResponse'
+    SlotCommentsListResponse:
+      type: object
+      required: [slots]
+      properties:
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlotCommentsResponse'
+    TeacherCommentTodoListResponse:
+      type: object
+      required: [einAbs]
+      properties:
+        einAbs:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherEinAbResponse'
     BookingCommentListResponse:
       type: object
       required: [comments]

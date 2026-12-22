@@ -119,6 +119,8 @@ public class FoodsharingPickupAutomationService {
     private final FoodsharingMetricArchiveService metricArchiveService;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate scheduledPhaseTransaction;
+    /** Short read-only transaction for request handlers that call Foodsharing first and then read the database. */
+    private final TransactionTemplate readOnlyTransaction;
     private final TransactionTemplate telegramAdvertisementAuditTransaction;
     private final FoodsharingStoreInfoService storeInfoService;
     private final RestClient telegramClient = RestClient.create("https://api.telegram.org");
@@ -139,6 +141,8 @@ public class FoodsharingPickupAutomationService {
         this.storeInfoService = storeInfoService;
         this.appProperties = appProperties; this.bezirkService = bezirkService; this.currentActorService = currentActorService; this.cryptoService = cryptoService; this.client = client; this.foodsharingClient = foodsharingClient; this.connectionRepository = connectionRepository; this.automationRepository = automationRepository; this.excludedDateRepository = excludedDateRepository; this.publicHolidayCalendar = publicHolidayCalendar; this.requestAutomationRepository = requestAutomationRepository; this.requestAutomationAuditRepository = requestAutomationAuditRepository; this.advertisementAutomationRepository = advertisementAutomationRepository; this.advertisementAuditRepository = advertisementAuditRepository; this.auditRepository = auditRepository; this.futurePickupUsersCacheRepository = futurePickupUsersCacheRepository; this.storeMembersCacheRepository = storeMembersCacheRepository; this.storePickupsCacheRepository = storePickupsCacheRepository; this.cleaningRuleExemptionRepository = cleaningRuleExemptionRepository; this.messageService = messageService; this.messageSource = messageSource; this.objectMapper = objectMapper; this.scheduledPhaseTransaction = new TransactionTemplate(transactionManager); this.cacheTransaction = new TransactionTemplate(transactionManager); this.cacheTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW); this.storeTransaction = new TransactionTemplate(transactionManager); this.storeTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.telegramAdvertisementAuditTransaction = new TransactionTemplate(transactionManager);
+        this.readOnlyTransaction = new TransactionTemplate(transactionManager);
+        this.readOnlyTransaction.setReadOnly(true);
         this.telegramAdvertisementAuditTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
@@ -171,19 +175,16 @@ public class FoodsharingPickupAutomationService {
         connectionRepository.findByAdminUser(admin).ifPresent(connection -> {
             log.info("Foodsharing automation connection removed admin={} foodsharingUserId={} email={}", admin.getId(), connection.getFoodsharingUserId(), connection.getFoodsharingEmail());
             metricArchiveService.archivePickupAudits(() -> auditRepository.findAllByAdminConnection(connection));
-            requestAutomationRepository.findAll().stream()
-                    .filter(automation -> automation.getAdminConnection().getId().equals(connection.getId()))
+            requestAutomationRepository.findAllByAdminConnection(connection).stream()
                     .forEach(automation -> metricArchiveService.archiveRequestAudits(() -> requestAutomationAuditRepository.findAllByAutomation(automation)));
-            advertisementAutomationRepository.findAll().stream()
-                    .filter(automation -> automation.getAdminConnection().getId().equals(connection.getId()))
+            advertisementAutomationRepository.findAllByAdminConnection(connection).stream()
                     .forEach(automation -> metricArchiveService.archiveAdvertisementAudits(() -> advertisementAuditRepository.findAllByAutomation(automation)));
             auditRepository.deleteAllByAdminConnection(connection);
             futurePickupUsersCacheRepository.deleteAllByAdminConnection(connection);
             storeMembersCacheRepository.deleteAllByAdminConnection(connection);
             storePickupsCacheRepository.deleteAllByAdminConnection(connection);
             pickupHistoryCacheRepository.deleteAllByAdminConnection(connection);
-            automationRepository.findAll().stream()
-                    .filter(automation -> automation.getAdminConnection().getId().equals(connection.getId()))
+            automationRepository.findAllByAdminConnection(connection).stream()
                     .forEach(automation -> {
                         excludedDateRepository.deleteAllByAutomation(automation);
                         deleteLinkedStores(automation);
@@ -203,45 +204,64 @@ public class FoodsharingPickupAutomationService {
     public ConnectionStatus status() { return connectionRepository.findByAdminUser(currentActorService.requireAutomationUser()).map(this::status).orElse(new ConnectionStatus(false, null, null, null, false, appProperties.getFoodsharing().getAutomation().isEnabled(), appProperties.getFoodsharing().getAutomation().isDryRun())); }
     private ConnectionStatus status(FoodsharingAdminConnection c) { return new ConnectionStatus(true, c.getFoodsharingEmail(), c.getFoodsharingUserId(), c.getAuthenticatedAt(), c.getTelegramBotTokenCiphertext() != null && !c.getTelegramBotTokenCiphertext().isBlank(), appProperties.getFoodsharing().getAutomation().isEnabled(), appProperties.getFoodsharing().getAutomation().isDryRun()); }
 
-    @Transactional
+    /**
+     * Not transactional on purpose: the stores are read from Foodsharing (or its cache) before the short read-only
+     * transaction that builds the overview, so no database connection is held during the HTTP calls.
+     */
     public StoreOverviewView stores() {
-        FoodsharingAdminConnection c = requireConnection();
-        return stores(c, requireBezirk(c.getAdminUser()));
+        return stores(null);
     }
 
-    @Transactional
     public StoreOverviewView stores(String bezirkSlug) {
-        FoodsharingAdminConnection c = requireConnection();
-        return stores(c, requireBezirk(bezirkSlug, c.getAdminUser()));
+        // Checks the connection and Bezirk access first, so a refused request never calls Foodsharing.
+        FoodsharingAdminConnection connection = readOnlyTransaction.execute(status -> {
+            FoodsharingAdminConnection c = requireConnection();
+            storeOverviewBezirk(c, bezirkSlug);
+            return c;
+        });
+        List<FoodsharingPickupModels.Store> managedStores = managedStores(connection);
+        return readOnlyTransaction.execute(status -> {
+            FoodsharingAdminConnection c = requireConnection();
+            return stores(c, storeOverviewBezirk(c, bezirkSlug), managedStores);
+        });
     }
 
-    private StoreOverviewView stores(FoodsharingAdminConnection c, Bezirk bezirk) {
-        List<FoodsharingPickupModels.Store> managedStores = managedStores(c);
+    private Bezirk storeOverviewBezirk(FoodsharingAdminConnection c, String bezirkSlug) {
+        return bezirkSlug == null ? requireBezirk(c.getAdminUser()) : requireBezirk(bezirkSlug, c.getAdminUser());
+    }
+
+    private StoreOverviewView stores(FoodsharingAdminConnection c, Bezirk bezirk, List<FoodsharingPickupModels.Store> managedStores) {
         Map<Long, FoodsharingPickupModels.Store> managedStoresById = managedStores.stream()
                 .collect(java.util.stream.Collectors.toMap(FoodsharingPickupModels.Store::id, store -> store, (left, right) -> left, LinkedHashMap::new));
-        List<FoodsharingStoreAutomation> configuredAutomations = automationRepository.findAllByBezirk(bezirk);
+        List<FoodsharingStoreAutomation> configuredAutomations = automationRepository.findAllWithOwnerByBezirk(bezirk);
         // Other accounts' automations (owner, rules, exemptions) are only shown read-only to people who may see all decisions.
         boolean seeAll = canSeeAllAutomations();
-        List<StoreAutomationView> automations = configuredAutomations.stream()
+        List<FoodsharingStoreAutomation> visibleAutomations = configuredAutomations.stream()
                 .filter(automation -> automation.getAdminConnection().getId().equals(c.getId())
                         ? managedStoresById.containsKey(automation.getStoreId())
                         : seeAll)
                 .sorted(Comparator.comparing(FoodsharingStoreAutomation::getStoreName, Comparator.nullsLast(String::compareToIgnoreCase))
                         .thenComparingLong(FoodsharingStoreAutomation::getStoreId))
+                .toList();
+        List<FoodsharingGapStoreGroup> ownGapGroups = gapStoreGroupRepository.findAllByAdminConnection(c);
+        StoreViewData data = storeViewData(visibleAutomations, ownGapGroups, seeAll);
+        List<StoreAutomationView> automations = visibleAutomations.stream()
                 .map(automation -> view(
                         automation.getStoreId(),
                         managedStoresById.getOrDefault(automation.getStoreId(), new FoodsharingPickupModels.Store(automation.getStoreId(), automation.getStoreName(), false)).name(),
                         automation,
-                        c))
+                        c,
+                        data))
                 .toList();
+        Set<Long> configuredStoreIds = configuredAutomations.stream().map(FoodsharingStoreAutomation::getStoreId).collect(java.util.stream.Collectors.toSet());
         List<ManagedStoreView> availableStores = managedStores.stream()
-                .filter(store -> configuredAutomations.stream().noneMatch(automation -> automation.getStoreId() == store.id()))
+                .filter(store -> !configuredStoreIds.contains(store.id()))
                 .map(store -> new ManagedStoreView(store.id(), store.name()))
                 .sorted(Comparator.comparing(ManagedStoreView::storeName, Comparator.nullsLast(String::compareToIgnoreCase))
                         .thenComparingLong(ManagedStoreView::storeId))
                 .toList();
-        List<GapStoreGroupView> gapStoreGroups = gapStoreGroupRepository.findAllByAdminConnection(c).stream()
-                .map(group -> new GapStoreGroupView(group.getMinimumGapDays(), gapStoreGroupMembers(group).stream()
+        List<GapStoreGroupView> gapStoreGroups = ownGapGroups.stream()
+                .map(group -> new GapStoreGroupView(group.getMinimumGapDays(), data.gapMembers(group).stream()
                         .map(member -> new LinkedStoreRef(member.getStoreId(), member.getStoreName()))
                         .toList()))
                 .toList();
@@ -326,7 +346,7 @@ public class FoodsharingPickupAutomationService {
         }
         applyGapStoreGroup(c, saved, request);
         futurePickupUsersCacheRepository.deleteByAdminConnectionAndBezirk(c, bezirk);
-        return view(storeId, saved.getStoreName(), saved, c);
+        return view(storeId, saved.getStoreName(), saved, c, storeViewData(List.of(saved), List.of(), canSeeAllAutomations()));
     }
 
     @Transactional
@@ -421,7 +441,8 @@ public class FoodsharingPickupAutomationService {
         FoodsharingAdminConnection connection = requireConnection();
         BezirkStores bezirkStores = bezirkStores(bezirkScope(bezirkSlug, connection.getAdminUser()));
         boolean seeAll = canSeeAllAutomations();
-        return requestAutomationRepository.findAll().stream()
+        return FoodsharingPickupAutomationService.<FoodsharingRequestAutomation>bezirkCandidates(connection, seeAll, bezirkStores, requestAutomationRepository::findAll, requestAutomationRepository::findAllByAdminConnection,
+                        requestAutomationRepository::findAllByStoreIdIn, requestAutomationRepository::findAllByAdminConnectionAdminUserBezirk, FoodsharingRequestAutomation::getId).stream()
                 .filter(a -> seeAll || a.getAdminConnection().getId().equals(connection.getId()))
                 .filter(a -> bezirkStores.contains(a.getStoreId(), a.getAdminConnection()))
                 .map(a -> requestView(a, a.getAdminConnection().getId().equals(connection.getId())))
@@ -439,7 +460,8 @@ public class FoodsharingPickupAutomationService {
         FoodsharingAdminConnection connection = requireConnection();
         BezirkStores bezirkStores = bezirkStores(bezirkScope(bezirkSlug, connection.getAdminUser()));
         boolean seeAll = canSeeAllAutomations();
-        return advertisementAutomationRepository.findAll().stream()
+        return FoodsharingPickupAutomationService.<FoodsharingOpenSlotAdvertisementAutomation>bezirkCandidates(connection, seeAll, bezirkStores, advertisementAutomationRepository::findAll, advertisementAutomationRepository::findAllByAdminConnection,
+                        advertisementAutomationRepository::findAllByStoreIdIn, advertisementAutomationRepository::findAllByAdminConnectionAdminUserBezirk, FoodsharingOpenSlotAdvertisementAutomation::getId).stream()
                 .filter(a -> seeAll || a.getAdminConnection().getId().equals(connection.getId()))
                 .filter(a -> bezirkStores.contains(a.getStoreId(), a.getAdminConnection()))
                 .map(a -> advertisementView(a, a.getAdminConnection().getId().equals(connection.getId())))
@@ -1421,15 +1443,19 @@ public class FoodsharingPickupAutomationService {
      */
     @Transactional(readOnly = true)
     public List<StoreUpcomingPickupsView> upcomingStorePickups(Bezirk bezirk, Instant from, Instant to) {
-        Map<Long, String> storeNames = new HashMap<>();
-        automationRepository.findAllByBezirk(bezirk).forEach(automation -> putStoreName(storeNames, automation.getStoreId(), automation.getStoreName()));
-        advertisementAutomationRepository.findAll().forEach(automation -> putStoreName(storeNames, automation.getStoreId(), automation.getStoreName()));
-        requestAutomationRepository.findAll().forEach(automation -> putStoreName(storeNames, automation.getStoreId(), automation.getStoreName()));
         Map<Long, FoodsharingStorePickupsCache> latestByStore = new HashMap<>();
         for (FoodsharingStorePickupsCache cache : storePickupsCacheRepository.findAllByAdminConnectionAdminUserBezirk(bezirk)) {
             if (bezirk.getCleaningStoreId() != null && bezirk.getCleaningStoreId() == cache.getStoreId()) continue;
             latestByStore.merge(cache.getStoreId(), cache, (left, right) -> right.getRefreshedAt() != null
                     && (left.getRefreshedAt() == null || right.getRefreshedAt().isAfter(left.getRefreshedAt())) ? right : left);
+        }
+        // Names may come from automations of any Bezirk (an advertisement/request automation has none of its own),
+        // but only the cached stores need one, so only their automations are read.
+        Map<Long, String> storeNames = new HashMap<>();
+        automationRepository.findAllByBezirk(bezirk).forEach(automation -> putStoreName(storeNames, automation.getStoreId(), automation.getStoreName()));
+        if (!latestByStore.isEmpty()) {
+            advertisementAutomationRepository.findAllByStoreIdIn(latestByStore.keySet()).forEach(automation -> putStoreName(storeNames, automation.getStoreId(), automation.getStoreName()));
+            requestAutomationRepository.findAllByStoreIdIn(latestByStore.keySet()).forEach(automation -> putStoreName(storeNames, automation.getStoreId(), automation.getStoreName()));
         }
         List<StoreUpcomingPickupsView> result = new ArrayList<>();
         for (FoodsharingStorePickupsCache cache : latestByStore.values()) {
@@ -3033,6 +3059,28 @@ public class FoodsharingPickupAutomationService {
         }
     }
 
+    /**
+     * The request or advertisement automations that can pass the {@code seeAll}/own-account and {@link BezirkStores#contains}
+     * filters, read with repository queries instead of loading every automation: the account's own ones without
+     * {@code seeAll}; with a Bezirk the stores mapped to it plus those of accounts in it (a superset of what
+     * {@code contains} accepts); all of them only for the unscoped admin view. Callers still apply both filters.
+     */
+    private static <T> List<T> bezirkCandidates(FoodsharingAdminConnection connection, boolean seeAll, BezirkStores bezirkStores,
+            java.util.function.Supplier<List<T>> all,
+            java.util.function.Function<FoodsharingAdminConnection, List<T>> byConnection,
+            java.util.function.Function<java.util.Collection<Long>, List<T>> byStoreIds,
+            java.util.function.Function<Bezirk, List<T>> byOwnerBezirk,
+            java.util.function.Function<T, UUID> id) {
+        if (!seeAll) return byConnection.apply(connection);
+        if (bezirkStores.bezirk() == null) return all.get();
+        Set<Long> mappedStoreIds = new java.util.HashSet<>();
+        bezirkStores.stores().byStore().forEach((storeId, bezirkId) -> { if (bezirkStores.bezirk().getId().equals(bezirkId)) mappedStoreIds.add(storeId); });
+        Map<UUID, T> candidates = new LinkedHashMap<>();
+        if (!mappedStoreIds.isEmpty()) byStoreIds.apply(mappedStoreIds).forEach(a -> candidates.putIfAbsent(id.apply(a), a));
+        byOwnerBezirk.apply(bezirkStores.bezirk()).forEach(a -> candidates.putIfAbsent(id.apply(a), a));
+        return List.copyOf(candidates.values());
+    }
+
     private BezirkStores bezirkStores(Bezirk bezirk) {
         return new BezirkStores(bezirk, bezirk == null ? null : metricArchiveService.storeBezirks());
     }
@@ -3041,10 +3089,12 @@ public class FoodsharingPickupAutomationService {
         BezirkStores bezirkStores = bezirkStores(bezirk);
         Set<Long> storeIds = new java.util.HashSet<>();
         bezirkStores.stores().byStore().forEach((storeId, bezirkId) -> { if (bezirk.getId().equals(bezirkId)) storeIds.add(storeId); });
-        requestAutomationRepository.findAll().stream()
+        // Stores mapped to the Bezirk are already in storeIds; the request/advertisement automations only add unmapped
+        // stores of accounts in the Bezirk, so only those accounts' automations are read.
+        requestAutomationRepository.findAllByAdminConnectionAdminUserBezirk(bezirk).stream()
                 .filter(a -> bezirkStores.contains(a.getStoreId(), a.getAdminConnection()))
                 .forEach(a -> storeIds.add(a.getStoreId()));
-        advertisementAutomationRepository.findAll().stream()
+        advertisementAutomationRepository.findAllByAdminConnectionAdminUserBezirk(bezirk).stream()
                 .filter(a -> bezirkStores.contains(a.getStoreId(), a.getAdminConnection()))
                 .forEach(a -> storeIds.add(a.getStoreId()));
         return storeIds;
@@ -3065,12 +3115,64 @@ public class FoodsharingPickupAutomationService {
         }
         return requested;
     }
-    private StoreAutomationView view(long storeId, String storeName, FoodsharingStoreAutomation automation, FoodsharingAdminConnection currentConnection) {
+    /**
+     * Everything {@link #view(long, String, FoodsharingStoreAutomation, FoodsharingAdminConnection, StoreViewData)} reads,
+     * loaded for a whole list of automations with a fixed number of queries instead of several per automation.
+     */
+    private record StoreViewData(
+            boolean seeAll,
+            Map<UUID, List<FoodsharingStoreAutomationLinkedStore>> linksByAutomation,
+            Map<UUID, List<LinkedStoreRef>> refsByLink,
+            Map<UUID, List<LinkedStoreExemption>> exemptionsByLink,
+            Map<Long, List<FoodsharingStoreAutomationLinkedStore>> linksIncludingStore,
+            Map<Long, FoodsharingGapStoreGroup> gapGroupByStore,
+            Map<UUID, List<FoodsharingGapStoreGroupMember>> gapMembersByGroup) {
+        List<FoodsharingGapStoreGroupMember> gapMembers(FoodsharingGapStoreGroup group) {
+            return gapMembersByGroup.getOrDefault(group.getId(), List.of());
+        }
+    }
+
+    private StoreViewData storeViewData(List<FoodsharingStoreAutomation> automations, List<FoodsharingGapStoreGroup> extraGapGroups, boolean seeAll) {
+        List<Long> storeIds = automations.stream().map(FoodsharingStoreAutomation::getStoreId).distinct().toList();
+        List<FoodsharingStoreAutomationLinkedStore> links = automations.isEmpty() ? List.of()
+                : linkedStoreRepository.findAllByAutomationInOrderByCreatedAtAscIdAsc(automations);
+        Map<UUID, List<FoodsharingStoreAutomationLinkedStore>> linksByAutomation = links.stream()
+                .collect(java.util.stream.Collectors.groupingBy(link -> link.getAutomation().getId(), HashMap::new, java.util.stream.Collectors.toList()));
+        Map<UUID, List<LinkedStoreRef>> refsByLink = links.isEmpty() ? Map.of()
+                : linkedStoreMemberRepository.findAllByLinkInOrderByStoreNameAscStoreIdAsc(links).stream()
+                        .collect(java.util.stream.Collectors.groupingBy(member -> member.getLink().getId(), HashMap::new,
+                                java.util.stream.Collectors.mapping(member -> new LinkedStoreRef(member.getStoreId(), member.getStoreName()), java.util.stream.Collectors.toList())));
+        Map<UUID, List<LinkedStoreExemption>> exemptionsByLink = links.isEmpty() ? Map.of()
+                : linkedStoreExemptionRepository.findAllByLinkInOrderByCreatedAtAscIdAsc(links).stream()
+                        .collect(java.util.stream.Collectors.groupingBy(exemption -> exemption.getLink().getId(), HashMap::new,
+                                java.util.stream.Collectors.mapping(exemption -> new LinkedStoreExemption(exemption.getFoodsharingId(), exemption.getReason()), java.util.stream.Collectors.toList())));
+        Map<Long, List<FoodsharingStoreAutomationLinkedStore>> linksIncludingStore = storeIds.isEmpty() ? Map.of()
+                : linkedStoreMemberRepository.findAllByStoreIdIn(storeIds).stream()
+                        .collect(java.util.stream.Collectors.groupingBy(FoodsharingStoreAutomationLinkedStoreMember::getStoreId, HashMap::new,
+                                java.util.stream.Collectors.mapping(FoodsharingStoreAutomationLinkedStoreMember::getLink, java.util.stream.Collectors.toList())));
+        Map<Long, FoodsharingGapStoreGroup> gapGroupByStore = new HashMap<>();
+        if (!storeIds.isEmpty()) {
+            gapStoreGroupMemberRepository.findAllByStoreIdIn(storeIds)
+                    .forEach(member -> gapGroupByStore.putIfAbsent(member.getStoreId(), member.getGroup()));
+        }
+        Map<UUID, FoodsharingGapStoreGroup> groups = new LinkedHashMap<>();
+        gapGroupByStore.values().forEach(group -> groups.putIfAbsent(group.getId(), group));
+        extraGapGroups.forEach(group -> groups.putIfAbsent(group.getId(), group));
+        Map<UUID, List<FoodsharingGapStoreGroupMember>> gapMembersByGroup = groups.isEmpty() ? Map.of()
+                : gapStoreGroupMemberRepository.findAllByGroupInOrderByStoreNameAscStoreIdAsc(List.copyOf(groups.values())).stream()
+                        .collect(java.util.stream.Collectors.groupingBy(member -> member.getGroup().getId(), HashMap::new, java.util.stream.Collectors.toList()));
+        return new StoreViewData(seeAll, linksByAutomation, refsByLink, exemptionsByLink, linksIncludingStore, gapGroupByStore, gapMembersByGroup);
+    }
+
+    private StoreAutomationView view(long storeId, String storeName, FoodsharingStoreAutomation automation, FoodsharingAdminConnection currentConnection, StoreViewData data) {
         if (automation == null) {
             return new StoreAutomationView(storeId, storeName, false, true, false, 0, false, false, false, true, null, null, List.of(), List.of(), List.of(), null);
         }
         User owner = automation.getAdminConnection().getAdminUser();
-        FoodsharingGapStoreGroup gapGroup = gapStoreGroup(automation);
+        UUID ownerConnectionId = automation.getAdminConnection().getId();
+        // Same as gapStoreGroup(automation): a group of another account is not shown.
+        FoodsharingGapStoreGroup storeGapGroup = data.gapGroupByStore().get(automation.getStoreId());
+        FoodsharingGapStoreGroup gapGroup = storeGapGroup != null && storeGapGroup.getAdminConnection().getId().equals(ownerConnectionId) ? storeGapGroup : null;
         return new StoreAutomationView(
                 storeId,
                 storeName,
@@ -3081,18 +3183,21 @@ public class FoodsharingPickupAutomationService {
                 automation.isCleaningRuleEnabled(),
                 automation.isExperienceRuleEnabled(),
                 automation.isPublicHolidayRuleEnabled(),
-                automation.getAdminConnection().getId().equals(currentConnection.getId()),
+                ownerConnectionId.equals(currentConnection.getId()),
                 owner == null ? null : owner.getName(),
                 owner == null ? null : owner.getEmail(),
-                linkedStoreRepository.findAllByAutomationOrderByCreatedAtAscIdAsc(automation).stream()
-                        .map(link -> new LinkedStoreRuleView(linkedStoreRefs(link), link.isBidirectional(), link.getWindowMode(), link.getWindowDaysBefore(), link.getWindowDaysAfter(), link.getGraceMinutes(), customLinkedStoreMessage(link.getMessage()), linkedStoreExemptions(link)))
+                data.linksByAutomation().getOrDefault(automation.getId(), List.of()).stream()
+                        .map(link -> new LinkedStoreRuleView(data.refsByLink().getOrDefault(link.getId(), List.of()), link.isBidirectional(), link.getWindowMode(), link.getWindowDaysBefore(), link.getWindowDaysAfter(), link.getGraceMinutes(), customLinkedStoreMessage(link.getMessage()), data.exemptionsByLink().getOrDefault(link.getId(), List.of())))
                         .toList(),
-                incomingLinkedStores(automation).stream()
+                // Same as incomingLinkedStores(automation): rules of other stores of the same account that include this store.
+                data.linksIncludingStore().getOrDefault(automation.getStoreId(), List.of()).stream()
+                        .filter(link -> link.getAutomation().getStoreId() != automation.getStoreId())
+                        .filter(link -> link.getAutomation().getAdminConnection().getId().equals(ownerConnectionId))
                         // Links saved on other accounts' automations are only shown to people who may see all automations.
-                        .filter(link -> link.getAutomation().getAdminConnection().getId().equals(currentConnection.getId()) || canSeeAllAutomations())
+                        .filter(link -> link.getAutomation().getAdminConnection().getId().equals(currentConnection.getId()) || data.seeAll())
                         .map(link -> new IncomingLinkedStoreRuleView(link.getAutomation().getStoreId(), link.getAutomation().getStoreName(), link.isBidirectional(), link.getWindowMode(), link.getWindowDaysAfter(), link.getWindowDaysBefore(), link.getGraceMinutes()))
                         .toList(),
-                gapGroup == null ? List.of() : gapStoreGroupMembers(gapGroup).stream()
+                gapGroup == null ? List.of() : data.gapMembers(gapGroup).stream()
                         .filter(member -> member.getStoreId() != storeId)
                         .map(member -> new LinkedStoreRef(member.getStoreId(), member.getStoreName()))
                         .toList(),

@@ -15,6 +15,7 @@ import lombok.Setter;
 import java.time.Instant;
 
 @Entity
+@jakarta.persistence.EntityListeners(ch.it4user.foodsharing.service.RequestUserCache.class)
 @Table(name = "users")
 @Getter
 @Setter

@@ -13,6 +13,9 @@ import ch.it4user.foodsharing.repository.BookingCommentRepository;
 import ch.it4user.foodsharing.repository.EinAbRepository;
 import ch.it4user.foodsharing.repository.UserRepository;
 import ch.it4user.foodsharing.repository.SlotRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -39,6 +42,8 @@ public class AdminService {
     private static final int RECENT_ACTIVITY_DAYS = 30;
     private static final int MAX_COMMENT_LENGTH = 4000;
     private static final ZoneId ZURICH = ZoneId.of("Europe/Zurich");
+    /** Users whose bookings and comments are loaded at once when the admin list filters on derived values in Java. */
+    private static final int USER_CHUNK_SIZE = 500;
 
     private final TeacherService teacherService;
     private final BezirkService bezirkService;
@@ -51,6 +56,7 @@ public class AdminService {
     private final FoodsharingMessageService foodsharingMessageService;
     private final MessageTemplateService messageTemplateService;
     private final UserRefreshQueueService userRefreshQueueService;
+    private final EntityManager entityManager;
 
     public AdminService(TeacherService teacherService,
                         BezirkService bezirkService,
@@ -62,7 +68,8 @@ public class AdminService {
                         EinAbRepository einAbRepository,
                         FoodsharingMessageService foodsharingMessageService,
                         MessageTemplateService messageTemplateService,
-                        UserRefreshQueueService userRefreshQueueService) {
+                        UserRefreshQueueService userRefreshQueueService,
+                        EntityManager entityManager) {
         this.teacherService = teacherService;
         this.bezirkService = bezirkService;
         this.bookingUserService = bookingUserService;
@@ -74,6 +81,7 @@ public class AdminService {
         this.foodsharingMessageService = foodsharingMessageService;
         this.messageTemplateService = messageTemplateService;
         this.userRefreshQueueService = userRefreshQueueService;
+        this.entityManager = entityManager;
     }
 
     public Page<User> getTeachers(String bezirkSlug, int page, int size) {
@@ -355,37 +363,56 @@ public class AdminService {
         int safeSize = Math.min(Math.max(size, 1), 100);
         String normalizedSearch = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
         Bezirk bezirk = unassigned || allBezirke ? null : bezirkService.requireActive(bezirkSlug);
-        List<User> users = allBezirke
-                ? userRepository.findAllWithBezirk()
-                : unassigned
-                ? userRepository.findAllWithoutActiveBezirk()
-                : userRepository.findAllByBezirk(bezirk);
-        Map<UUID, List<Slot>> bookingsByUser = groupBookings(users, bezirk, allBezirke);
-        Map<UUID, List<BookingComment>> commentsByUser = groupComments(users);
+        // The list "without an active Bezirk" never loads bookings, so all values derived from bookings see none there.
+        boolean withBookings = allBezirke || bezirk != null;
         LocalDate today = LocalDate.now(ZURICH);
-        Instant recentSince = Instant.now().minus(RECENT_ACTIVITY_DAYS, java.time.temporal.ChronoUnit.DAYS);
-        List<User> sortedUsers = users.stream()
-                .filter(user -> matchesSearch(user, normalizedSearch))
-                .filter(user -> !activeOnly || user.isActive())
-                .filter(user -> !recentlyActiveOnly
-                        || isRecentlyActive(user, bookingsByUser.getOrDefault(user.getId(), List.of()), recentSince))
-                .filter(user -> !unverifiedOnly || !user.isVerified())
-                .filter(user -> !verifiedOnly || user.isVerified())
-                .filter(user -> !threePickupsOnly || isReadyToVerify(user, bezirk, bookingsByUser, commentsByUser))
-                .filter(user -> !openTodosOnly || isOpenTodo(user, bezirk, bookingsByUser, commentsByUser, today))
-                .filter(user -> !problemsOnly || hasProblem(user, bezirk, bookingsByUser, commentsByUser))
-                .filter(user -> verifiedWithin(user, verifiedFrom, verifiedTo))
-                .sorted(Comparator
-                        .comparing((User user) -> latestPickupAt(bookingsByUser.getOrDefault(user.getId(), List.of())),
-                                Comparator.nullsLast(Comparator.reverseOrder()))
-                        .thenComparing(User::getCreatedAt, Comparator.reverseOrder()))
-                .toList();
-        int fromIndex = Math.min(safePage * safeSize, sortedUsers.size());
-        int toIndex = Math.min(fromIndex + safeSize, sortedUsers.size());
-        Page<User> bookingUsers = new org.springframework.data.domain.PageImpl<>(
-                sortedUsers.subList(fromIndex, toIndex),
-                org.springframework.data.domain.PageRequest.of(safePage, safeSize),
-                sortedUsers.size());
+        Instant now = Instant.now();
+        Instant recentSince = now.minus(RECENT_ACTIVITY_DAYS, java.time.temporal.ChronoUnit.DAYS);
+        org.springframework.data.domain.PageRequest pageRequest = org.springframework.data.domain.PageRequest.of(safePage, safeSize);
+        // "Bereit zum Verifizieren" and "Probleme" need counting EinAbs, which the list without a Bezirk never has.
+        if (!withBookings && (threePickupsOnly || problemsOnly)) {
+            return emptyUsersView(pageRequest);
+        }
+
+        // Search, active/verified flags, the verification date range, "recently active" and the sort order (latest
+        // pickup, then newest account) are done in SQL. "Bereit zum Verifizieren", "Offene Todos" and "Probleme" depend
+        // on comments per EinAb, Fairteiler visits and duplicate categories/givers; SQL only narrows the candidates for
+        // those (necessary, not sufficient conditions) and the exact check runs in Java on chunks of the narrowed set.
+        UserListQuery listQuery = userListQuery(bezirk, unassigned, allBezirke, withBookings, normalizedSearch,
+                activeOnly, recentlyActiveOnly, unverifiedOnly, verifiedOnly, threePickupsOnly, openTodosOnly,
+                problemsOnly, verifiedFrom, verifiedTo, now, recentSince);
+        boolean derivedFilter = threePickupsOnly || openTodosOnly || problemsOnly;
+        List<UUID> pageIds;
+        long total;
+        if (!derivedFilter) {
+            total = listQuery.count(entityManager);
+            pageIds = listQuery.ids(entityManager, (int) Math.min((long) safePage * safeSize, Integer.MAX_VALUE), safeSize);
+        } else {
+            List<UUID> candidateIds = listQuery.ids(entityManager, 0, -1);
+            List<UUID> matchingIds = new ArrayList<>();
+            for (int chunkStart = 0; chunkStart < candidateIds.size(); chunkStart += USER_CHUNK_SIZE) {
+                List<User> chunk = loadUsersInOrder(
+                        candidateIds.subList(chunkStart, Math.min(chunkStart + USER_CHUNK_SIZE, candidateIds.size())));
+                Map<UUID, List<Slot>> chunkBookings = groupBookings(chunk, bezirk, allBezirke);
+                Map<UUID, List<BookingComment>> chunkComments = groupComments(chunk);
+                for (User user : chunk) {
+                    if ((!threePickupsOnly || isReadyToVerify(user, bezirk, chunkBookings, chunkComments))
+                            && (!openTodosOnly || isOpenTodo(user, bezirk, chunkBookings, chunkComments, today))
+                            && (!problemsOnly || hasProblem(user, bezirk, chunkBookings, chunkComments))) {
+                        matchingIds.add(user.getId());
+                    }
+                }
+            }
+            total = matchingIds.size();
+            int fromIndex = (int) Math.min((long) safePage * safeSize, matchingIds.size());
+            int toIndex = Math.min(fromIndex + safeSize, matchingIds.size());
+            pageIds = matchingIds.subList(fromIndex, toIndex);
+        }
+        List<User> pageUsers = loadUsersInOrder(pageIds);
+        // Bookings and comments only for the people on this page (at most 100).
+        Map<UUID, List<Slot>> bookingsByUser = groupBookings(pageUsers, bezirk, allBezirke);
+        Map<UUID, List<BookingComment>> commentsByUser = groupComments(pageUsers);
+        Page<User> bookingUsers = new org.springframework.data.domain.PageImpl<>(pageUsers, pageRequest, total);
         // Same check as the "Bereit zum Verifizieren" filter, so the list only offers Verifizieren where the filter would show the user.
         Set<UUID> readyToVerifyUserIds = bookingUsers.getContent().stream()
                 .filter(user -> isReadyToVerify(user, bezirk, bookingsByUser, commentsByUser))
@@ -422,6 +449,155 @@ public class AdminService {
                 duplicateTeachersByUser);
     }
 
+    private static AdminUsersView emptyUsersView(org.springframework.data.domain.PageRequest pageRequest) {
+        return new AdminUsersView(new org.springframework.data.domain.PageImpl<>(List.of(), pageRequest, 0),
+                Map.of(), Map.of(), Map.of(), Set.of(), Map.of(), Set.of(), Set.of(), Map.of(), Map.of());
+    }
+
+    /** The users with these ids (one page or chunk), in the order of the ids; users deleted meanwhile are skipped. */
+    private List<User> loadUsersInOrder(List<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, User> byId = userRepository.findAllWithBezirkByIdIn(ids).stream()
+                .collect(Collectors.toMap(User::getId, user -> user));
+        return ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList();
+    }
+
+    /**
+     * The SQL part of the admin user list. Every condition here is exactly the Java check it replaces, except the
+     * ones marked as narrowing: those only drop people the Java check of a derived filter would drop anyway.
+     * Bookings (latest pickup, recent activity) count like {@link #groupBookings}: only for active people, only
+     * booked/done/cancelled, only in the selected Bezirk (any Bezirk for all Bezirke, none for the list without a Bezirk).
+     */
+    private static UserListQuery userListQuery(Bezirk bezirk,
+                                               boolean unassigned,
+                                               boolean allBezirke,
+                                               boolean withBookings,
+                                               String normalizedSearch,
+                                               boolean activeOnly,
+                                               boolean recentlyActiveOnly,
+                                               boolean unverifiedOnly,
+                                               boolean verifiedOnly,
+                                               boolean threePickupsOnly,
+                                               boolean openTodosOnly,
+                                               boolean problemsOnly,
+                                               LocalDate verifiedFrom,
+                                               LocalDate verifiedTo,
+                                               Instant now,
+                                               Instant recentSince) {
+        StringBuilder where = new StringBuilder(" where 1 = 1");
+        Map<String, Object> params = new java.util.HashMap<>();
+        // Slots of the person that groupBookings would load, joined to their EinAb as e.
+        String bookingScope = " s.bookingUser = u and u.active = true" + (allBezirke ? "" : " and e.bezirk = :bezirk");
+        // All Bezirke: everyone; otherwise the people without an active Bezirk or those of the selected one.
+        if (!allBezirke) {
+            where.append(unassigned ? " and (b is null or b.active = false)" : " and u.bezirk = :bezirk");
+        }
+        if (withBookings && !allBezirke) {
+            params.put("bezirk", bezirk);
+        }
+        if (!normalizedSearch.isBlank()) {
+            String escaped = normalizedSearch.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+            where.append(" and (lower(u.name) like :search escape '\\' or lower(u.foodsharingId) like :search escape '\\')");
+            params.put("search", "%" + escaped + "%");
+        }
+        if (activeOnly) {
+            where.append(" and u.active = true");
+        }
+        if (unverifiedOnly) {
+            where.append(" and u.verified = false");
+        }
+        if (verifiedOnly) {
+            where.append(" and u.verified = true");
+        }
+        if (verifiedFrom != null || verifiedTo != null) {
+            // Day of the last verification in Zurich time between from and to (inclusive).
+            where.append(" and u.lastVerifiedAt is not null");
+            if (verifiedFrom != null) {
+                where.append(" and u.lastVerifiedAt >= :verifiedFrom");
+                params.put("verifiedFrom", verifiedFrom.atStartOfDay(ZURICH).toInstant());
+            }
+            if (verifiedTo != null) {
+                where.append(" and u.lastVerifiedAt < :verifiedToExclusive");
+                params.put("verifiedToExclusive", verifiedTo.plusDays(1).atStartOfDay(ZURICH).toInstant());
+            }
+        }
+        if (recentlyActiveOnly) {
+            // Logged in, booked an EinAb or had a booked or done EinAb since recentSince.
+            where.append(" and (u.lastLoginAt >= :recentSince");
+            if (withBookings) {
+                where.append(" or exists (select s.id from Slot s join s.einAb e where").append(bookingScope)
+                        .append(" and s.status in :displayStatuses and (s.bookedAt >= :recentSince or s.doneAt >= :recentSince")
+                        .append(" or (s.status in :activeStatuses and e.startDateTime >= :recentSince and e.startDateTime < :now)))");
+                params.put("displayStatuses", USER_BOOKING_DISPLAY_STATUSES);
+                params.put("activeStatuses", ACTIVE_BOOKING_STATUSES);
+                params.put("now", now);
+            }
+            where.append(")");
+            params.put("recentSince", recentSince);
+        }
+        if (openTodosOnly) {
+            // Narrowing for "Offene Todos": the Java check also requires these two.
+            where.append(" and u.verified = false and u.verificationMessageSentAt is null");
+        }
+        if (problemsOnly) {
+            // Narrowing for "Probleme": every problem needs an unverified person with at least one counting EinAb.
+            where.append(" and u.verified = false and exists (select s.id from Slot s join s.einAb e where")
+                    .append(bookingScope).append(" and s.status in :activeStatuses)");
+            params.put("activeStatuses", ACTIVE_BOOKING_STATUSES);
+        }
+        if (threePickupsOnly) {
+            // Narrowing for "Bereit zum Verifizieren": as many past counting EinAbs as the Bezirk's limit. With one
+            // Bezirk its limit and ignored categories are known here; for all Bezirke they depend on each person's
+            // Bezirk, so SQL only requires one past counting EinAb.
+            where.append(" and (select count(s) from Slot s join s.einAb e where").append(bookingScope)
+                    .append(" and s.status in :activeStatuses and e.startDateTime < :now");
+            if (!allBezirke && !bezirk.getIgnoredCategories().isEmpty()) {
+                where.append(" and e.category not in :ignoredCategories");
+                params.put("ignoredCategories", List.copyOf(bezirk.getIgnoredCategories()));
+            }
+            where.append(") >= :requiredPickups");
+            params.put("requiredPickups", allBezirke ? 1L : (long) Math.max(1, bezirk.getMaxActiveBookingsPerUser()));
+            params.put("activeStatuses", ACTIVE_BOOKING_STATUSES);
+            params.put("now", now);
+        }
+        // Latest booked or done EinAb first, people without one last; then the newest accounts.
+        String latestPickup = withBookings
+                ? "(select max(e.startDateTime) from Slot s join s.einAb e where" + bookingScope
+                        + " and s.status in :sortStatuses) desc nulls last, "
+                : "";
+        Map<String, Object> idParams = new java.util.HashMap<>(params);
+        if (withBookings) {
+            idParams.put("sortStatuses", ACTIVE_BOOKING_STATUSES);
+        }
+        String from = " from User u left join u.bezirk b" + where;
+        return new UserListQuery(
+                "select u.id" + from + " order by " + latestPickup + "u.createdAt desc, u.id asc",
+                "select count(u)" + from,
+                params,
+                idParams);
+    }
+
+    private record UserListQuery(String idJpql, String countJpql, Map<String, Object> countParams, Map<String, Object> idParams) {
+
+        List<UUID> ids(EntityManager entityManager, int firstResult, int maxResults) {
+            TypedQuery<UUID> query = entityManager.createQuery(idJpql, UUID.class);
+            idParams.forEach(query::setParameter);
+            query.setFirstResult(firstResult);
+            if (maxResults >= 0) {
+                query.setMaxResults(maxResults);
+            }
+            return query.getResultList();
+        }
+
+        long count(EntityManager entityManager) {
+            TypedQuery<Long> query = entityManager.createQuery(countJpql, Long.class);
+            countParams.forEach(query::setParameter);
+            return query.getSingleResult();
+        }
+    }
+
     /** Person search of the admin past EinAb form: at most 10 people of the Bezirk or without a Bezirk. */
     public List<User> searchBookingUsers(String bezirkSlug, String query) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
@@ -432,12 +608,6 @@ public class AdminService {
         String escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
         return userRepository.searchByBezirkOrWithoutBezirk(
                 bezirk, "%" + escaped + "%", escaped + "%", org.springframework.data.domain.PageRequest.of(0, 10));
-    }
-
-    private boolean matchesSearch(User user, String search) {
-        return search.isBlank()
-                || user.getName().toLowerCase(Locale.ROOT).contains(search)
-                || user.getFoodsharingId().toLowerCase(Locale.ROOT).contains(search);
     }
 
     @Transactional
@@ -582,19 +752,6 @@ public class AdminService {
                 && !hasPastFairteilerVisit(bookings, now);
     }
 
-    /** Last Foodsharing verification on a day between from and to (both inclusive, Zurich time); no bounds match all. */
-    private static boolean verifiedWithin(User user, LocalDate from, LocalDate to) {
-        if (from == null && to == null) {
-            return true;
-        }
-        Instant verifiedAt = user.getLastVerifiedAt();
-        if (verifiedAt == null) {
-            return false;
-        }
-        LocalDate day = verifiedAt.atZone(ZURICH).toLocalDate();
-        return (from == null || !day.isBefore(from)) && (to == null || !day.isAfter(to));
-    }
-
     /** An admin still has to act: not verified yet, not waiting for the user, no verification message sent yet, no missing Fairteiler visit. */
     private boolean isOpenTodo(User user,
                                Bezirk selectedBezirk,
@@ -725,28 +882,6 @@ public class AdminService {
                 .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
                 .filter(slot -> slot.getEinAb().getStartDateTime().isBefore(now))
                 .anyMatch(Slot::visitsFairteiler);
-    }
-
-    /** Logged in, booked an EinAb or had a booked or done EinAb since the given moment. */
-    private boolean isRecentlyActive(User user, List<Slot> bookings, Instant since) {
-        if (user.getLastLoginAt() != null && !user.getLastLoginAt().isBefore(since)) {
-            return true;
-        }
-        Instant now = Instant.now();
-        return bookings.stream().anyMatch(slot ->
-                (slot.getBookedAt() != null && !slot.getBookedAt().isBefore(since))
-                        || (slot.getDoneAt() != null && !slot.getDoneAt().isBefore(since))
-                        || (ACTIVE_BOOKING_STATUSES.contains(slot.getStatus())
-                        && !slot.getEinAb().getStartDateTime().isBefore(since)
-                        && slot.getEinAb().getStartDateTime().isBefore(now)));
-    }
-
-    private java.time.Instant latestPickupAt(List<Slot> bookings) {
-        return bookings.stream()
-                .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
-                .map(slot -> slot.getEinAb().getStartDateTime())
-                .max(Comparator.naturalOrder())
-                .orElse(null);
     }
 
     /** The "Bereit zum Verifizieren" condition for one user in their own Bezirk (release for a verification date). */

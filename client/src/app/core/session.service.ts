@@ -57,7 +57,7 @@ export class SessionService {
       return false;
     }
     const permissionsChanged = [...session.permissions].sort().join(',') !== [...info.permissions].sort().join(',');
-    this.setSession({
+    const next: AuthResponse = {
       ...session,
       displayName: info.displayName ?? session.displayName,
       bezirk: info.bezirk ?? session.bezirk,
@@ -66,7 +66,11 @@ export class SessionService {
       phoneNumberRequired: info.phoneNumberRequired,
       bezirkInfoRequired: info.bezirkInfoRequired ?? false,
       verificationBookingOpen: info.verificationBookingOpen ?? false
-    });
+    };
+    // Usually nothing changed: keep the same session object so effects and computeds that read it do not run again.
+    if (JSON.stringify(next) !== JSON.stringify(session)) {
+      this.setSession(next);
+    }
     return permissionsChanged;
   }
 
