@@ -52,6 +52,9 @@ import { SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent } fr
 import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 import { FairteilerVisitToggleComponent } from '../../core/fairteiler-visit-toggle.component';
 
+/** Keeps the slot IDs in the request URL well below the usual 8 KB limit of servers and proxies. */
+const COMMENT_SLOTS_PER_REQUEST = 50;
+
 @Component({
   selector: 'app-teacher-dashboard-page',
   standalone: true,
@@ -296,6 +299,7 @@ export class TeacherDashboardPageComponent implements OnInit {
     this.reload();
   }
 
+  /** Loads everything on the page. All requests start at once; none waits for another. */
   reload(): void {
     this.teacherApi.getTeacherMe().pipe(finalize(() => this.teacherLoading.set(false))).subscribe({
       next: (response) => {
@@ -303,13 +307,24 @@ export class TeacherDashboardPageComponent implements OnInit {
         this.openPendingCreate();
         this.icalFeedLink.set(response.icalFeedLink ?? '');
         this.teacherSettingsForm.reset({ icalLink: response.icalLink ?? '' });
-        this.bezirkContext.loadBezirke().subscribe((bezirke) => this.bezirke.set(bezirke));
-        const dashboardBezirkSlug = this.bezirkContext.currentSlug();
-        this.loadTeacherEinAbs(dashboardBezirkSlug);
-        this.loadAssignableTeachers(dashboardBezirkSlug);
       },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
+    this.bezirkContext.loadBezirke().subscribe({ next: (bezirke) => this.bezirke.set(bezirke), error: () => undefined });
+    const dashboardBezirkSlug = this.bezirkContext.currentSlug();
+    this.loadTeacherEinAbs(dashboardBezirkSlug);
+    this.loadAssignableTeachers(dashboardBezirkSlug);
+    this.loadIcalCandidates();
+    this.loadPrivateInfoTemplates();
+  }
+
+  /** After an EinAb or booking changed: only the lists that can change, not the teacher, Bezirke or templates. */
+  private reloadAfterChange(): void {
+    this.loadTeacherEinAbs(this.bezirkContext.currentSlug());
+    this.loadIcalCandidates();
+  }
+
+  private loadIcalCandidates(): void {
     this.teacherApi.getTeacherIcalCandidates({ page: this.icalCandidatesPage()?.page ?? 0, size: this.pageSize }).pipe(finalize(() => this.icalLoading.set(false))).subscribe({
       next: (response) => {
         this.icalCandidates.set(response.candidates);
@@ -317,6 +332,9 @@ export class TeacherDashboardPageComponent implements OnInit {
       },
       error: () => this.icalCandidates.set([])
     });
+  }
+
+  private loadPrivateInfoTemplates(): void {
     this.teacherApi.getTeacherPrivateInfoTemplates().subscribe({
       next: (response) => this.privateInfoTemplates.set(response.templates),
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
@@ -342,12 +360,8 @@ export class TeacherDashboardPageComponent implements OnInit {
         size: this.pageSize,
         pastOnly
       }),
-      todo: this.teacherApi.getTeacherEinAbs({
-        bezirkSlug: teacherBezirkSlug,
-        page: 0,
-        size: 100,
-        pastOnly: true
-      }).pipe(catchError(() => of(null))),
+      // The server works out which past EinAbs still miss comments, so their comments are not loaded here.
+      todo: this.teacherApi.getTeacherCommentTodos({ bezirkSlug: teacherBezirkSlug }).pipe(catchError(() => of(null))),
       upcoming: this.teacherApi.getTeacherEinAbs({
         bezirkSlug: teacherBezirkSlug,
         page: 0,
@@ -362,7 +376,7 @@ export class TeacherDashboardPageComponent implements OnInit {
         this.coveringEinAbs.update((previous) => upcoming?.einAbs ?? previous ?? (pastOnly ? [] : visible.einAbs));
         this.einAbsPage.set(visible);
         this.todoEinAbs.set(todoEinAbs);
-        this.loadComments(teacherBezirkSlug, [...visible.einAbs, ...todoEinAbs].flatMap((einab) => einab.slots.filter((slot) => Boolean(slot.bookingUser)).map((slot) => slot.id)));
+        this.loadComments(teacherBezirkSlug, visible.einAbs.flatMap((einab) => einab.slots.filter((slot) => slot.bookingUser?.active).map((slot) => slot.id)));
       },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
@@ -381,7 +395,7 @@ export class TeacherDashboardPageComponent implements OnInit {
 
   onEinAbsPageChange(event: { page?: number }): void {
     this.einAbsPage.update((current) => current ? { ...current, page: event.page ?? 0 } : current);
-    this.reload();
+    this.loadTeacherEinAbs(this.bezirkContext.currentSlug());
   }
 
   onShowPastEinAbsChange(showPast: boolean): void {
@@ -416,7 +430,7 @@ export class TeacherDashboardPageComponent implements OnInit {
 
   onIcalPageChange(event: { page?: number }): void {
     this.icalCandidatesPage.update((current) => current ? { ...current, page: event.page ?? 0 } : current);
-    this.reload();
+    this.loadIcalCandidates();
   }
 
   saveTeacherSettings(): void {
@@ -677,7 +691,10 @@ export class TeacherDashboardPageComponent implements OnInit {
     request$.pipe(finalize(() => this.saveLoading.set(false))).subscribe({
       next: () => {
         this.einabDialogVisible = false;
-        this.reload();
+        this.reloadAfterChange();
+        if (upsertEinAbRequest.savePrivateInfoAsTemplate) {
+          this.loadPrivateInfoTemplates();
+        }
       },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
@@ -695,7 +712,7 @@ export class TeacherDashboardPageComponent implements OnInit {
       message: this.i18n.t('confirm.deleteEinab'),
       accept: () => {
         this.teacherApi.deleteTeacherEinAb({ bezirkSlug: einab.bezirk.slug, einAbId: einab.id }).subscribe({
-          next: () => this.reload(),
+          next: () => this.reloadAfterChange(),
           error: (error) => this.toastError(resolveApiError(error, this.i18n))
         });
       }
@@ -719,7 +736,7 @@ export class TeacherDashboardPageComponent implements OnInit {
       message: this.i18n.t(past ? 'confirm.markDidNotShowUp' : 'confirm.cancelTeacherBooking'),
       accept: () => {
         this.teacherApi.cancelTeacherSlotBooking({ bezirkSlug, slotId: slot.id }).subscribe({
-          next: () => this.reload(),
+          next: () => this.reloadAfterChange(),
           error: (error) => this.toastError(resolveApiError(error, this.i18n))
         });
       }
@@ -744,7 +761,7 @@ export class TeacherDashboardPageComponent implements OnInit {
     }).pipe(finalize(() => this.cancelLoading.set(false))).subscribe({
       next: () => {
         this.cancelDialogVisible.set(false);
-        this.reload();
+        this.reloadAfterChange();
       },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
@@ -760,7 +777,7 @@ export class TeacherDashboardPageComponent implements OnInit {
           bezirkSlug,
           slotId: slot.id
         }).subscribe({
-          next: () => this.reload(),
+          next: () => this.reloadAfterChange(),
           error: (error) => this.toastError(resolveApiError(error, this.i18n))
         });
       }
@@ -1042,6 +1059,7 @@ export class TeacherDashboardPageComponent implements OnInit {
     this.messageService.add({ severity: 'error', summary: this.i18n.t('common.error'), detail });
   }
 
+  /** Loads the comments of all given slots, in a few requests at most: online EinAbs can have any number of bookings. */
   private loadComments(bezirkSlug: string, slotIds: string[]): void {
     const uniqueSlotIds = Array.from(new Set(slotIds));
     if (!uniqueSlotIds.length) {
@@ -1049,12 +1067,32 @@ export class TeacherDashboardPageComponent implements OnInit {
       this.commentsLoaded.set(true);
       return;
     }
-    forkJoin(uniqueSlotIds.map((slotId) => this.teacherApi.getTeacherSlotComments({ bezirkSlug, slotId }).pipe(
-      map((response) => [slotId, response.comments] as const),
-      catchError(() => of([slotId, []] as const))
-    ))).subscribe((entries) => {
-      this.commentsBySlotId.set(Object.fromEntries(entries));
+    const chunks: string[][] = [];
+    for (let start = 0; start < uniqueSlotIds.length; start += COMMENT_SLOTS_PER_REQUEST) {
+      chunks.push(uniqueSlotIds.slice(start, start + COMMENT_SLOTS_PER_REQUEST));
+    }
+    let failure: unknown = null;
+    forkJoin(chunks.map((slotIds) => this.teacherApi.getTeacherSlotsComments({ bezirkSlug, slotIds }).pipe(
+      map((response) => response.slots),
+      catchError((error) => {
+        failure = error;
+        return of([]);
+      })
+    ))).subscribe((results) => {
+      this.commentsBySlotId.set(Object.fromEntries(results.flat().map((entry) => [entry.slotId, entry.comments])));
       this.commentsLoaded.set(true);
+      if (failure) {
+        // Missing comments would otherwise look as if nobody had written any.
+        this.toastError(resolveApiError(failure, this.i18n));
+      }
+    });
+  }
+
+  /** Reloads the list of past EinAbs that still miss comments, e.g. after one was deleted. */
+  private loadCommentTodos(bezirkSlug: string): void {
+    this.teacherApi.getTeacherCommentTodos({ bezirkSlug }).subscribe({
+      next: (response) => this.todoEinAbs.set(response.einAbs),
+      error: () => undefined
     });
   }
 
@@ -1063,6 +1101,9 @@ export class TeacherDashboardPageComponent implements OnInit {
       next: (response) => {
         this.commentsBySlotId.update((comments) => ({ ...comments, [slotId]: response.comments }));
         this.commentLoading.set(false);
+        if (!response.comments.length) {
+          this.loadCommentTodos(bezirkSlug);
+        }
       },
       error: (error) => {
         this.commentLoading.set(false);

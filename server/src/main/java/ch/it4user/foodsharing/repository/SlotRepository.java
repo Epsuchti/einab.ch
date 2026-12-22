@@ -136,6 +136,9 @@ public interface SlotRepository extends JpaRepository<Slot, UUID> {
     @EntityGraph(attributePaths = {"einAb", "einAb.bezirk", "einAb.teacher", "einAb.teacher.bezirk", "teacher", "teacher.bezirk", "bookingUser", "bookingUser.bezirk"})
     Optional<Slot> findByIdAndEinAbBezirk(UUID id, Bezirk bezirk);
 
+    @EntityGraph(attributePaths = {"einAb", "einAb.teacher", "teacher", "bookingUser"})
+    List<Slot> findAllByIdInAndEinAbBezirk(Collection<UUID> ids, Bezirk bezirk);
+
     @EntityGraph(attributePaths = {"einAb", "einAb.bezirk", "einAb.teacher", "einAb.teacher.bezirk", "teacher", "teacher.bezirk", "bookingUser", "bookingUser.bezirk"})
     List<Slot> findAllByEinAbInOrderByEinAbStartDateTimeAsc(Collection<EinAb> einAbs);
 

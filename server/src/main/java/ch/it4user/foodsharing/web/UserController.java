@@ -161,7 +161,10 @@ public class UserController implements UserApi {
 
     @Override
     public ResponseEntity<MyPickupListResponse> getMyPickups(String bezirkSlug) {
-        return ResponseEntity.ok(toMyPickupListResponse(myPickupsService.myPickups(bezirkSlug)));
+        FoodsharingMyPickupsService.MyPickupsView pickups = myPickupsService.myPickups(bezirkSlug);
+        MyPickupListResponse response = toMyPickupListResponse(pickups.stores());
+        response.setRefreshing(pickups.refreshing());
+        return ResponseEntity.ok(response);
     }
 
     @Override

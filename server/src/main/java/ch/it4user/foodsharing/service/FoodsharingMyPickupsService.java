@@ -40,10 +40,15 @@ import org.springframework.web.client.RestClientException;
  */
 @Service
 public class FoodsharingMyPickupsService {
+    /** {@code refreshing}: older cached pickups are shown while Foodsharing is asked in the background. */
+    public record MyPickupsView(List<StorePickupsView> stores, boolean refreshing) {}
+
     private static final Logger log = LoggerFactory.getLogger(FoodsharingMyPickupsService.class);
     private static final String EXTRA_SLOT_DESCRIPTION = "Zweiter Slot erstellt von %s";
     /** Keep in sync with the "pickups.delayInfo" text shown on the page. */
     private static final Duration REFRESH_AFTER = Duration.ofMinutes(10);
+    /** How old cached pickups may be and still be shown while a background refresh runs. */
+    private static final Duration SHOW_CACHED_FOR = Duration.ofHours(1);
     private static final int MAX_PAYLOAD_LENGTH = 32600;
 
     private final CurrentActorService currentActorService;
@@ -54,7 +59,9 @@ public class FoodsharingMyPickupsService {
     private final FoodsharingClient client;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate refreshTransaction;
-    private final Object refreshLock = new Object();
+    /** One lock per Foodsharing account, so a slow refresh of one Bezirk does not block the others. */
+    private final Map<String, Object> refreshLocks = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<String> backgroundRefreshes = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Managed stores per account, so the store list is not requested on every page view. */
     private final Map<String, ManagedStores> managedStoresByAccount = new ConcurrentHashMap<>();
 
@@ -73,12 +80,76 @@ public class FoodsharingMyPickupsService {
     }
 
     /** Not transactional on purpose: no database connection is held while waiting for a running refresh. */
-    public List<StorePickupsView> myPickups(String bezirkSlug) {
+    public MyPickupsView myPickups(String bezirkSlug) {
         String foodsharingUserId = currentActorService.requireFoodsharingId();
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         String accountKey = client.accountKey(bezirk);
-        List<FoodsharingPickupModels.Store> stores = refreshStaleStores(bezirk, accountKey);
-        return buildMyPickups(accountKey, stores, foodsharingUserId);
+        Instant now = Instant.now();
+        List<FoodsharingPickupModels.Store> stores = managedStores(bezirk, accountKey, now);
+        Map<Long, Instant> refreshedAt = refreshedAtByStore(accountKey);
+        // Cached data is shown at once only while it is recent; older data would show pickups that changed long ago.
+        Instant showCachedAfter = now.minus(SHOW_CACHED_FOR);
+        boolean everyStoreCached = stores.stream().allMatch(store -> refreshedAt.containsKey(store.id())
+                && refreshedAt.get(store.id()).isAfter(showCachedAfter));
+        boolean anyStale = stores.stream().anyMatch(store -> isStale(refreshedAt.get(store.id()), now));
+        if (anyStale && everyStoreCached) {
+            // Show what is cached right away; Foodsharing is asked in the background, one store after another.
+            refreshInBackground(bezirk, accountKey, stores);
+        } else if (anyStale) {
+            // A store was never loaded or its data is too old to show: wait for Foodsharing.
+            refreshStaleStores(bezirk, accountKey, stores);
+        }
+        return new MyPickupsView(buildMyPickups(accountKey, stores, foodsharingUserId), anyStale && everyStoreCached);
+    }
+
+    /**
+     * Keeps the cache in sync after an extra slot, instead of re-fetching the store from Foodsharing. Runs in its own
+     * transaction and never fails the caller: Foodsharing already has the slot, so a background refresh saving the same
+     * row must not roll back the record of it. The page takes the total from that record when the cache is behind.
+     */
+    private void updateCachedTotalSlots(String accountKey, long storeId, Instant pickupDate, int newTotalSlots) {
+        try {
+            refreshTransaction.executeWithoutResult(status -> cacheRepository.findByAccountKeyAndStoreId(accountKey, storeId)
+                    .ifPresent(cache -> {
+                        cache.setPayloadJson(serialize(deserialize(cache.getPayloadJson()).stream()
+                                .map(candidate -> candidate.date().equals(pickupDate)
+                                        ? new FoodsharingPickupModels.Pickup(candidate.storeId(), candidate.date(), newTotalSlots, candidate.users())
+                                        : candidate)
+                                .toList()));
+                        cacheRepository.save(cache);
+                    }));
+        } catch (RuntimeException exception) {
+            log.warn("Could not update the cached pickups after an extra slot storeId={} account={}: {}", storeId, accountKey, exception.getMessage());
+        }
+    }
+
+    private Map<Long, Instant> refreshedAtByStore(String accountKey) {
+        return cacheRepository.findAllByAccountKey(accountKey).stream()
+                .collect(Collectors.toMap(FoodsharingMyPickupsStoreCache::getStoreId,
+                        FoodsharingMyPickupsStoreCache::getRefreshedAt, (left, right) -> left));
+    }
+
+    private static boolean isStale(Instant refreshedAt, Instant now) {
+        return refreshedAt == null || !refreshedAt.isAfter(now.minus(REFRESH_AFTER));
+    }
+
+    /** At most one background refresh per account at a time; further page views just show the cache. */
+    private void refreshInBackground(Bezirk bezirk, String accountKey, List<FoodsharingPickupModels.Store> stores) {
+        if (!backgroundRefreshes.add(accountKey)) {
+            return;
+        }
+        try {
+            Thread.ofVirtual().name("my-pickups-refresh-" + accountKey).start(() -> {
+                try {
+                    refreshStaleStores(bezirk, accountKey, stores);
+                } finally {
+                    backgroundRefreshes.remove(accountKey);
+                }
+            });
+        } catch (RuntimeException exception) {
+            backgroundRefreshes.remove(accountKey);
+            log.warn("Could not start the background pickups refresh for account={}: {}", accountKey, exception.getMessage());
+        }
     }
 
     @Transactional
@@ -132,45 +203,46 @@ public class FoodsharingMyPickupsService {
         log.info("Extra slot added storeId={} pickupDate={} userId={} account={} totalSlots {} -> {}",
                 storeId, pickupDate, foodsharingUserId, accountKey, previousTotalSlots, newTotalSlots);
 
-        // Keep the cache in sync instead of re-fetching the store from Foodsharing.
-        cache.setPayloadJson(serialize(pickups.stream()
-                .map(candidate -> candidate.date().equals(pickupDate)
-                        ? new FoodsharingPickupModels.Pickup(candidate.storeId(), candidate.date(), newTotalSlots, candidate.users())
-                        : candidate)
-                .toList()));
-        cacheRepository.save(cache);
+        updateCachedTotalSlots(accountKey, storeId, pickupDate, newTotalSlots);
 
         ManagedStores managed = managedStoresByAccount.get(accountKey);
         return buildMyPickups(accountKey, managed == null ? List.of() : managed.stores(), foodsharingUserId);
     }
 
     /**
-     * Reloads stores of the account whose cached pickups are older than {@link #REFRESH_AFTER}. Runs in its own
-     * committed transaction under a lock so parallel page views do not fetch the same store twice. Failures are
-     * logged and the older cached data is shown instead.
-     *
-     * @return the stores the account is responsible for (empty when unknown)
+     * Reloads the given stores whose cached pickups are older than {@link #REFRESH_AFTER}. Runs under a lock per
+     * account so parallel page views do not fetch the same store twice; Foodsharing is asked first and the results
+     * are saved afterwards in one short transaction. Failures are logged and the older cached data is shown instead.
      */
-    private List<FoodsharingPickupModels.Store> refreshStaleStores(Bezirk bezirk, String accountKey) {
-        synchronized (refreshLock) {
+    private void refreshStaleStores(Bezirk bezirk, String accountKey, List<FoodsharingPickupModels.Store> stores) {
+        synchronized (refreshLocks.computeIfAbsent(accountKey, key -> new Object())) {
             Instant now = Instant.now();
-            List<FoodsharingPickupModels.Store> stores = managedStores(bezirk, accountKey, now);
             try {
-                refreshTransaction.executeWithoutResult(status -> {
-                    Map<Long, FoodsharingMyPickupsStoreCache> caches = cacheRepository.findAllByAccountKey(accountKey).stream()
-                            .collect(Collectors.toMap(FoodsharingMyPickupsStoreCache::getStoreId, cache -> cache, (left, right) -> left));
-                    Instant staleBefore = now.minus(REFRESH_AFTER);
-                    for (FoodsharingPickupModels.Store store : stores) {
-                        FoodsharingMyPickupsStoreCache cache = caches.get(store.id());
-                        if (cache != null && cache.getRefreshedAt().isAfter(staleBefore)) {
+                // Foodsharing is called outside any transaction, so no database connection waits on it.
+                // Read again under the lock: a refresh that just finished may have covered these stores.
+                Map<Long, Instant> refreshedAt = refreshedAtByStore(accountKey);
+                Map<FoodsharingPickupModels.Store, String> fetched = new java.util.LinkedHashMap<>();
+                for (FoodsharingPickupModels.Store store : stores) {
+                    if (!isStale(refreshedAt.get(store.id()), now)) {
+                        continue;
+                    }
+                    try {
+                        String payload = serialize(client.pickups(bezirk, store.id()));
+                        if (payload.length() > MAX_PAYLOAD_LENGTH) {
+                            log.warn("Pickups of storeId={} are too large to cache ({} chars); skipping.", store.id(), payload.length());
                             continue;
                         }
-                        try {
-                            String payload = serialize(client.pickups(bezirk, store.id()));
-                            if (payload.length() > MAX_PAYLOAD_LENGTH) {
-                                log.warn("Pickups of storeId={} are too large to cache ({} chars); skipping.", store.id(), payload.length());
-                                continue;
-                            }
+                        fetched.put(store, payload);
+                    } catch (RuntimeException exception) {
+                        log.warn("Could not refresh pickups storeId={} account={}: {}", store.id(), accountKey, exception.getMessage());
+                    }
+                }
+                if (!fetched.isEmpty()) {
+                    refreshTransaction.executeWithoutResult(status -> {
+                        Map<Long, FoodsharingMyPickupsStoreCache> caches = cacheRepository.findAllByAccountKey(accountKey).stream()
+                                .collect(Collectors.toMap(FoodsharingMyPickupsStoreCache::getStoreId, cache -> cache, (left, right) -> left));
+                        fetched.forEach((store, payload) -> {
+                            FoodsharingMyPickupsStoreCache cache = caches.get(store.id());
                             if (cache == null) {
                                 cache = new FoodsharingMyPickupsStoreCache();
                                 cache.setAccountKey(accountKey);
@@ -180,15 +252,12 @@ public class FoodsharingMyPickupsService {
                             cache.setRefreshedAt(now);
                             cache.setPayloadJson(payload);
                             cacheRepository.save(cache);
-                        } catch (RuntimeException exception) {
-                            log.warn("Could not refresh pickups storeId={} account={}: {}", store.id(), accountKey, exception.getMessage());
-                        }
-                    }
-                });
+                        });
+                    });
+                }
             } catch (RuntimeException exception) {
                 log.warn("Refreshing pickups for the pickups page failed; showing cached data: {}", exception.getMessage());
             }
-            return stores;
         }
     }
 

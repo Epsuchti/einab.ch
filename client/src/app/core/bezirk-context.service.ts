@@ -1,6 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router, UrlTree } from '@angular/router';
-import { Observable, map, of, tap } from 'rxjs';
+import { Observable, finalize, map, of, shareReplay, tap } from 'rxjs';
 
 import { BezirkResponse, EinAbCategory, PublicService } from '../api';
 
@@ -17,11 +17,17 @@ export class BezirkContextService {
     if (current.length) {
       return of(current);
     }
-    return this.publicApi.getBezirke().pipe(
+    // Callers that ask while the first request is still running share it instead of sending their own.
+    this.pending ??= this.publicApi.getBezirke().pipe(
       map((response) => response.bezirke),
-      tap((bezirke) => this.bezirke.set(bezirke))
+      tap((bezirke) => this.bezirke.set(bezirke)),
+      finalize(() => this.pending = null),
+      shareReplay({ bufferSize: 1, refCount: false })
     );
+    return this.pending;
   }
+
+  private pending: Observable<BezirkResponse[]> | null = null;
 
   /** Fetches the list again, e.g. after an admin created or disabled a Bezirk. */
   reloadBezirke(): Observable<BezirkResponse[]> {

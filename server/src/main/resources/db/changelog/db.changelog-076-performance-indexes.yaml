@@ -1,0 +1,48 @@
+databaseChangeLog:
+  # PostgreSQL does not index foreign keys on its own. These columns are filtered or joined on in most teacher,
+  # booking and admin queries, so without indexes each of those scans the whole table.
+  - changeSet:
+      id: 076-performance-indexes
+      author: claude
+      changes:
+        - createIndex:
+            tableName: slots
+            indexName: idx_slots_einab
+            columns:
+              - column: {name: einab_id}
+        - createIndex:
+            tableName: slots
+            indexName: idx_slots_booking_user_status
+            columns:
+              - column: {name: booking_user_id}
+              - column: {name: status}
+        - createIndex:
+            tableName: einabs
+            indexName: idx_einabs_teacher_bezirk_start
+            columns:
+              - column: {name: teacher_id}
+              - column: {name: bezirk_id}
+              - column: {name: start_date_time}
+        - createIndex:
+            tableName: booking_comments
+            indexName: idx_booking_comments_booking_user_created
+            columns:
+              - column: {name: booking_user_id}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: booking_comments
+            indexName: idx_booking_comments_teacher
+            columns:
+              - column: {name: teacher_id}
+  # Foodsharing IDs are looked up case-insensitively (upper() from Spring Data "IgnoreCase", lower() in one query).
+  # The unique index on the plain column cannot serve those, so every sign-in check scanned the users table.
+  - changeSet:
+      id: 076-performance-indexes-foodsharing-id-case
+      author: claude
+      dbms: postgresql
+      changes:
+        - sql:
+            sql: >-
+              CREATE INDEX IF NOT EXISTS idx_users_foodsharing_id_upper ON users (upper(foodsharing_id));
+              CREATE INDEX IF NOT EXISTS idx_users_foodsharing_id_lower ON users (lower(foodsharing_id));
+              CREATE INDEX IF NOT EXISTS idx_auth_sessions_foodsharing_id_upper ON auth_sessions (upper(foodsharing_id));

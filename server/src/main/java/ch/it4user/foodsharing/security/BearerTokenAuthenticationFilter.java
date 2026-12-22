@@ -55,6 +55,8 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
         if (user.isEmpty()) {
             return;
         }
+        // Controllers ask for the same user again; keep it for the rest of this request.
+        ch.it4user.foodsharing.service.RequestUserCache.put(user.get());
         // Read from the user on every request, so permission changes apply without a new login.
         var authorities = permissionResolutionService.resolvePermissions(user.get()).stream()
                 .map(permission -> new SimpleGrantedAuthority(permission.name()))

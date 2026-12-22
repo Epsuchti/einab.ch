@@ -3,11 +3,12 @@ import { RouterLink } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { finalize } from 'rxjs';
+import { catchError, finalize, map, of, switchMap } from 'rxjs';
 
 import { MyVerificationOverviewResponse, NewcomerStage, UserService, VerificationResponse, VerificationService } from '../../api';
 import { resolveApiError } from '../../core/api-error';
 import { AuthFacadeService } from '../../core/auth-facade.service';
+import { SessionService } from '../../core/session.service';
 import { BezirkContextService } from '../../core/bezirk-context.service';
 import { confirmAction } from '../../core/confirm-action';
 import { I18nService } from '../../core/i18n.service';
@@ -34,6 +35,7 @@ export class VerificationsPageComponent implements OnInit {
   private readonly confirmationService = inject(ConfirmationService);
   private readonly messageService = inject(MessageService);
   private readonly authFacade = inject(AuthFacadeService);
+  private readonly sessionService = inject(SessionService);
   private readonly userApi = inject(UserService);
   private readonly dateTime = new ZurichDateTimePipe();
 
@@ -50,10 +52,6 @@ export class VerificationsPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.userApi.getMyProgress({ bezirkSlug: this.bezirkContext.currentSlug() }).subscribe({
-      next: (progress) => this.einAbsComplete.set(progress.stage === NewcomerStage.Complete),
-      error: () => this.einAbsComplete.set(false)
-    });
   }
 
   protected confirmBook(verification: VerificationResponse): void {
@@ -92,13 +90,27 @@ export class VerificationsPageComponent implements OnInit {
   }
 
   private load(): void {
-    this.verificationApi.getMyVerifications({ bezirkSlug: this.bezirkContext.currentSlug(), language: this.i18n.language() })
-      .pipe(finalize(() => this.loading.set(false)))
+    const bezirkSlug = this.bezirkContext.currentSlug();
+    this.verificationApi.getMyVerifications({ bezirkSlug, language: this.i18n.language() })
+      .pipe(
+        // The EinAb progress only matters for the "not released yet" text; fetch it just then, before the page shows.
+        switchMap((overview) => overview.enabled && !overview.allowed && !overview.verified && !overview.booking
+          ? this.userApi.getMyProgress({ bezirkSlug }).pipe(
+              map((progress) => ({ overview, einAbsComplete: progress.stage === NewcomerStage.Complete })),
+              catchError(() => of({ overview, einAbsComplete: false })))
+          : of({ overview, einAbsComplete: false })),
+        finalize(() => this.loading.set(false))
+      )
       .subscribe({
-        next: (overview) => {
+        next: ({ overview, einAbsComplete }) => {
+          this.einAbsComplete.set(einAbsComplete);
           this.overview.set(overview);
-          // Released or verified meanwhile: keep the navigation ("Freie Verifikationen" / "Freie EinAbs") in step.
-          this.authFacade.refreshSession(true);
+          // Released or verified meanwhile: keep the navigation ("Freie Verifikationen" / "Freie EinAbs") in step,
+          // but only ask the server again when the stored session disagrees with what this page just loaded.
+          const bookingOpen = overview.enabled && overview.allowed && !overview.verified;
+          if (bookingOpen !== this.sessionService.verificationBookingOpenIn(bezirkSlug)) {
+            this.authFacade.refreshSession(true);
+          }
         },
         error: (error) => this.messageService.add({ severity: 'error', summary: this.i18n.t('common.error'), detail: resolveApiError(error, this.i18n) })
       });

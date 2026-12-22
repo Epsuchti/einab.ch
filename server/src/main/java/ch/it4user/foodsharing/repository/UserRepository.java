@@ -3,6 +3,7 @@ package ch.it4user.foodsharing.repository;
 import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.User;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,6 +42,12 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @EntityGraph(attributePaths = {"bezirk"})
     List<User> findAllByBezirk(Bezirk bezirk);
 
+    /** Active newcomers (people who do not give EinAbs) of a Bezirk registered after the given time. */
+    @EntityGraph(attributePaths = {"bezirk"})
+    @Query("select u from User u where u.bezirk = :bezirk and u.active = true and u.canGiveEinAbs = false"
+            + " and u.createdAt > :registeredAfter")
+    List<User> findActiveNewcomersByBezirk(@Param("bezirk") Bezirk bezirk, @Param("registeredAfter") java.time.Instant registeredAfter);
+
     @EntityGraph(attributePaths = {"bezirk"})
     List<User> findAllByBezirkIsNull();
 
@@ -52,6 +59,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @EntityGraph(attributePaths = {"bezirk"})
     @Query("select u from User u")
     List<User> findAllWithBezirk();
+
+    /** Users with these ids (and their Bezirk), in no particular order. Callers keep the id lists small (one page or chunk). */
+    @EntityGraph(attributePaths = {"bezirk"})
+    @Query("select u from User u where u.id in :ids")
+    List<User> findAllWithBezirkByIdIn(@Param("ids") Collection<UUID> ids);
 
     List<User> findAllByCanManageSurveysTrueAndActiveTrueOrderByNameAsc();
 

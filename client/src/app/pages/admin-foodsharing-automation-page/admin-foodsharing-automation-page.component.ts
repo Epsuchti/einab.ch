@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, ElementRef, OnInit, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Subject, finalize, takeUntil } from 'rxjs';
+import { Subject, Subscription, finalize, takeUntil } from 'rxjs';
 
 import {
   AdminService,
@@ -327,6 +327,22 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
   private loadedBezirkSlug: string | null = null;
   /** Cancels loads still running for the previous Bezirk, so a late response cannot overwrite the new Bezirk's data. */
   private readonly bezirkChanged = new Subject<void>();
+  /**
+   * Bezirk the store overview in {@link foodsharingStores} was loaded for. Reading it asks Foodsharing, so tab switches
+   * reuse it; writes that change it reload it. Null when it must be read again.
+   */
+  private storeOverviewSlug: string | null = null;
+  /** The store overview as the server sent it; the forms edit copies, so unsaved edits are dropped on a tab switch. */
+  private storeOverview: FoodsharingStoreAutomationOverview | null = null;
+  private storeOverviewRequest: Subscription | null = null;
+  private requestOverviewRequest: Subscription | null = null;
+  private advertisementOverviewRequest: Subscription | null = null;
+  /** Latest request/advertisement overviews; applied again when the store overview is rebuilt. */
+  private requestOverview: FoodsharingRequestAutomationOverview | null = null;
+  private advertisementOverview: FoodsharingOpenSlotAdvertisementOverview | null = null;
+  /** The Telegram chats depend on the bot token only; they are read once and again after the token changes or on "refresh". */
+  private telegramChatsLoaded = false;
+  private telegramChatsRequest: Subscription | null = null;
   private readonly bezirkReload = effect(() => {
     const slug = this.bezirkContext.selectedBezirk()?.slug ?? null;
     untracked(() => {
@@ -359,6 +375,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
 
   private onBezirkChanged(): void {
     this.bezirkChanged.next();
+    this.invalidateStoreOverview();
     this.shownTabs.set(new Set());
     this.foodsharingStores.set([]);
     this.availableStores.set([]);
@@ -384,7 +401,10 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
 
   setOnlyMyDecisions(onlyMyDecisions: boolean): void {
     this.onlyMyDecisions.set(onlyMyDecisions);
-    this.loadActiveAutomationTab();
+    // Only the decision lists depend on this switch.
+    this.loadFoodsharingAuditIfActive();
+    this.loadRequestAutomationAuditIfActive();
+    this.loadAdvertisementAutomationAuditIfActive();
   }
 
   hasSlotVerificationErrors(user: FoodsharingFuturePickupUser): boolean {
@@ -401,6 +421,9 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
       next: (status) => {
         this.foodsharingStatus.set(status);
         this.foodsharingPassword = '';
+        // Another account may have been connected: its stores and Telegram chats differ.
+        this.invalidateStoreOverview();
+        this.invalidateTelegramChats();
         this.loadActiveAutomationTab();
       },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
@@ -442,6 +465,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
       next: () => {
         this.telegramBotToken = '';
         this.messageService.add({ severity: 'success', summary: this.i18n.t('common.saved') });
+        this.invalidateTelegramChats();
         this.loadFoodsharingStatus();
       },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
@@ -457,6 +481,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
       next: () => {
         this.telegramBotToken = '';
         this.messageService.add({ severity: 'success', summary: this.i18n.t('common.deleted') });
+        this.invalidateTelegramChats();
         this.loadFoodsharingStatus();
       },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
@@ -489,6 +514,8 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
       next: () => {
         this.foodsharingStatus.set({ connected: false });
         this.generalSettingsPanel.set('general-settings');
+        this.invalidateStoreOverview();
+        this.invalidateTelegramChats();
         this.foodsharingStores.set([]);
         this.availableStores.set([]);
         this.foodsharingFuturePickupUsers.set([]);
@@ -531,7 +558,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
 
   private deleteRequestAutomationConfirmed(store: FoodsharingStoreAutomation): void {
     this.adminApi.deleteFoodsharingRequestAutomation({ storeId: store.storeId }).subscribe({
-      next: () => this.reloadActiveAutomationTab(),
+      next: () => this.loadRequestAutomationOverview(),
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
   }
@@ -554,7 +581,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     }).subscribe({
       next: () => {
         this.selectedRequestStoreId.set(null);
-        this.reloadActiveAutomationTab();
+        this.loadRequestAutomationOverview();
       },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
@@ -715,7 +742,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
 
   private deleteAdvertisementAutomationConfirmed(store: FoodsharingStoreAutomation, advertNumber: number): void {
     this.adminApi.deleteFoodsharingOpenSlotAdvertisementAutomation({ storeId: store.storeId, advertNumber }).subscribe({
-      next: () => this.reloadActiveAutomationTab(),
+      next: () => this.loadAdvertisementAutomationOverview(),
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
   }
@@ -781,7 +808,10 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
           : entry));
         if (linkedStores.some((link) => link.bidirectional) || store.gapStores?.length || this.isInGapGroup(store)) {
           // Bidirectional links and the gap rule's store list show up on the other stores too.
-          this.reloadActiveAutomationTab();
+          this.loadStoreAutomation(true);
+        } else {
+          // The kept overview is older than what was just saved: read it again on the next tab switch.
+          this.storeOverviewSlug = null;
         }
         this.messageService.add({ severity: 'success', summary: this.i18n.t('common.saved') });
       },
@@ -801,7 +831,11 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
 
   private deleteFoodsharingStoreConfirmed(store: FoodsharingStoreAutomation): void {
     this.adminApi.deleteFoodsharingStoreAutomation({ bezirkSlug: this.bezirkContext.currentSlug(), storeId: store.storeId }).subscribe({
-      next: () => this.reloadActiveAutomationTab(),
+      // The store becomes available again and its excluded dates are deleted with it.
+      next: () => {
+        this.loadStoreAutomation(true);
+        this.loadExcludedDates();
+      },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
   }
@@ -889,7 +923,8 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     }).subscribe({
       next: () => {
         this.selectedStoreId.set(null);
-        this.reloadActiveAutomationTab();
+        // The new automation moves the store out of the available stores and may join a gap group.
+        this.loadStoreAutomation(true);
       },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
@@ -1322,6 +1357,8 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
         if (status.connected) {
           this.loadActiveAutomationTab();
         } else {
+          this.invalidateStoreOverview();
+          this.invalidateTelegramChats();
           this.foodsharingStores.set([]);
           this.availableStores.set([]);
           this.foodsharingFuturePickupUsers.set([]);
@@ -1358,17 +1395,20 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     const tab = this.activeAutomationTab();
     switch (tab) {
       case 'applications':
-        this.loadStoreAutomation({ loadRequestOverview: true, loadAdvertisementOverview: false });
+        // The overview is merged into the store list whichever response arrives first, so both run in parallel.
+        this.loadStoreAutomation();
+        this.loadRequestAutomationOverview();
         this.loadRequestAutomationAuditIfActive();
         break;
       case 'slots':
-        this.loadStoreAutomation({ loadRequestOverview: false, loadAdvertisementOverview: false });
+        this.loadStoreAutomation();
         this.loadCleaningRuleExemptions();
         this.loadExcludedDates();
         this.loadFoodsharingAuditIfActive();
         break;
       case 'advertisements':
-        this.loadStoreAutomation({ loadRequestOverview: false, loadAdvertisementOverview: true });
+        this.loadStoreAutomation();
+        this.loadAdvertisementAutomationOverview();
         this.loadAdvertisementAutomationAuditIfActive();
         this.loadTelegramChats();
         break;
@@ -1467,61 +1507,98 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     };
   }
 
-  private reloadActiveAutomationTab(): void {
-    this.loadActiveAutomationTab();
+  private invalidateStoreOverview(): void {
+    this.storeOverviewSlug = null;
+    this.storeOverview = null;
+    this.requestOverview = null;
+    this.advertisementOverview = null;
+    for (const request of [this.storeOverviewRequest, this.requestOverviewRequest, this.advertisementOverviewRequest]) {
+      request?.unsubscribe();
+    }
+    this.storeOverviewRequest = null;
+    this.requestOverviewRequest = null;
+    this.advertisementOverviewRequest = null;
   }
 
-  private loadStoreAutomation(options: { loadRequestOverview: boolean; loadAdvertisementOverview: boolean }): void {
-    this.adminApi.getFoodsharingStores({ bezirkSlug: this.bezirkContext.currentSlug() }).pipe(this.loadTracker.track(), takeUntil(this.bezirkChanged)).subscribe({
+  private invalidateTelegramChats(): void {
+    this.telegramChatsLoaded = false;
+    this.telegramChatsRequest?.unsubscribe();
+    this.telegramChatsRequest = null;
+  }
+
+  /** Reads the store overview unless it is loaded (or loading) for the current Bezirk; {@code force} reads it again. */
+  private loadStoreAutomation(force = false): void {
+    const bezirkSlug = this.bezirkContext.currentSlug();
+    if (!force && this.storeOverviewRequest && !this.storeOverviewRequest.closed) {
+      return;
+    }
+    if (!force && this.storeOverview && this.storeOverviewSlug === bezirkSlug) {
+      this.applyStoreOverview(this.storeOverview);
+      return;
+    }
+    // Stays null when the request fails, so the next tab switch tries again.
+    this.storeOverviewSlug = null;
+    this.storeOverviewRequest?.unsubscribe();
+    this.storeOverviewRequest = this.adminApi.getFoodsharingStores({ bezirkSlug }).pipe(this.loadTracker.track(), takeUntil(this.bezirkChanged)).subscribe({
       next: (overview: FoodsharingStoreAutomationOverview) => {
-        this.linkedStoreDefaultMessage.set(overview.linkedStoreDefaultMessage);
-        this.gapStoreGroups.set(overview.gapStoreGroups);
-        // Read-only automations of other accounts may be on stores this account cannot automate.
-        const managedStoreIds = new Set(overview.managedStoreIds ?? overview.automations.map((store) => store.storeId));
-        this.managedStores.set([
-          ...overview.automations
-            .filter((store) => managedStoreIds.has(store.storeId))
-            .map((store) => ({ storeId: store.storeId, storeName: store.storeName })),
-          ...overview.availableStores
-        ].sort((left, right) => left.storeName.localeCompare(right.storeName)));
-        const stores: FoodsharingStoreAutomation[] = overview.automations
-          .map((store) => ({ ...this.withLinkedStoreMessages(store), slotApprovalConfigured: true } as FoodsharingStoreAutomation & Record<string, unknown>));
-        if (this.sessionService.hasPermission(UserPermission.CanUseAutomations)) {
-          for (const availableStore of overview.availableStores) {
-            if (!stores.some((store) => store.storeId === availableStore.storeId)) {
-              const gapGroup = this.gapStoreGroupOf(availableStore.storeId);
-              stores.push({
-                storeId: availableStore.storeId,
-                storeName: availableStore.storeName,
-                enabled: false,
-                dryRunEnabled: true,
-                gapRuleEnabled: false,
-                minimumGapDays: 0,
-                pickupCountRuleEnabled: false,
-                maximumPickupCount: 2,
-                pickupCountWindowDays: 14,
-                gapStores: gapGroup?.stores.filter((entry) => entry.storeId !== availableStore.storeId) ?? [],
-                gapStoresMinimumDays: gapGroup?.minimumGapDays,
-                cleaningRuleEnabled: false,
-                experienceRuleEnabled: false,
-                publicHolidayRuleEnabled: false,
-                editable: true,
-                incomingLinkedStores: []
-              });
-            }
-          }
-        }
-        this.foodsharingStores.set(stores);
-        this.availableStores.set(overview.availableStores);
-        if (options.loadRequestOverview) {
-          this.loadRequestAutomationOverview();
-        }
-        if (options.loadAdvertisementOverview) {
-          this.loadAdvertisementAutomationOverview();
-        }
+        this.storeOverviewSlug = bezirkSlug;
+        this.storeOverview = overview;
+        this.applyStoreOverview(overview);
       },
       error: (error) => this.errorNotifier.notify(error)
     });
+  }
+
+  /** Fills the store lists from the overview, always from a copy because the forms edit the store objects directly. */
+  private applyStoreOverview(source: FoodsharingStoreAutomationOverview): void {
+    const overview = structuredClone(source);
+    this.linkedStoreDefaultMessage.set(overview.linkedStoreDefaultMessage);
+    this.gapStoreGroups.set(overview.gapStoreGroups);
+    // Read-only automations of other accounts may be on stores this account cannot automate.
+    const managedStoreIds = new Set(overview.managedStoreIds ?? overview.automations.map((store) => store.storeId));
+    this.managedStores.set([
+      ...overview.automations
+        .filter((store) => managedStoreIds.has(store.storeId))
+        .map((store) => ({ storeId: store.storeId, storeName: store.storeName })),
+      ...overview.availableStores
+    ].sort((left, right) => left.storeName.localeCompare(right.storeName)));
+    const stores: FoodsharingStoreAutomation[] = overview.automations
+      .map((store) => ({ ...this.withLinkedStoreMessages(store), slotApprovalConfigured: true } as FoodsharingStoreAutomation & Record<string, unknown>));
+    if (this.sessionService.hasPermission(UserPermission.CanUseAutomations)) {
+      for (const availableStore of overview.availableStores) {
+        if (!stores.some((store) => store.storeId === availableStore.storeId)) {
+          const gapGroup = this.gapStoreGroupOf(availableStore.storeId);
+          stores.push({
+            storeId: availableStore.storeId,
+            storeName: availableStore.storeName,
+            enabled: false,
+            dryRunEnabled: true,
+            gapRuleEnabled: false,
+            minimumGapDays: 0,
+            pickupCountRuleEnabled: false,
+            maximumPickupCount: 2,
+            pickupCountWindowDays: 14,
+            gapStores: gapGroup?.stores.filter((entry) => entry.storeId !== availableStore.storeId) ?? [],
+            gapStoresMinimumDays: gapGroup?.minimumGapDays,
+            cleaningRuleEnabled: false,
+            experienceRuleEnabled: false,
+            publicHolidayRuleEnabled: false,
+            editable: true,
+            incomingLinkedStores: []
+          });
+        }
+      }
+    }
+    // Request and advertisement overviews that arrived first (they load in parallel) are merged in again.
+    let merged = stores as (FoodsharingStoreAutomation & Record<string, unknown>)[];
+    if (this.requestOverview) {
+      merged = this.withRequestOverview(merged, this.requestOverview);
+    }
+    if (this.advertisementOverview) {
+      merged = this.withAdvertisementOverview(merged, this.advertisementOverview);
+    }
+    this.foodsharingStores.set(merged as FoodsharingStoreAutomation[]);
+    this.availableStores.set(overview.availableStores);
   }
 
   refreshFoodsharingFuturePickupUsers(): void {
@@ -1541,63 +1618,81 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
 
 
   private loadRequestAutomationOverview(): void {
-    this.adminApi.getFoodsharingRequestAutomationOverview({ bezirkSlug: this.bezirkContext.currentSlug() }).pipe(this.loadTracker.track(), takeUntil(this.bezirkChanged)).subscribe({
+    this.requestOverviewRequest?.unsubscribe();
+    this.requestOverviewRequest = this.adminApi.getFoodsharingRequestAutomationOverview({ bezirkSlug: this.bezirkContext.currentSlug() }).pipe(this.loadTracker.track(), takeUntil(this.bezirkChanged)).subscribe({
       next: (overview: FoodsharingRequestAutomationOverview) => {
-        const stores = this.foodsharingStores().map((store) => ({ ...store }) as FoodsharingStoreAutomation & Record<string, unknown>);
-        for (const requestAutomation of overview.requestAutomations || []) {
-          const store = this.storeEntryFor(stores, requestAutomation.storeId, requestAutomation.storeName);
-          if (store) {
-            store['requestConfigured'] = true;
-            store['requestEditable'] = requestAutomation.editable;
-            store['requestOwnerName'] = requestAutomation.ownerName;
-            store['requestOwnerEmail'] = requestAutomation.ownerEmail;
-            store['requestEnabled'] = requestAutomation.enabled;
-            store['requestDryRunEnabled'] = requestAutomation.dryRunEnabled;
-            store['requestDistanceRuleEnabled'] = requestAutomation.distanceRuleEnabled;
-            store['requestMaximumDistanceKm'] = requestAutomation.maximumDistanceKm;
-          }
-        }
-        this.foodsharingStores.set(stores as FoodsharingStoreAutomation[]);
+        this.requestOverview = overview;
+        this.foodsharingStores.set(this.withRequestOverview(this.foodsharingStores() as (FoodsharingStoreAutomation & Record<string, unknown>)[], overview) as FoodsharingStoreAutomation[]);
       },
       error: (error) => this.errorNotifier.notify(error)
     });
   }
 
   private loadAdvertisementAutomationOverview(): void {
-    this.adminApi.getFoodsharingOpenSlotAdvertisementOverview({ bezirkSlug: this.bezirkContext.currentSlug() }).pipe(this.loadTracker.track(), takeUntil(this.bezirkChanged)).subscribe({
+    this.advertisementOverviewRequest?.unsubscribe();
+    this.advertisementOverviewRequest = this.adminApi.getFoodsharingOpenSlotAdvertisementOverview({ bezirkSlug: this.bezirkContext.currentSlug() }).pipe(this.loadTracker.track(), takeUntil(this.bezirkChanged)).subscribe({
       next: (overview: FoodsharingOpenSlotAdvertisementOverview) => {
-        const stores = this.foodsharingStores().map((store) => ({ ...store }) as FoodsharingStoreAutomation & Record<string, unknown>);
-        for (const advert of overview.advertisementAutomations || []) {
-          const store = this.storeEntryFor(stores, advert.storeId, advert.storeName);
-          if (store) {
-            const number = advert.advertNumber;
-            store['advertEditable'] = advert.editable;
-            store['advertOwnerName'] = advert.ownerName;
-            store['advertOwnerEmail'] = advert.ownerEmail;
-            store[`advertConfigured${number}`] = true;
-            store[`advertEnabled${number}`] = advert.enabled;
-            store[`advertDryRunEnabled${number}`] = advert.dryRunEnabled;
-            store[`advertHoursBefore${number}`] = advert.triggerHoursBefore;
-            store[`advertSendToStoreChat${number}`] = advert.sendToStoreChat;
-            store[`advertSendToTelegram${number}`] = advert.sendToTelegram;
-            store[`advertTelegramChatId${number}`] = advert.telegramChatId;
-            store[`advertStoreMessages${number}`] = (advert.storeMessages || []).join('\n---\n');
-            store[`advertTelegramMessages${number}`] = (advert.telegramMessages || []).join('\n---\n');
-            const settingsNumber = this.lateCancellationSettingsNumber(store);
-            if (settingsNumber === number) {
-              store[`advertLateCancellationMessage${number}`] = advert.lateCancellationMessage;
-              store[`advertSendLateCancellationMessage${number}`] = advert.sendLateCancellationMessage;
-              store[`advertLateCancellationMessageMaximumHoursBeforePickup${number}`] = advert.lateCancellationMessageMaximumHoursBeforePickup;
-              store[`advertSendLatestAdvertisementAfterLateCancellation${number}`] = advert.sendLatestAdvertisementAfterLateCancellation;
-            }
-          }
-        }
-        this.foodsharingStores.set(stores as FoodsharingStoreAutomation[]);
+        this.advertisementOverview = overview;
+        this.foodsharingStores.set(this.withAdvertisementOverview(this.foodsharingStores() as (FoodsharingStoreAutomation & Record<string, unknown>)[], overview) as FoodsharingStoreAutomation[]);
       },
       error: (error) => this.errorNotifier.notify(error)
     });
   }
 
+  /**
+   * Copies of the stores with the request automation fields of the overview. Fields of an earlier overview are
+   * dropped first, so a deleted request automation disappears without reading the store overview again.
+   */
+  private withRequestOverview(current: (FoodsharingStoreAutomation & Record<string, unknown>)[], overview: FoodsharingRequestAutomationOverview)
+    : (FoodsharingStoreAutomation & Record<string, unknown>)[] {
+    const stores = current.map((store) => withoutKeys({ ...store }, (key) => key.startsWith('request')));
+    for (const requestAutomation of overview.requestAutomations || []) {
+      const store = this.storeEntryFor(stores, requestAutomation.storeId, requestAutomation.storeName);
+      if (store) {
+        store['requestConfigured'] = true;
+        store['requestEditable'] = requestAutomation.editable;
+        store['requestOwnerName'] = requestAutomation.ownerName;
+        store['requestOwnerEmail'] = requestAutomation.ownerEmail;
+        store['requestEnabled'] = requestAutomation.enabled;
+        store['requestDryRunEnabled'] = requestAutomation.dryRunEnabled;
+        store['requestDistanceRuleEnabled'] = requestAutomation.distanceRuleEnabled;
+        store['requestMaximumDistanceKm'] = requestAutomation.maximumDistanceKm;
+      }
+    }
+    return stores;
+  }
+
+  /** Like {@link withRequestOverview} for the open-slot advertisement fields. */
+  private withAdvertisementOverview(current: (FoodsharingStoreAutomation & Record<string, unknown>)[], overview: FoodsharingOpenSlotAdvertisementOverview)
+    : (FoodsharingStoreAutomation & Record<string, unknown>)[] {
+    const stores = current.map((store) => withoutKeys({ ...store }, (key) => key.startsWith('advert')));
+    for (const advert of overview.advertisementAutomations || []) {
+      const store = this.storeEntryFor(stores, advert.storeId, advert.storeName);
+      if (store) {
+        const number = advert.advertNumber;
+        store['advertEditable'] = advert.editable;
+        store['advertOwnerName'] = advert.ownerName;
+        store['advertOwnerEmail'] = advert.ownerEmail;
+        store[`advertConfigured${number}`] = true;
+        store[`advertEnabled${number}`] = advert.enabled;
+        store[`advertDryRunEnabled${number}`] = advert.dryRunEnabled;
+        store[`advertHoursBefore${number}`] = advert.triggerHoursBefore;
+        store[`advertSendToStoreChat${number}`] = advert.sendToStoreChat;
+        store[`advertSendToTelegram${number}`] = advert.sendToTelegram;
+        store[`advertTelegramChatId${number}`] = advert.telegramChatId;
+        store[`advertStoreMessages${number}`] = (advert.storeMessages || []).join('\n---\n');
+        store[`advertTelegramMessages${number}`] = (advert.telegramMessages || []).join('\n---\n');
+        const settingsNumber = this.lateCancellationSettingsNumber(store);
+        if (settingsNumber === number) {
+          store[`advertLateCancellationMessage${number}`] = advert.lateCancellationMessage;
+          store[`advertSendLateCancellationMessage${number}`] = advert.sendLateCancellationMessage;
+          store[`advertLateCancellationMessageMaximumHoursBeforePickup${number}`] = advert.lateCancellationMessageMaximumHoursBeforePickup;
+          store[`advertSendLatestAdvertisementAfterLateCancellation${number}`] = advert.sendLatestAdvertisementAfterLateCancellation;
+        }
+      }
+    }
+    return stores;
+  }
 
   /**
    * The store entry a request/advertisement automation belongs to. Another account's automation may be on a store
@@ -1630,7 +1725,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
   }
 
   refreshTelegramChats(): void {
-    this.loadTelegramChats();
+    this.loadTelegramChats(true);
   }
 
   private loadRequestAutomationAudit(): void {
@@ -1665,13 +1760,20 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     }
   }
 
-  private loadTelegramChats(): void {
+  private loadTelegramChats(force = false): void {
     if (!this.sessionService.hasPermission(UserPermission.CanUseAutomations)) {
       this.telegramChatOptions.set([]);
       return;
     }
-    this.adminApi.getFoodsharingTelegramChats().pipe(this.loadTracker.track(), takeUntil(this.bezirkChanged)).subscribe({
-      next: (chats) => this.telegramChatOptions.set(chats.map((chat) => ({ label: `${chat.title} (${chat.type || chat.id})`, value: chat.id }))),
+    if (!force && (this.telegramChatsLoaded || (this.telegramChatsRequest && !this.telegramChatsRequest.closed))) {
+      return;
+    }
+    this.telegramChatsRequest?.unsubscribe();
+    this.telegramChatsRequest = this.adminApi.getFoodsharingTelegramChats().pipe(this.loadTracker.track(), takeUntil(this.bezirkChanged)).subscribe({
+      next: (chats) => {
+        this.telegramChatsLoaded = true;
+        this.telegramChatOptions.set(chats.map((chat) => ({ label: `${chat.title} (${chat.type || chat.id})`, value: chat.id })));
+      },
       error: (error) => {
         this.telegramChatOptions.set([]);
         this.errorNotifier.notify(error);
@@ -1889,6 +1991,16 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
   private toastError(detail: string): void {
     this.messageService.add({ severity: 'error', summary: this.i18n.t('common.error'), detail });
   }
+}
+
+/** Removes the keys matching {@code drop} from the object (a fresh copy) and returns it. */
+function withoutKeys<T extends Record<string, unknown>>(entry: T, drop: (key: string) => boolean): T {
+  for (const key of Object.keys(entry)) {
+    if (drop(key)) {
+      delete entry[key];
+    }
+  }
+  return entry;
 }
 
 /** Returns a copy sorted by the given timestamp, newest first. Entries without a timestamp go last. */

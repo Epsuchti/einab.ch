@@ -24,9 +24,15 @@ export class SupportBadgeService {
       .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => this.refresh());
     // Signing in or out (or getting the permission) updates the badge right away.
+    // Only when who is signed in or their permission changes, not on every session refresh.
+    let lastKey: string | null = null;
     effect(() => {
       this.session.session();
-      this.refresh(true);
+      const key = `${this.session.isAuthenticated()}:${this.session.hasPermission(UserPermission.CanManageUsers)}`;
+      if (key !== lastKey) {
+        lastKey = key;
+        this.refresh(true);
+      }
     });
   }
 
@@ -35,7 +41,8 @@ export class SupportBadgeService {
       this.count.set(0);
       return;
     }
-    if (!force && Date.now() - this.lastRefresh < REFRESH_MS) {
+    // A forced refresh right after another one (e.g. sign-in and the first navigation together) adds nothing.
+    if (Date.now() - this.lastRefresh < (force ? 2_000 : REFRESH_MS)) {
       return;
     }
     this.lastRefresh = Date.now();

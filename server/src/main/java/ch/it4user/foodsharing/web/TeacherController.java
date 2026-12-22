@@ -8,7 +8,10 @@ import ch.it4user.foodsharing.openapi.model.BookingCommentListResponse;
 import ch.it4user.foodsharing.openapi.model.BookingCommentResponse;
 import ch.it4user.foodsharing.openapi.model.CreateBookingCommentRequest;
 import ch.it4user.foodsharing.openapi.model.IcalCandidateListResponse;
+import ch.it4user.foodsharing.openapi.model.SlotCommentsListResponse;
+import ch.it4user.foodsharing.openapi.model.SlotCommentsResponse;
 import ch.it4user.foodsharing.openapi.model.SlotResponse;
+import ch.it4user.foodsharing.openapi.model.TeacherCommentTodoListResponse;
 import ch.it4user.foodsharing.openapi.model.UpdateTeacherMeRequest;
 import ch.it4user.foodsharing.openapi.model.AssignTeacherBezirkRequest;
 import ch.it4user.foodsharing.openapi.model.AssignTeacherToEinAbRequest;
@@ -272,6 +275,29 @@ public class TeacherController implements TeacherApi {
                         bezirkSlug,
                         currentActorService.requireTeacher(),
                         slotId)));
+    }
+
+    @Override
+    public ResponseEntity<SlotCommentsListResponse> getTeacherSlotsComments(String bezirkSlug, List<UUID> slotIds) {
+        Map<UUID, List<ch.it4user.foodsharing.domain.entity.BookingComment>> commentsBySlotId = teacherService.findSlotsComments(
+                bezirkSlug, currentActorService.requireTeacher(), slotIds);
+        SlotCommentsListResponse response = new SlotCommentsListResponse();
+        response.setSlots(commentsBySlotId.entrySet().stream().map(entry -> {
+            SlotCommentsResponse slotComments = new SlotCommentsResponse();
+            slotComments.setSlotId(entry.getKey());
+            slotComments.setComments(entry.getValue().stream().map(mapper::toBookingCommentResponse).toList());
+            return slotComments;
+        }).toList());
+        return ResponseEntity.ok(response);
+    }
+
+    @Override
+    public ResponseEntity<TeacherCommentTodoListResponse> getTeacherCommentTodos(String bezirkSlug) {
+        TeacherCommentTodoListResponse response = new TeacherCommentTodoListResponse();
+        response.setEinAbs(teacherService.findCommentTodos(bezirkSlug, currentActorService.requireTeacher()).entrySet().stream()
+                .map(entry -> mapper.toTeacherEinAbResponse(entry.getKey(), entry.getValue()))
+                .toList());
+        return ResponseEntity.ok(response);
     }
 
     @Override

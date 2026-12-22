@@ -222,5 +222,8 @@ databaseChangeLog:
       file: db.changelog-075-store-portal-foodsharing-differences.yaml
       relativeToChangelogFile: true
   - include:
+      file: db.changelog-076-performance-indexes.yaml
+      relativeToChangelogFile: true
+  - include:
       file: db.changelog-077-pickup-count-rule.yaml
       relativeToChangelogFile: true

@@ -29,6 +29,15 @@ public interface BookingCommentRepository extends JpaRepository<BookingComment, 
             + " and c.adminComment = false and c.notCountedReason = false order by c.createdAt desc")
     List<BookingComment> findEarlierEinAbComments(@Param("bookingUser") User bookingUser, @Param("slot") Slot slot);
 
+    /** Comments on the booked people of several slots at once, oldest first. */
+    @EntityGraph(attributePaths = {"teacher", "teacher.bezirk", "bookingUser", "bookingUser.bezirk", "slot"})
+    @Query("select c from BookingComment c where c.slot in :slots and c.bookingUser = c.slot.bookingUser order by c.createdAt asc")
+    List<BookingComment> findAllOnBookedPersonBySlotIn(@Param("slots") Collection<Slot> slots);
+
+    /** Ids of the slots that already have a comment on their booked person. */
+    @Query("select distinct c.slot.id from BookingComment c where c.slot in :slots and c.bookingUser = c.slot.bookingUser")
+    List<UUID> findCommentedSlotIds(@Param("slots") Collection<Slot> slots);
+
     @EntityGraph(attributePaths = {"teacher", "bookingUser", "slot"})
     java.util.Optional<BookingComment> findWithDetailsById(UUID id);
 

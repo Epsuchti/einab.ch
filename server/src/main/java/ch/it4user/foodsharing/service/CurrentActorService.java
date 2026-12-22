@@ -34,7 +34,7 @@ public class CurrentActorService {
                 || authentication instanceof AnonymousAuthenticationToken) {
             return Optional.empty();
         }
-        return userRepository.findByFoodsharingIdIgnoreCaseAndActiveTrue(authentication.getName());
+        return currentUser(authentication.getName()).filter(User::isActive);
     }
 
     private String requirePrincipal() {
@@ -47,7 +47,7 @@ public class CurrentActorService {
     }
 
     public User requireTeacher() {
-        return userRepository.findByFoodsharingIdIgnoreCase(requireFoodsharingId())
+        return currentUser(requireFoodsharingId())
                 .filter(user -> hasPermission(user, UserPermission.CAN_GIVE_EIN_ABS))
                 .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, ApiErrorCode.TEACHER_ACCOUNT_REQUIRED));
     }
@@ -57,7 +57,7 @@ public class CurrentActorService {
     }
 
     public User requireAutomationUser() {
-        return userRepository.findByFoodsharingIdIgnoreCase(requireFoodsharingId())
+        return currentUser(requireFoodsharingId())
                 .filter(user -> hasPermission(user, UserPermission.CAN_USE_AUTOMATIONS)
                         || hasPermission(user, UserPermission.CAN_SEE_USER_PICKUP_COUNT_GROUPING)
                         || hasPermission(user, UserPermission.CAN_SEE_ALL_AUTOMATION_DECISIONS))
@@ -69,13 +69,13 @@ public class CurrentActorService {
     }
 
     public User requirePermission(UserPermission permission) {
-        return userRepository.findByFoodsharingIdIgnoreCase(requireFoodsharingId())
+        return currentUser(requireFoodsharingId())
                 .filter(user -> hasPermission(user, permission))
                 .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, ApiErrorCode.ACCESS_DENIED));
     }
 
     public boolean hasPermission(UserPermission permission) {
-        return userRepository.findByFoodsharingIdIgnoreCase(requireFoodsharingId())
+        return currentUser(requireFoodsharingId())
                 .map(user -> hasPermission(user, permission))
                 .orElse(false);
     }
@@ -90,6 +90,11 @@ public class CurrentActorService {
             case CAN_MANAGE_SURVEYS -> user.isCanManageSurveys();
             case CAN_MANAGE_STORE_PORTALS -> user.isCanManageStorePortals();
         };
+    }
+
+    /** Loaded once per request (see {@link RequestUserCache}). */
+    private Optional<User> currentUser(String foodsharingId) {
+        return RequestUserCache.get(foodsharingId, () -> userRepository.findByFoodsharingIdIgnoreCase(foodsharingId));
     }
 
     public boolean canManageUsers() {

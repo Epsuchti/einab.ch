@@ -876,7 +876,7 @@
     }
   }
   @if (activeTab() === 'notes') {
-    <app-admin-info-notes />
+    <app-admin-info-notes [bezirke]="adminBezirke()" />
   }
   @if (activeTab() === 'support') {
     <app-admin-support-page [embedded]="true" />
