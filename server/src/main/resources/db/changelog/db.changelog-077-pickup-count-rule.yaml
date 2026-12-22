@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 077-pickup-count-rule
+      author: claude
+      changes:
+        # At most maximum_pickup_count pickups per person in the store within any pickup_count_window_days days in a row.
+        - addColumn:
+            tableName: foodsharing_store_automations
+            columns:
+              - column: {name: pickup_count_rule_enabled, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+              - column: {name: maximum_pickup_count, type: INT, defaultValueNumeric: 2, constraints: {nullable: false}}
+              - column: {name: pickup_count_window_days, type: INT, defaultValueNumeric: 14, constraints: {nullable: false}}
