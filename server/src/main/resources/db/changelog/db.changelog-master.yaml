@@ -234,5 +234,8 @@ databaseChangeLog:
       file: db.changelog-079-bezirk-cheat-sheet.yaml
       relativeToChangelogFile: true
   - include:
-      file: db.changelog-080-bezirk-categories.yaml
+      file: db.changelog-080-store-portal-info-text.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: db.changelog-081-bezirk-categories.yaml
       relativeToChangelogFile: true

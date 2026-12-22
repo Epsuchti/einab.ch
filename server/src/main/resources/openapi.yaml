@@ -4668,6 +4668,37 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/store-portals/{portalId}/info-text:
+    put:
+      tags: [storePortal]
+      operationId: saveStorePortalInfoText
+      description: Saves the additional information (Markdown) shown at the top of the portal, also to the store staff on the link. Empty removes it. Logged in the activity log.
+      parameters:
+        - name: portalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StorePortalInfoTextRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorePortalDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/store-portals/{portalId}/notifications/me:
     get:
       tags: [storePortal]
@@ -5315,7 +5346,7 @@ components:
       enum: [STORE, OWNER, SYSTEM]
     StorePortalAction:
       type: string
-      enum: [PORTAL_CREATED, LINK_CREATED, LINK_REVOKED, WEEKLY_SLOTS_CHANGED, WEEKLY_SLOTS_PLANNED, WEEKLY_PLAN_DISCARDED, WEEKLY_PLAN_APPLIED, PICKUP_ADDED, PICKUP_CHANGED, PICKUP_REMOVED, PICKUP_RESTORED, FOODSAVERS_SIGNED_OUT, FOODSAVERS_NOTIFIED, SYNC_FAILED, WEEKLY_PLAN_HIDDEN, WEEKLY_PLAN_SHOWN, FOODSHARING_PICKUP_REOPENED, FOODSHARING_PICKUP_ADDED, FOODSHARING_PICKUP_REMOVED, FOODSHARING_WEEKLY_PLAN_CHANGED, FOODSHARING_REGULAR_PICKUPS_OFF, FOODSHARING_REGULAR_PICKUPS_ON, FOODSHARING_DIFFERENCE_RESOLVED]
+      enum: [PORTAL_CREATED, LINK_CREATED, LINK_REVOKED, WEEKLY_SLOTS_CHANGED, WEEKLY_SLOTS_PLANNED, WEEKLY_PLAN_DISCARDED, WEEKLY_PLAN_APPLIED, PICKUP_ADDED, PICKUP_CHANGED, PICKUP_REMOVED, PICKUP_RESTORED, FOODSAVERS_SIGNED_OUT, FOODSAVERS_NOTIFIED, SYNC_FAILED, WEEKLY_PLAN_HIDDEN, WEEKLY_PLAN_SHOWN, FOODSHARING_PICKUP_REOPENED, FOODSHARING_PICKUP_ADDED, FOODSHARING_PICKUP_REMOVED, FOODSHARING_WEEKLY_PLAN_CHANGED, FOODSHARING_REGULAR_PICKUPS_OFF, FOODSHARING_REGULAR_PICKUPS_ON, FOODSHARING_DIFFERENCE_RESOLVED, INFO_TEXT_CHANGED]
     StorePortalConnectRequest:
       type: object
       required: [email, password]
@@ -5457,6 +5488,9 @@ components:
         weeklyPlanHidden:
           type: boolean
           description: The weekly plan is hidden from the store staff on the link (they then get no weekly slots).
+        infoText:
+          type: string
+          description: Additional information (Markdown) of the responsible people, shown at the top of the portal. Missing when there is none.
         foodsharingWeeklyPlanDiffers:
           type: boolean
           description: >-
@@ -5647,6 +5681,13 @@ components:
           type: string
         body:
           type: string
+    StorePortalInfoTextRequest:
+      type: object
+      properties:
+        infoText:
+          type: string
+          maxLength: 32600
+          description: Markdown; empty or missing removes the information.
     StorePortalSettingsRequest:
       type: object
       required: [weeklyPlanHiddenForStore]

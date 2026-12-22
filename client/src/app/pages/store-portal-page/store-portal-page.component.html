@@ -80,6 +80,13 @@
         </div>
       </ng-template>
 
+      @if (p.infoText) {
+        <section class="portal-info" [attr.aria-label]="i18n.t('storePortal.info.title')">
+          <p class="portal-info__title"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ i18n.t('storePortal.info.title') }}</p>
+          <app-markdown-view [markdown]="p.infoText" />
+        </section>
+      }
+
       <div class="portal-facts">
         <div class="portal-fact">
           <span class="portal-fact__value">{{ summary().pickups }}</span>
@@ -406,6 +413,35 @@
         }
 
         @case ('settings') {
+          <section class="portal-settings__section">
+            <div class="portal-info-editor__head">
+              <h3 class="portal-settings__title" id="portal-info-title"><i class="pi pi-info-circle" aria-hidden="true"></i>{{ i18n.t('storePortal.info.title') }}</h3>
+              <div class="segmented" role="group" [attr.aria-label]="i18n.t('storePortal.info.title')">
+                <button type="button" class="segmented__item" [class.is-active]="!infoPreview()" [attr.aria-pressed]="!infoPreview()" (click)="infoPreview.set(false)"><i class="pi pi-pencil" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.edit') }}</button>
+                <button type="button" class="segmented__item" [class.is-active]="infoPreview()" [attr.aria-pressed]="infoPreview()" (click)="infoPreview.set(true)"><i class="pi pi-eye" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.preview') }}</button>
+              </div>
+            </div>
+            <p class="portal-hint">{{ i18n.t('storePortal.info.hint') }}</p>
+            @if (infoPreview()) {
+              <div class="portal-info-editor__preview">
+                @if (infoText().trim()) {
+                  <app-markdown-view [markdown]="infoText()" />
+                } @else {
+                  <p class="portal-settings__empty">{{ i18n.t('storePortal.info.empty') }}</p>
+                }
+              </div>
+            } @else {
+              <textarea pTextarea class="portal-info-editor__text" rows="8" maxlength="32600" spellcheck="true" aria-labelledby="portal-info-title"
+                        [placeholder]="i18n.t('storePortal.info.placeholder')" [ngModel]="infoText()" (ngModelChange)="infoDraft.set($event)"></textarea>
+            }
+            <div class="portal-info-editor__actions">
+              <button pButton type="button" icon="pi pi-check" [label]="i18n.t('common.save')" [loading]="busy()" [disabled]="busy() || !infoDirty()" (click)="saveInfoText()"></button>
+              @if (infoDirty()) {
+                <button pButton type="button" severity="secondary" [text]="true" [label]="i18n.t('common.cancel')" [disabled]="busy()" (click)="infoDraft.set(null)"></button>
+              }
+            </div>
+          </section>
+
           <section class="portal-settings__section">
             <h3 class="portal-settings__title"><i class="pi pi-eye-slash" aria-hidden="true"></i>{{ i18n.t('storePortal.settings.weeklyTitle') }}</h3>
             <label class="portal-settings__toggle">

@@ -39,5 +39,7 @@ public enum StorePortalAction {
     /** Sync: weekly pickups are switched on again on Foodsharing. */
     FOODSHARING_REGULAR_PICKUPS_ON,
     /** A difference made on Foodsharing was settled: the portal stays, or it took over Foodsharing's. */
-    FOODSHARING_DIFFERENCE_RESOLVED
+    FOODSHARING_DIFFERENCE_RESOLVED,
+    /** The additional information at the top of the portal was changed or removed. */
+    INFO_TEXT_CHANGED
 }

@@ -80,6 +80,10 @@ public class StorePortal extends BaseEntity {
     @Column(name = "weekly_plan_hidden_for_store", nullable = false)
     private boolean weeklyPlanHiddenForStore;
 
+    /** Additional information (Markdown) of the responsible people, shown at the top of the portal; null when none. */
+    @Column(name = "info_text", length = 32600)
+    private String infoText;
+
     /** Foodsharing's weekly pickups when they were changed there and differ from the portal's; null when not. */
     @Column(name = "foodsharing_weekly_plan", length = 32600)
     private String foodsharingWeeklyPlan;

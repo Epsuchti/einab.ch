@@ -2,7 +2,7 @@ databaseChangeLog:
   # Every Bezirk manages its own EinAb categories and groups. Before, the categories were fixed in the code
   # and a Bezirk could only switch them off.
   - changeSet:
-      id: 080-1-bezirk-category-tables
+      id: 081-1-bezirk-category-tables
       author: claude
       changes:
         - createTable:
@@ -66,7 +66,7 @@ databaseChangeLog:
               - column: {name: category_id, type: UUID}
 
   - changeSet:
-      id: 080-2-bezirk-category-data
+      id: 081-2-bezirk-category-data
       author: claude
       changes:
         - customChange:
@@ -98,7 +98,7 @@ databaseChangeLog:
               WHERE store_name IS NULL
 
   - changeSet:
-      id: 080-3-bezirk-category-cleanup
+      id: 081-3-bezirk-category-cleanup
       author: claude
       changes:
         - addNotNullConstraint: {tableName: einabs, columnName: category_id, columnDataType: UUID}

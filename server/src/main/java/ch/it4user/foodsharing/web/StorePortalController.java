@@ -16,6 +16,7 @@ import ch.it4user.foodsharing.openapi.model.StorePortalEmailSubscriptionRequest;
 import ch.it4user.foodsharing.openapi.model.StorePortalEmailTokenRequest;
 import ch.it4user.foodsharing.openapi.model.StorePortalOwnerNotification;
 import ch.it4user.foodsharing.openapi.model.StorePortalOwnerNotificationRequest;
+import ch.it4user.foodsharing.openapi.model.StorePortalInfoTextRequest;
 import ch.it4user.foodsharing.openapi.model.StorePortalSettingsRequest;
 import ch.it4user.foodsharing.openapi.model.TelegramChat;
 import ch.it4user.foodsharing.openapi.model.StorePortalMessageItem;
@@ -152,6 +153,11 @@ public class StorePortalController implements StorePortalApi {
     @Override
     public ResponseEntity<StorePortalDetail> saveStorePortalSettings(UUID portalId, StorePortalSettingsRequest request) {
         return ResponseEntity.ok(toDetail(service.setWeeklyPlanHiddenForStore(portalId, Boolean.TRUE.equals(request.getWeeklyPlanHiddenForStore()))));
+    }
+
+    @Override
+    public ResponseEntity<StorePortalDetail> saveStorePortalInfoText(UUID portalId, StorePortalInfoTextRequest request) {
+        return ResponseEntity.ok(toDetail(service.setInfoText(portalId, request.getInfoText())));
     }
 
     @Override
@@ -326,6 +332,7 @@ public class StorePortalController implements StorePortalApi {
         response.setMessages(view.messages().stream().map(StorePortalController::toMessage).toList());
         response.setUnreadMessages((int) view.unreadMessages());
         response.setWeeklyPlanHidden(view.weeklyPlanHidden());
+        response.setInfoText(view.portal().getInfoText());
         response.setFoodsharingWeeklySlots(view.foodsharingWeeklySlots().stream().map(slot -> {
             StorePortalWeeklySlot item = new StorePortalWeeklySlot();
             item.setWeekday(slot.isoWeekday());
