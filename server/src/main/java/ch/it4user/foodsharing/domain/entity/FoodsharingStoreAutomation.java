@@ -46,6 +46,16 @@ public class FoodsharingStoreAutomation extends BaseEntity {
     @Column(nullable = false)
     private int minimumGapDays = 0;
 
+    /** At most {@code maximumPickupCount} pickups per person within any {@code pickupCountWindowDays} calendar days in a row. */
+    @Column(nullable = false)
+    private boolean pickupCountRuleEnabled = false;
+
+    @Column(nullable = false)
+    private int maximumPickupCount = 2;
+
+    @Column(nullable = false)
+    private int pickupCountWindowDays = 14;
+
     @Column(nullable = false)
     private boolean cleaningRuleEnabled = false;
 

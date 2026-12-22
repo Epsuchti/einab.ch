@@ -6733,6 +6733,22 @@ components:
           type: integer
           format: int32
           minimum: 0
+        pickupCountRuleEnabled:
+          type: boolean
+          nullable: true
+          description: Limits how many pickups a person may have in this store within pickupCountWindowDays. Omit any of the three pickup count fields to keep its saved value.
+        maximumPickupCount:
+          type: integer
+          format: int32
+          minimum: 1
+          nullable: true
+          description: Maximum pickups per person in this store within any pickupCountWindowDays calendar days in a row. Past pickups do not count.
+        pickupCountWindowDays:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 90
+          nullable: true
         cleaningRuleEnabled:
           type: boolean
         experienceRuleEnabled:
