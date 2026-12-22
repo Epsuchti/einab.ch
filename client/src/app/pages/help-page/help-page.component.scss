@@ -89,6 +89,17 @@
   background: #eef5ec;
 }
 
+/* The Bezirk's own cheat sheet text. */
+.help-sheet-text.is-clipped {
+  max-height: 24rem;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 75%, transparent);
+}
+
+.help-sheet-text__toggle {
+  justify-self: start;
+}
+
 .help-sheet {
   display: grid;
   grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
@@ -278,11 +289,13 @@
 
 .help-card__actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
   margin-top: 0.9rem;
 }
 
 @media (max-width: 599px) {
-  .help-card__actions a {
+  .help-card__actions :is(a, button) {
     width: 100%;
   }
 }

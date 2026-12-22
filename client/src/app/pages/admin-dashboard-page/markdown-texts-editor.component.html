@@ -31,7 +31,7 @@
     [attr.aria-labelledby]="labelId"
     [rows]="rows()"
     spellcheck="true"
-    maxlength="32600"
+    [attr.maxlength]="maxLength()"
     [placeholder]="placeholder()"
     [ngModel]="text()"
     (ngModelChange)="setText($event)"

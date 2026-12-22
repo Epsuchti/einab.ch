@@ -1066,7 +1066,12 @@
     </p-card>
     <h2 class="admin-section-title"><i class="pi pi-tags title-icon" aria-hidden="true"></i>{{ i18n.t('categorySettings.title') }}</h2>
     <p-card class="page-card--flat" styleClass="admin-settings-card">
-      <app-category-settings [bezirkSlug]="bezirkContext.currentSlug()" />
+      <!-- Loaded with the tab, so everyone else does not download the settings page. -->
+      @defer (on immediate) {
+        <app-category-settings [bezirkSlug]="bezirkContext.currentSlug()" />
+      } @placeholder {
+        <app-skeleton shape="block" height="12rem" />
+      }
     </p-card>
     <h2 class="admin-section-title"><i class="pi pi-map-marker title-icon" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.title') }}</h2>
     <p-card class="page-card--flat" styleClass="admin-settings-card">
@@ -1155,6 +1160,7 @@
       </div>
       }
     </p-card>
+    <app-admin-cheat-sheet />
     <h2 class="admin-section-title"><i class="pi pi-verified title-icon" aria-hidden="true"></i>{{ i18n.t('admin.verificationSettings.title') }}</h2>
     <p-card class="page-card--flat" styleClass="admin-settings-card">
       @if (bezirkSettingsLoading()) {

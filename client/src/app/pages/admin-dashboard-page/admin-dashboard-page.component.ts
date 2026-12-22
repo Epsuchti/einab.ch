@@ -42,6 +42,7 @@ import { ErrorNotifierService } from '../../core/error-notifier.service';
 import { confirmAction } from '../../core/confirm-action';
 import { I18nService } from '../../core/i18n.service';
 import { MarkdownViewComponent } from '../../core/markdown-view.component';
+import { AdminCheatSheetComponent } from './admin-cheat-sheet.component';
 import { LanguageTexts, MarkdownTextsEditorComponent } from './markdown-texts-editor.component';
 import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
 import { CategorySettingsComponent } from '../category-settings/category-settings.component';
@@ -100,6 +101,7 @@ type VerificationFilter = 'unverified' | 'verified' | 'all';
     AdminVerificationsComponent,
     MarkdownViewComponent,
     MarkdownTextsEditorComponent,
+    AdminCheatSheetComponent,
     AdminDocumentsComponent,
     CopyIdButtonComponent,
     CommonModule,
