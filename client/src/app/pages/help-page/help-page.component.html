@@ -43,26 +43,55 @@
       </video>
     </article>
 
-    <article class="help-card">
-      <div class="help-card__head">
-        <h3><i class="pi pi-file" aria-hidden="true"></i>{{ i18n.t('teacherGuide.sheetTitle') }}</h3>
-        <span class="help-card__meta">{{ i18n.t('teacherGuide.sheetMeta') }}</span>
-      </div>
-      <p class="help-card__text">{{ i18n.t('teacherGuide.sheetHint') }}</p>
-      <div class="help-sheet">
-        <button type="button" class="help-sheet__preview" [attr.aria-label]="i18n.t('teacherGuide.sheetZoom')" (click)="sheetZoomVisible.set(true)">
-          <img [src]="sheetImageUrl" width="1406" height="1988" loading="lazy" decoding="async" [alt]="i18n.t('teacherGuide.sheetAlt')" />
-          <span class="help-sheet__zoom" aria-hidden="true"><i class="pi pi-search-plus"></i>{{ i18n.t('teacherGuide.sheetZoom') }}</span>
-        </button>
-        <div class="help-sheet__actions">
-          <button pButton type="button" class="help-sheet__zoom-button" icon="pi pi-search-plus" [label]="i18n.t('teacherGuide.sheetZoom')" [severity]="showPdfLinks ? 'secondary' : undefined" [outlined]="showPdfLinks" (click)="sheetZoomVisible.set(true)"></button>
-          @if (showPdfLinks) {
-            <a pButton icon="pi pi-external-link" [href]="pdfUrl" target="_blank" rel="noopener" [label]="i18n.t('teacherGuide.openPdf')"></a>
-            <a pButton severity="secondary" [outlined]="true" icon="pi pi-download" [href]="pdfUrl" download="EinAb-Spickzettel.pdf" [label]="i18n.t('teacherGuide.downloadPdf')"></a>
+    @if (cheatSheet(); as sheet) {
+      @if (sheet.markdown || sheet.pdf) {
+        <article class="help-card">
+          <div class="help-card__head">
+            <h3><i class="pi pi-file" aria-hidden="true"></i>{{ i18n.t('teacherGuide.bezirkTitle') }}</h3>
+            <span class="help-card__meta">{{ bezirkContext.selectedBezirk()?.name }}</span>
+          </div>
+          @if (sheet.markdown) {
+            <div class="help-sheet-text" [class.is-clipped]="sheetTextLong() && !sheetTextExpanded()">
+              <app-markdown-view [markdown]="sheet.markdown" />
+            </div>
+            @if (sheetTextLong()) {
+              <button pButton type="button" class="help-sheet-text__toggle" severity="secondary" [text]="true" [icon]="sheetTextExpanded() ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" [attr.aria-expanded]="sheetTextExpanded()" [label]="i18n.t(sheetTextExpanded() ? 'teacherGuide.showLess' : 'teacherGuide.showAll')" (click)="sheetTextExpanded.set(!sheetTextExpanded())"></button>
+            }
           }
-        </div>
-      </div>
-    </article>
+          @if (sheet.pdf; as pdf) {
+            @if (showPdfLinks) {
+              <div class="help-card__actions">
+                <button pButton type="button" icon="pi pi-external-link" [label]="i18n.t('teacherGuide.openPdf')" [loading]="pdfLoading()" (click)="openPdf()"></button>
+                <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-download" [label]="i18n.t('teacherGuide.downloadPdf')" [disabled]="pdfLoading()" (click)="downloadPdf(pdf.fileName)"></button>
+              </div>
+            } @else {
+              <p class="help-card__text">{{ i18n.t('teacherGuide.pdfInBrowser') }}</p>
+            }
+          }
+        </article>
+      } @else {
+        <article class="help-card">
+          <div class="help-card__head">
+            <h3><i class="pi pi-file" aria-hidden="true"></i>{{ i18n.t('teacherGuide.sheetTitle') }}</h3>
+            <span class="help-card__meta">{{ i18n.t('teacherGuide.sheetMeta') }}</span>
+          </div>
+          <p class="help-card__text">{{ i18n.t('teacherGuide.sheetHint') }}</p>
+          <div class="help-sheet">
+            <button type="button" class="help-sheet__preview" [attr.aria-label]="i18n.t('teacherGuide.sheetZoom')" (click)="sheetZoomVisible.set(true)">
+              <img [src]="sheetImageUrl" width="1406" height="1988" loading="lazy" decoding="async" [alt]="i18n.t('teacherGuide.sheetAlt')" />
+              <span class="help-sheet__zoom" aria-hidden="true"><i class="pi pi-search-plus"></i>{{ i18n.t('teacherGuide.sheetZoom') }}</span>
+            </button>
+            <div class="help-sheet__actions">
+              <button pButton type="button" class="help-sheet__zoom-button" icon="pi pi-search-plus" [label]="i18n.t('teacherGuide.sheetZoom')" [severity]="showPdfLinks ? 'secondary' : undefined" [outlined]="showPdfLinks" (click)="sheetZoomVisible.set(true)"></button>
+              @if (showPdfLinks) {
+                <a pButton icon="pi pi-external-link" [href]="pdfUrl" target="_blank" rel="noopener" [label]="i18n.t('teacherGuide.openPdf')"></a>
+                <a pButton severity="secondary" [outlined]="true" icon="pi pi-download" [href]="pdfUrl" download="EinAb-Spickzettel.pdf" [label]="i18n.t('teacherGuide.downloadPdf')"></a>
+              }
+            </div>
+          </div>
+        </article>
+      }
+    }
   }
 
   <h2 class="help-page__section-title" id="support">{{ i18n.t('help.supportSection') }}</h2>

@@ -26,6 +26,8 @@ export class MarkdownTextsEditorComponent {
   /** Shown in the preview when no language has a text, e.g. that the standard text is used. */
   readonly emptyPreview = input('');
   readonly rows = input(8);
+  /** The server's limit for the text. */
+  readonly maxLength = input(32600);
 
   protected readonly labelId = `markdown-texts-${nextId++}`;
   protected readonly languages: { value: TextLanguage; label: string }[] = [

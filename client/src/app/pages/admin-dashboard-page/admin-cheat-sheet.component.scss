@@ -1,0 +1,41 @@
+:host {
+  display: contents;
+}
+
+.cheat-sheet__audience {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-left: 4px solid var(--app-info);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface-muted);
+  color: var(--app-text);
+  font-weight: 600;
+}
+
+.cheat-sheet__pdf {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.cheat-sheet__file {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.cheat-sheet__pdf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* Same as the other headings on the settings tab, whose styles do not reach into this component. */
+.admin-section-title {
+  margin: 0.75rem 0 0;
+  font-size: 1.05rem;
+}
