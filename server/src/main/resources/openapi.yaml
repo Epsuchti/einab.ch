@@ -5629,7 +5629,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/BezirkResponse'
         - type: object
-          required: [cleaningPeriodMonths, cleaningMinFreeSlots, cleaningNewMemberReminderMonths, preventDuplicateTeacherBookings, preventDuplicateCategoryBookings, maxActiveBookingsPerUser, requireFairteilerVisitByThirdEinAb, useFoodsharingUserInfoApi, foodsharingMessagingConfigured, userInfoSourceConfigured]
+          required: [cleaningPeriodMonths, cleaningMinFreeSlots, cleaningNewMemberReminderMonths, shortNoticeDays, preventDuplicateTeacherBookings, preventDuplicateCategoryBookings, maxActiveBookingsPerUser, requireFairteilerVisitByThirdEinAb, useFoodsharingUserInfoApi, foodsharingMessagingConfigured, userInfoSourceConfigured]
           properties:
             cleaningStoreId:
               type: integer
@@ -5650,6 +5650,11 @@ components:
               minimum: 0
               maximum: 60
               description: Newly verified members get a cleaning reminder once they have been verified this many months. Always less than cleaningPeriodMonths.
+            shortNoticeDays:
+              type: integer
+              minimum: 0
+              maximum: 30
+              description: From this many calendar days before a pickup (midnight in Zurich) the slot automation rules are skipped. 0 means only on the day of the pickup.
             preventDuplicateTeacherBookings:
               type: boolean
             preventDuplicateCategoryBookings:
@@ -5828,6 +5833,10 @@ components:
           type: integer
           minimum: 0
           maximum: 60
+        shortNoticeDays:
+          type: integer
+          minimum: 0
+          maximum: 30
         preventDuplicateTeacherBookings:
           type: boolean
         preventDuplicateCategoryBookings:

@@ -513,11 +513,11 @@
                                 </thead>
                                 <tbody>
                                   <tr>
-                                    <td>{{ i18n.t('automation.slotsDecisionRecentPickup') }}</td>
+                                    <td>{{ shortNoticeText('automation.slotsDecisionRecentPickup') }}</td>
                                     <td>{{ i18n.t('automation.slotsDecisionAllow') }}</td>
                                     <td>{{ i18n.t('automation.codeHelp.confirm') }}</td>
                                     <td>
-                                      {{ i18n.t('automation.slotsDecisionRecentPickupMessage') }}
+                                      {{ shortNoticeText('automation.slotsDecisionRecentPickupMessage') }}
                                     </td>
                                   </tr>
                                   <tr>
@@ -713,7 +713,7 @@
                                   <p-accordion-content>
                                     <p class="automation-rule__hint">
                                       {{ i18n.t('adminAutomation.rulesGapSameStore') }}
-                                      {{ i18n.t('adminAutomation.rulesGapCalendarDays') }}
+                                      {{ shortNoticeText('adminAutomation.rulesGapCalendarDays') }}
                                     </p>
                                     <div class="automation-rule__fields">
                                       <label class="automation-store__toggle">
@@ -832,7 +832,7 @@
                                   </p-accordion-header>
                                   <p-accordion-content>
                                     <p class="automation-rule__hint">
-                                      {{ i18n.t('adminAutomation.pickupCountHint') }}
+                                      {{ shortNoticeText('adminAutomation.pickupCountHint') }}
                                     </p>
                                     <div class="automation-rule__fields">
                                       <label class="automation-store__toggle">
@@ -950,7 +950,7 @@
                                   </p-accordion-header>
                                   <p-accordion-content>
                                     <p class="automation-rule__hint">
-                                      {{ i18n.t('adminAutomation.linkedStoreHint') }}
+                                      {{ shortNoticeText('adminAutomation.linkedStoreHint') }}
                                     </p>
                                     @for (incoming of store.incomingLinkedStores; track incoming.sourceStoreId) {
                                       <div class="linked-store linked-store--incoming">
@@ -1090,7 +1090,7 @@
                                         @if (storesWithoutAutomation(link); as missing) {
                                           <p class="automation-rule__hint automation-rule__hint--warn">
                                             <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-                                            {{ i18n.t('adminAutomation.linkedStoreNoAutomation').replace('{stores}', missing) }}
+                                            {{ shortNoticeText('adminAutomation.linkedStoreNoAutomation').replace('{stores}', missing) }}
                                             @if (link.bidirectional) {
                                               {{ i18n.t('adminAutomation.linkedStoreBidirectionalNeedsAutomation') }}
                                             }

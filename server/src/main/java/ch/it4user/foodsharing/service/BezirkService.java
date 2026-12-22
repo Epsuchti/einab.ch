@@ -181,6 +181,7 @@ public class BezirkService {
                                  Integer cleaningPeriodMonths,
                                  Integer cleaningMinFreeSlots,
                                  Integer cleaningNewMemberReminderMonths,
+                                 Integer shortNoticeDays,
                                  Boolean preventDuplicateTeacherBookings,
                                  Boolean preventDuplicateCategoryBookings,
                                  Integer maxActiveBookingsPerUser,
@@ -217,6 +218,10 @@ public class BezirkService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("New member reminder must be between 0 and 60 months."));
         }
+        if (shortNoticeDays != null && (shortNoticeDays < 0 || shortNoticeDays > 30)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
+                    List.of("Days before the pickup without rules must be between 0 and 30."));
+        }
         if (maxActiveBookingsPerUser != null && maxActiveBookingsPerUser < 1) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Maximum active bookings per user must be positive."));
@@ -247,6 +252,9 @@ public class BezirkService {
         }
         if (cleaningNewMemberReminderMonths != null) {
             bezirk.setCleaningNewMemberReminderMonths(cleaningNewMemberReminderMonths);
+        }
+        if (shortNoticeDays != null) {
+            bezirk.setShortNoticeDays(shortNoticeDays);
         }
         if (preventDuplicateTeacherBookings != null) {
             bezirk.setPreventDuplicateTeacherBookings(preventDuplicateTeacherBookings);

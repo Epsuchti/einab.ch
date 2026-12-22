@@ -45,6 +45,10 @@ public class Bezirk extends BaseEntity {
     @Column(name = "cleaning_new_member_reminder_months", nullable = false)
     private int cleaningNewMemberReminderMonths = 6;
 
+    /** Slot automation: from this many calendar days before a pickup the rules are skipped. 0 = only on the pickup day. */
+    @Column(name = "short_notice_days", nullable = false)
+    private int shortNoticeDays = 2;
+
     @Column(nullable = false)
     private boolean preventDuplicateTeacherBookings = true;
 

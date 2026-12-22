@@ -1834,8 +1834,9 @@ public class FoodsharingPickupAutomationService {
         if (excludedDateRepository.existsByAutomationAndExcludedDate(a, pickupLocalDate)) {
             return new FoodsharingPickupModels.Decision(false, true, List.of(userMessage("message.automation.manual-date-exclusion")), null);
         }
-        if (rulesAreSkipped(pickupDate, now)) {
-            reasons.add(userMessage("message.automation.rules-skipped-from-two-days-before"));
+        int shortNoticeDays = a.getBezirk().getShortNoticeDays();
+        if (rulesAreSkipped(pickupDate, now, shortNoticeDays)) {
+            reasons.add(userMessage("message.automation.rules-skipped-short-notice", shortNoticeDays));
             return new FoodsharingPickupModels.Decision(true, false, reasons, null);
         }
         FoodsharingGapStoreGroup gapGroup = gapStoreGroup(a);
@@ -1847,12 +1848,12 @@ public class FoodsharingPickupAutomationService {
                 // Of two pending sign-ups in this store the later one loses, the same as across the stores of a gap group.
                 java.util.stream.Stream<Instant> upcoming = pickups(livePickupsCache, a.getAdminConnection(), a.getStoreId()).stream()
                     .filter(p -> !p.date().equals(pickupDate))
-                    .filter(p -> p.users().stream().filter(u -> u.id().equals(userId)).anyMatch(u -> blocksBySignUpOrder(u, ownSignUp) && countsForGap(u, p.date())))
+                    .filter(p -> p.users().stream().filter(u -> u.id().equals(userId)).anyMatch(u -> blocksBySignUpOrder(u, ownSignUp) && countsForGap(u, p.date(), a.getBezirk().getShortNoticeDays())))
                     .map(FoodsharingPickupModels.Pickup::date);
                 // Past pickups are not in the regular pickup list: without them the rule would forget a pickup the day after it.
                 List<Instant> past;
                 try {
-                    past = pastPickupsForGap(a.getAdminConnection(), a.getStoreId(), pickupDate, minimumGapDays, userId, livePickupsCache, now);
+                    past = pastPickupsForGap(a.getAdminConnection(), a.getStoreId(), pickupDate, minimumGapDays, shortNoticeDays, userId, livePickupsCache, now);
                 } catch (RuntimeException ex) {
                     if (availability.reportFailure("slot", ex)) throw ex;
                     log.warn("Foodsharing pickup history could not be read for store {} ({}) pickupDate={} userId={}", a.getStoreId(), a.getStoreName(), pickupDate, userId, ex);
@@ -2046,7 +2047,7 @@ public class FoodsharingPickupAutomationService {
         Instant ownSignUp = ownPickupUser == null ? null : ownPickupUser.signUpDate();
         List<Instant> others = pickups(livePickupsCache, a.getAdminConnection(), a.getStoreId()).stream()
                 .filter(p -> !p.date().equals(pickupDate))
-                .filter(p -> p.users().stream().anyMatch(u -> u.id().equals(userId) && blocksBySignUpOrder(u, ownSignUp) && countsForGap(u, p.date())))
+                .filter(p -> p.users().stream().anyMatch(u -> u.id().equals(userId) && blocksBySignUpOrder(u, ownSignUp) && countsForGap(u, p.date(), a.getBezirk().getShortNoticeDays())))
                 .map(FoodsharingPickupModels.Pickup::date)
                 .distinct()
                 .sorted()
@@ -2138,19 +2139,19 @@ public class FoodsharingPickupAutomationService {
     }
 
     /**
-     * Whether another pickup of the person counts for the gap rules. A sign-up made from two days before its pickup, when
-     * the rules no longer apply, is someone jumping in at short notice and does not count against their other pickups.
+     * Whether another pickup of the person counts for the gap rules. A sign-up made within {@code shortNoticeDays}
+     * of its pickup, when the rules no longer apply, is someone jumping in at short notice and does not count against their other pickups.
      * Every other pickup counts, also once it is only a few days away. Without a sign-up date it counts.
      */
-    private boolean countsForGap(FoodsharingPickupModels.PickupUser user, Instant pickupDate) {
-        return user.signUpDate() == null || !rulesAreSkipped(pickupDate, user.signUpDate());
+    private boolean countsForGap(FoodsharingPickupModels.PickupUser user, Instant pickupDate, int shortNoticeDays) {
+        return user.signUpDate() == null || !rulesAreSkipped(pickupDate, user.signUpDate(), shortNoticeDays);
     }
 
     /**
      * Dates of the person's past pickups in the store that are close enough to {@code pickupDate} to matter for a gap of
      * {@code minimumGapDays}. Read from the store's pickup history, which the live cache map holds under its own key.
      */
-    private List<Instant> pastPickupsForGap(FoodsharingAdminConnection connection, long storeId, Instant pickupDate, int minimumGapDays, String userId, Map<String, List<FoodsharingPickupModels.Pickup>> livePickupsCache, Instant now) {
+    private List<Instant> pastPickupsForGap(FoodsharingAdminConnection connection, long storeId, Instant pickupDate, int minimumGapDays, int shortNoticeDays, String userId, Map<String, List<FoodsharingPickupModels.Pickup>> livePickupsCache, Instant now) {
         Instant from = pickupDate.atZone(SWISS_ZONE).toLocalDate().minusDays(minimumGapDays + 1L).atStartOfDay(SWISS_ZONE).toInstant();
         if (!from.isBefore(now)) {
             return List.of();
@@ -2160,7 +2161,7 @@ public class FoodsharingPickupAutomationService {
         List<FoodsharingPickupModels.Pickup> history = livePickupsCache.computeIfAbsent(historyKey, key -> pickupHistory(connection, storeId, now, forceHistoryRefresh));
         return history.stream()
                 .filter(pickup -> !pickup.date().isBefore(from) && pickup.date().isBefore(now))
-                .filter(pickup -> pickup.users().stream().anyMatch(user -> user.id().equals(userId) && countsForGap(user, pickup.date())))
+                .filter(pickup -> pickup.users().stream().anyMatch(user -> user.id().equals(userId) && countsForGap(user, pickup.date(), shortNoticeDays)))
                 .map(FoodsharingPickupModels.Pickup::date)
                 .toList();
     }
@@ -2183,7 +2184,7 @@ public class FoodsharingPickupAutomationService {
         for (FoodsharingGapStoreGroupMember member : members) {
             if (member.getStoreId() == a.getStoreId()) continue;
             // A past pickup in another store of the group always counts: it has taken place.
-            for (Instant pastDate : pastPickupsForGap(a.getAdminConnection(), member.getStoreId(), pickupDate, group.getMinimumGapDays(), userId, livePickupsCache, now)) {
+            for (Instant pastDate : pastPickupsForGap(a.getAdminConnection(), member.getStoreId(), pickupDate, group.getMinimumGapDays(), a.getBezirk().getShortNoticeDays(), userId, livePickupsCache, now)) {
                 long gapDays = calendarGapDays(pastDate, pickupDate);
                 if (gapDays < group.getMinimumGapDays()) {
                     return new GapGroupCheck(new GapGroupConflict(member.getStoreId(), pastDate, gapDays), null);
@@ -2193,7 +2194,7 @@ public class FoodsharingPickupAutomationService {
                 long gapDays = calendarGapDays(pickup.date(), pickupDate);
                 if (gapDays >= group.getMinimumGapDays()) continue;
                 FoodsharingPickupModels.PickupUser other = pickup.users().stream().filter(user -> user.id().equals(userId)).findFirst().orElse(null);
-                if (other == null || !countsForGap(other, pickup.date()) || !blocksBySignUpOrder(other, ownSignUp)) continue;
+                if (other == null || !countsForGap(other, pickup.date(), a.getBezirk().getShortNoticeDays()) || !blocksBySignUpOrder(other, ownSignUp)) continue;
                 GapGroupConflict conflict = new GapGroupConflict(member.getStoreId(), pickup.date(), gapDays);
                 // Inside a look-ahead from that store: its sign-up is the one being decided, so it simply counts.
                 if (other.confirmed() || evaluatingStores.contains(member.getStoreId())) {
@@ -2863,8 +2864,9 @@ public class FoodsharingPickupAutomationService {
         return matcher.lookingAt() && matcher.end() < text.length() ? text.substring(matcher.end()) : text;
     }
 
-    private boolean rulesAreSkipped(Instant pickupDate, Instant now) {
-        Instant rulesSkippedFrom = pickupDate.atZone(SWISS_ZONE).toLocalDate().minusDays(2).atStartOfDay(SWISS_ZONE).toInstant();
+    /** From midnight in Zurich {@code shortNoticeDays} calendar days before the pickup the rules no longer apply. */
+    private boolean rulesAreSkipped(Instant pickupDate, Instant now, int shortNoticeDays) {
+        Instant rulesSkippedFrom = pickupDate.atZone(SWISS_ZONE).toLocalDate().minusDays(shortNoticeDays).atStartOfDay(SWISS_ZONE).toInstant();
         return !now.isBefore(rulesSkippedFrom);
     }
 
