@@ -658,6 +658,7 @@
   "adminAutomation.dryRun": "Test run",
   "adminAutomation.reasons": "Reasons",
   "adminAutomation.cleaningRuleExemptions": "Cleaning rule exemptions",
+  "adminAutomation.cleaningRuleExemptionsEmpty": "No exemptions yet.",
   "adminAutomation.cleaningRuleExemptionAdd": "Add exemption",
   "adminAutomation.exemptionReason": "Reason",
   "adminAutomation.exemptionReasonPlaceholder": "Short reason, for example approved by an ambassador",

@@ -196,6 +196,8 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly cleaningMinFreeSlots = signal<number | null>(4);
   protected readonly cleaningNewMemberReminderMonths = signal<number | null>(6);
   protected readonly cleaningExemptions = signal<FoodsharingCleaningRuleExemption[]>([]);
+  /** Stays false after a failed load, so opening the settings tab again retries it. */
+  protected readonly cleaningExemptionsLoaded = signal(false);
   protected readonly cleaningExemptionFoodsharingId = signal('');
   protected readonly cleaningExemptionReason = signal('');
   protected readonly cleaningExemptionSaving = signal(false);
@@ -431,6 +433,8 @@ export class AdminDashboardPageComponent implements OnInit {
     if (tab === 'settings' && !this.messagingTelegramRequested) {
       this.messagingTelegramRequested = true;
       this.loadMessagingTelegram();
+    }
+    if (tab === 'settings' && !this.cleaningExemptionsLoaded()) {
       this.loadCleaningExemptions();
     }
     if ((tab === 'bezirke' || tab === 'notes') && !this.adminBezirkeRequested) {
@@ -775,7 +779,10 @@ export class AdminDashboardPageComponent implements OnInit {
 
   private loadCleaningExemptions(): void {
     this.adminApi.getFoodsharingCleaningRuleExemptions({ bezirkSlug: this.bezirkContext.currentSlug() }).subscribe({
-      next: (exemptions) => this.cleaningExemptions.set(exemptions),
+      next: (exemptions) => {
+        this.cleaningExemptions.set(exemptions);
+        this.cleaningExemptionsLoaded.set(true);
+      },
       error: (error) => this.errorNotifier.notify(error)
     });
   }

@@ -658,6 +658,7 @@
   "adminAutomation.dryRun": "Testlauf",
   "adminAutomation.reasons": "Gründe",
   "adminAutomation.cleaningRuleExemptions": "Ausnahmen von der Reinigungsregel",
+  "adminAutomation.cleaningRuleExemptionsEmpty": "Noch keine Ausnahmen.",
   "adminAutomation.cleaningRuleExemptionAdd": "Ausnahme hinzufügen",
   "adminAutomation.exemptionReason": "Grund",
   "adminAutomation.exemptionReasonPlaceholder": "Kurzer Grund, z. B. von einem Bot bestätigt",

@@ -971,6 +971,8 @@
                   </li>
                 }
               </ul>
+            } @else if (cleaningExemptionsLoaded()) {
+              <p class="admin-settings-group__intro">{{ i18n.t('adminAutomation.cleaningRuleExemptionsEmpty') }}</p>
             }
             <div class="admin-cleaning-exemptions__form">
               <label>

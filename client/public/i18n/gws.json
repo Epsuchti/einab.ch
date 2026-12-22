@@ -658,6 +658,7 @@
   "adminAutomation.dryRun": "Testlauf",
   "adminAutomation.reasons": "Gründ",
   "adminAutomation.cleaningRuleExemptions": "Usnahme vo de Putzregle",
+  "adminAutomation.cleaningRuleExemptionsEmpty": "No kei Usnahme.",
   "adminAutomation.cleaningRuleExemptionAdd": "Usnahm hinzuefüege",
   "adminAutomation.exemptionReason": "Grund",
   "adminAutomation.exemptionReasonPlaceholder": "Churze Grund, zum Bispiel vomene Bot bestätigt",
