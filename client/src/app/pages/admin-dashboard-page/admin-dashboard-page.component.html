@@ -949,6 +949,58 @@
             </p-inputNumber>
           </label>
           <small>{{ i18n.t('admin.cleaningNewMemberReminderMonthsHint') }}</small>
+          <section class="admin-cleaning-exemptions" aria-labelledby="cleaning-exemptions-title">
+            <h3 id="cleaning-exemptions-title">{{ i18n.t('adminAutomation.cleaningRuleExemptions') }}</h3>
+            <p class="admin-settings-group__intro">{{ i18n.t('adminAutomation.rulesCleaningExemption') }}</p>
+            @if (cleaningExemptions().length) {
+              <ul class="admin-cleaning-exemptions__list">
+                @for (exemption of cleaningExemptions(); track exemption.id) {
+                  <li>
+                    <span class="admin-cleaning-exemptions__id">{{ exemption.foodsharingId }}<app-copy-id-button [value]="exemption.foodsharingId" /></span>
+                    <span class="admin-cleaning-exemptions__reason">{{ exemption.reason }}</span>
+                    <button
+                      pButton
+                      type="button"
+                      size="small"
+                      severity="danger"
+                      [text]="true"
+                      icon="pi pi-trash"
+                      [attr.aria-label]="i18n.t('common.delete') + ': ' + exemption.foodsharingId"
+                      (click)="deleteCleaningExemption(exemption)"
+                    ></button>
+                  </li>
+                }
+              </ul>
+            } @else if (cleaningExemptionsLoaded()) {
+              <p class="admin-settings-group__intro">{{ i18n.t('adminAutomation.cleaningRuleExemptionsEmpty') }}</p>
+            }
+            <div class="admin-cleaning-exemptions__form">
+              <label>
+                {{ i18n.t('common.foodsharingId') }}
+                <input pInputText inputmode="numeric" [ngModel]="cleaningExemptionFoodsharingId()" (ngModelChange)="cleaningExemptionFoodsharingId.set($event)" />
+              </label>
+              <label>
+                {{ i18n.t('adminAutomation.exemptionReason') }}
+                <input
+                  pInputText
+                  maxlength="1000"
+                  [ngModel]="cleaningExemptionReason()"
+                  (ngModelChange)="cleaningExemptionReason.set($event)"
+                  [placeholder]="i18n.t('adminAutomation.exemptionReasonPlaceholder')"
+                />
+              </label>
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                icon="pi pi-plus"
+                [label]="i18n.t('adminAutomation.cleaningRuleExemptionAdd')"
+                [loading]="cleaningExemptionSaving()"
+                [disabled]="!cleaningExemptionFoodsharingId().trim() || !cleaningExemptionReason().trim()"
+                (click)="saveCleaningExemption()"
+              ></button>
+            </div>
+          </section>
         </fieldset>
 
         <fieldset class="admin-settings-group">

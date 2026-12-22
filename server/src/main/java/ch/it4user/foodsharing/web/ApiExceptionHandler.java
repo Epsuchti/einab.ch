@@ -4,7 +4,6 @@ import ch.it4user.foodsharing.openapi.model.ErrorResponse;
 import ch.it4user.foodsharing.openapi.model.ErrorCode;
 import ch.it4user.foodsharing.service.ApiErrorCode;
 import ch.it4user.foodsharing.service.ApiException;
-import ch.it4user.foodsharing.service.SwissPublicHolidayCalendar;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
 import org.slf4j.Logger;
@@ -120,8 +119,7 @@ public class ApiExceptionHandler {
     /** Foodsharing (or another outside service) did not answer or failed. */
     @ExceptionHandler({
             ResourceAccessException.class,
-            HttpServerErrorException.class,
-            SwissPublicHolidayCalendar.PublicHolidayCalendarUnavailableException.class
+            HttpServerErrorException.class
     })
     public ResponseEntity<ErrorResponse> handleExternalServiceUnavailable(Exception exception) {
         log.warn("External service unavailable: {}", exception.getMessage());

@@ -21,6 +21,7 @@ import {
   AdminEinAbResponse,
   EinAbCategory,
   AdminService,
+  FoodsharingCleaningRuleExemption,
   FoodsharingMessagingTelegramStatus,
   TelegramChat,
   BezirkResponse,
@@ -194,6 +195,12 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly cleaningPeriodMonths = signal<number | null>(12);
   protected readonly cleaningMinFreeSlots = signal<number | null>(4);
   protected readonly cleaningNewMemberReminderMonths = signal<number | null>(6);
+  protected readonly cleaningExemptions = signal<FoodsharingCleaningRuleExemption[]>([]);
+  /** Stays false after a failed load, so opening the settings tab again retries it. */
+  protected readonly cleaningExemptionsLoaded = signal(false);
+  protected readonly cleaningExemptionFoodsharingId = signal('');
+  protected readonly cleaningExemptionReason = signal('');
+  protected readonly cleaningExemptionSaving = signal(false);
   protected readonly preventDuplicateTeacherBookings = signal(true);
   protected readonly preventDuplicateCategoryBookings = signal(true);
   protected readonly maxActiveBookingsPerUser = signal(3);
@@ -422,10 +429,13 @@ export class AdminDashboardPageComponent implements OnInit {
     if (tab === 'einabs') {
       this.loadEinAbsPage(0);
     }
-    // Only the settings tab shows Telegram, only the Bezirke and Infos tabs need all Bezirke: load on first visit.
+    // Only the settings tab shows Telegram and the cleaning exemptions, only the Bezirke and Infos tabs need all Bezirke: load on first visit.
     if (tab === 'settings' && !this.messagingTelegramRequested) {
       this.messagingTelegramRequested = true;
       this.loadMessagingTelegram();
+    }
+    if (tab === 'settings' && !this.cleaningExemptionsLoaded()) {
+      this.loadCleaningExemptions();
     }
     if ((tab === 'bezirke' || tab === 'notes') && !this.adminBezirkeRequested) {
       this.adminBezirkeRequested = true;
@@ -737,6 +747,44 @@ export class AdminDashboardPageComponent implements OnInit {
 
   protected currentBezirkSlug(): string {
     return this.bezirkContext.currentSlug();
+  }
+
+  /** Exemptions are saved right away, separately from the other Bezirk settings. */
+  saveCleaningExemption(): void {
+    const foodsharingId = this.cleaningExemptionFoodsharingId().trim();
+    const reason = this.cleaningExemptionReason().trim();
+    if (!foodsharingId || !reason) {
+      return;
+    }
+    this.cleaningExemptionSaving.set(true);
+    this.adminApi.saveFoodsharingCleaningRuleExemption({
+      bezirkSlug: this.bezirkContext.currentSlug(),
+      foodsharingCleaningRuleExemptionRequest: { foodsharingId, reason }
+    }).pipe(finalize(() => this.cleaningExemptionSaving.set(false))).subscribe({
+      next: () => {
+        this.cleaningExemptionFoodsharingId.set('');
+        this.cleaningExemptionReason.set('');
+        this.loadCleaningExemptions();
+      },
+      error: (error) => this.toastError(resolveApiError(error, this.i18n))
+    });
+  }
+
+  deleteCleaningExemption(exemption: FoodsharingCleaningRuleExemption): void {
+    this.adminApi.deleteFoodsharingCleaningRuleExemption({ bezirkSlug: this.bezirkContext.currentSlug(), exemptionId: exemption.id }).subscribe({
+      next: () => this.loadCleaningExemptions(),
+      error: (error) => this.toastError(resolveApiError(error, this.i18n))
+    });
+  }
+
+  private loadCleaningExemptions(): void {
+    this.adminApi.getFoodsharingCleaningRuleExemptions({ bezirkSlug: this.bezirkContext.currentSlug() }).subscribe({
+      next: (exemptions) => {
+        this.cleaningExemptions.set(exemptions);
+        this.cleaningExemptionsLoaded.set(true);
+      },
+      error: (error) => this.errorNotifier.notify(error)
+    });
   }
 
   saveBezirkSettings(): void {
