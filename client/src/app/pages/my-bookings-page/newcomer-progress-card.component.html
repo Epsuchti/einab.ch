@@ -43,8 +43,8 @@
             pButton
             icon="pi pi-calendar-plus"
             [routerLink]="bezirkContext.route()"
-            [queryParams]="p.nextStep === NewcomerNextStep.BookFairteilerEinab ? { fairteiler: 1 } : {}"
-            [label]="p.nextStep === NewcomerNextStep.BookFairteilerEinab ? i18n.t('progress.action.bookFairteiler') : i18n.t('progress.action.book')"
+            [queryParams]="bookingFilter()"
+            [label]="nextWithFairteiler() ? i18n.t('progress.action.bookFairteiler') : i18n.t('progress.action.book')"
           ></a>
         }
       </div>
@@ -70,13 +70,59 @@
       }
     </ol>
 
-    @if (!p.verified && p.doneCategories.length) {
-      <p class="progress-card__categories">
-        <span>{{ i18n.t('progress.doneCategories') }}</span>
-        @for (category of p.doneCategories; track category) {
-          <span class="progress-chip">{{ i18n.categoryLabel(category) }}</span>
-        }
-      </p>
+    @if (p.requirements.length) {
+      <div class="progress-needs">
+        <span class="progress-card__eyebrow">{{ i18n.t('progress.needsTitle').replace('{bezirk}', bezirkContext.selectedBezirk()?.name ?? '') }}</span>
+        <ul>
+          @for (need of p.requirements; track $index) {
+            @let state = requirementState(need);
+            @let hint = requirementHint(need);
+            <li class="progress-need" [class]="'progress-need--' + state">
+              <div class="progress-need__head">
+                <span class="progress-need__dot" aria-hidden="true">
+                  @if (state === 'done') {
+                    <i class="pi pi-check"></i>
+                  } @else if (state === 'booked') {
+                    <i class="pi pi-clock"></i>
+                  }
+                </span>
+                <div class="progress-need__text">
+                  <strong>{{ requirementTitle(need) }}</strong>
+                  @if (isMandatory(need)) {
+                    <span class="progress-chip">{{ i18n.t('progress.needs.mandatory') }}</span>
+                  }
+                  @if (hint) {
+                    <small>{{ hint }}</small>
+                  }
+                </div>
+                <span class="progress-need__state">{{ need.kind === NewcomerRequirementKind.Group ? requirementCount(need) : stepStateLabel(state) }}</span>
+              </div>
+              @if (need.kind === NewcomerRequirementKind.Group) {
+                @if (state !== 'done') {
+                  <div class="progress-need__bar" aria-hidden="true">
+                    <i [style.width.%]="need.doneCount / need.requiredCount * 100"></i>
+                    <i class="is-booked" [style.width.%]="need.bookedCount / need.requiredCount * 100"></i>
+                  </div>
+                }
+                <div class="progress-need__chips">
+                  @for (category of need.usedCategories; track category.id) {
+                    <span class="progress-chip progress-chip--used">@if (!need.bookedCount) {<i class="pi pi-check" aria-hidden="true"></i>}{{ i18n.categoryLabel(category) }}</span>
+                  }
+                  @if (stillToBook(need); as missing) {
+                    <span class="progress-need__more">{{ i18n.t(need.openCategories.length ? 'progress.needs.openChoices' : 'progress.needs.openNone').replace('{count}', '' + missing) }}</span>
+                    @for (category of need.openCategories; track category.id) {
+                      <span class="progress-chip">{{ i18n.categoryLabel(category) }}</span>
+                    }
+                  }
+                </div>
+                @if (!stillToBook(need)) {
+                  <p class="progress-need__locked"><i class="pi pi-lock" aria-hidden="true"></i><span><strong>{{ i18n.t(state === 'done' ? 'progress.needs.lockedTitle' : 'progress.needs.lockedBookedTitle') }}</strong> {{ i18n.t('progress.needs.lockedText') }}</span></p>
+                }
+              }
+            </li>
+          }
+        </ul>
+      </div>
     }
   </section>
 } @else if (loading()) {

@@ -29,17 +29,19 @@ public class NotificationTemplateService {
     }
 
     public String newEinAbBody(LanguageCode language, String userName, EinAb einAb, String bookingUrl, String unsubscribeUrl) {
+        String fairteiler = CategoryRules.visitNote(einAb)
+                .map(visit -> field(language, "fairteiler") + ": " + message(language, visit ? "message.yes" : "message.no") + "\n")
+                .orElse("");
         return String.join("\n",
                 message(language, "message.greeting.named", userName),
                 "",
                 message(language, "message.notification.new-einab.intro"),
                 "",
-                field(language, "category") + ": " + message(language, "message.category." + einAb.getCategory().name().toLowerCase(Locale.ROOT)),
+                field(language, "category") + ": " + einAb.getCategory().label(language),
                 field(language, "start") + ": " + swissDateTime(einAb),
                 field(language, "location") + ": " + valueOrDash(einAb.getPublicLocation()),
                 field(language, "public-info") + ": " + valueOrDash(einAb.getPublicInfo()),
-                field(language, "fairteiler") + ": " + message(language, einAb.isVisitFairteiler() ? "message.yes" : "message.no"),
-                "",
+                fairteiler,
                 message(language, "message.notification.new-einab.book", bookingUrl),
                 "",
                 message(language, "message.notification.new-einab.outro"),

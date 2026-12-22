@@ -7,19 +7,14 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface BezirkRepository extends JpaRepository<Bezirk, UUID> {
 
     Optional<Bezirk> findBySlugAndActiveTrue(String slug);
 
-    @EntityGraph(attributePaths = {"ignoredCategories", "disabledCategories"})
-    Optional<Bezirk> findWithIgnoredCategoriesBySlugAndActiveTrue(String slug);
-
     List<Bezirk> findAllByActiveTrueOrderBySortOrderAscNameAsc();
-
-    @EntityGraph(attributePaths = "disabledCategories")
-    List<Bezirk> findWithDisabledCategoriesByActiveTrueOrderBySortOrderAscNameAsc();
 
     Optional<Bezirk> findBySlug(String slug);
 
@@ -32,6 +27,10 @@ public interface BezirkRepository extends JpaRepository<Bezirk, UUID> {
     Optional<Bezirk> findFirstByOrderBySortOrderDesc();
 
     boolean existsByCleaningStoreIdAndIdNot(Long cleaningStoreId, UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Bezirk b where b.id = :id")
+    Optional<Bezirk> findForUpdateById(@Param("id") UUID id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Bezirk> findFirstByOrderBySortOrderAscIdAsc();

@@ -147,21 +147,9 @@
   font-weight: 650;
 }
 
-.admin-category-settings__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  gap: 0.5rem 1rem;
-}
-
-/* Phones: two columns of categories instead of one long list. */
 @media (max-width: 480px) {
   .admin-settings-group {
     padding: 0.75rem;
-  }
-
-  .admin-category-settings__list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.25rem 0.75rem;
   }
 }
 

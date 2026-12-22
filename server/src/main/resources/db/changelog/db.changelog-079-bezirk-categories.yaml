@@ -1,0 +1,138 @@
+databaseChangeLog:
+  # Every Bezirk manages its own EinAb categories and groups. Before, the categories were fixed in the code
+  # and a Bezirk could only switch them off.
+  - changeSet:
+      id: 079-1-bezirk-category-tables
+      author: claude
+      changes:
+        - createTable:
+            tableName: einab_category_groups
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: bezirk_id, type: UUID, constraints: {nullable: false, foreignKeyName: fk_einab_category_groups_bezirk, references: bezirke(id)}}
+              - column: {name: name, type: VARCHAR(100), constraints: {nullable: false}}
+              - column: {name: name_en, type: VARCHAR(100)}
+              - column: {name: name_gws, type: VARCHAR(100)}
+              - column: {name: required_count, type: INT, constraints: {nullable: false}}
+              - column: {name: sort_order, type: INT, defaultValueNumeric: 0, constraints: {nullable: false}}
+        - createIndex:
+            tableName: einab_category_groups
+            indexName: idx_einab_category_groups_bezirk
+            columns:
+              - column: {name: bezirk_id}
+        - createTable:
+            tableName: einab_categories
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: bezirk_id, type: UUID, constraints: {nullable: false, foreignKeyName: fk_einab_categories_bezirk, references: bezirke(id)}}
+              - column: {name: name, type: VARCHAR(100), constraints: {nullable: false}}
+              - column: {name: name_en, type: VARCHAR(100)}
+              - column: {name: name_gws, type: VARCHAR(100)}
+              - column: {name: group_id, type: UUID, constraints: {foreignKeyName: fk_einab_categories_group, references: einab_category_groups(id)}}
+              - column: {name: same_teacher_allowed, type: BOOLEAN, constraints: {nullable: false}}
+              - column: {name: repeatable, type: BOOLEAN, constraints: {nullable: false}}
+              - column: {name: online, type: BOOLEAN, constraints: {nullable: false}}
+              - column: {name: fairteiler_visit, type: BOOLEAN, constraints: {nullable: false}}
+              - column: {name: sort_order, type: INT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: deleted_at, type: TIMESTAMP WITH TIME ZONE}
+              - column: {name: standard_code, type: VARCHAR(64)}
+        - createIndex:
+            tableName: einab_categories
+            indexName: idx_einab_categories_bezirk
+            columns:
+              - column: {name: bezirk_id}
+        - addColumn:
+            tableName: bezirke
+            columns:
+              - column: {name: fairteiler_visit_mode, type: VARCHAR(20), defaultValue: NONE, constraints: {nullable: false}}
+        - addColumn:
+            tableName: einabs
+            columns:
+              - column: {name: category_id, type: UUID}
+              - column: {name: online, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+        - addColumn:
+            tableName: booking_cancellations
+            columns:
+              - column: {name: category_id, type: UUID}
+        - addColumn:
+            tableName: private_info_templates
+            columns:
+              - column: {name: category_id, type: UUID}
+
+  - changeSet:
+      id: 079-2-bezirk-category-data
+      author: claude
+      changes:
+        - customChange:
+            class: ch.it4user.foodsharing.config.liquibase.CreateBezirkEinAbCategories
+        - sql:
+            sql: >-
+              UPDATE einabs SET
+              category_id = (SELECT c.id FROM einab_categories c
+              WHERE c.bezirk_id = einabs.bezirk_id AND c.standard_code = einabs.category),
+              online = CASE WHEN category = 'ONLINE' THEN TRUE ELSE FALSE END
+        # Cancellations without a Bezirk and templates of teachers without one take the category of the oldest Bezirk.
+        - sql:
+            sql: >-
+              UPDATE booking_cancellations SET
+              category_id = (SELECT c.id FROM einab_categories c
+              WHERE c.standard_code = booking_cancellations.category
+              AND c.bezirk_id = COALESCE(booking_cancellations.bezirk_id,
+              (SELECT b.id FROM bezirke b ORDER BY b.created_at, b.id FETCH FIRST 1 ROW ONLY)))
+        - sql:
+            sql: >-
+              UPDATE private_info_templates SET
+              category_id = (SELECT c.id FROM einab_categories c
+              WHERE c.standard_code = private_info_templates.category
+              AND c.bezirk_id = COALESCE((SELECT u.bezirk_id FROM users u WHERE u.id = private_info_templates.teacher_id),
+              (SELECT b.id FROM bezirke b ORDER BY b.created_at, b.id FETCH FIRST 1 ROW ONLY)))
+        - sql:
+            sql: >-
+              UPDATE private_info_templates SET store_key = CONCAT('category:', CAST(category_id AS VARCHAR(36)))
+              WHERE store_name IS NULL
+
+  - changeSet:
+      id: 079-3-bezirk-category-cleanup
+      author: claude
+      changes:
+        - addNotNullConstraint: {tableName: einabs, columnName: category_id, columnDataType: UUID}
+        - addNotNullConstraint: {tableName: booking_cancellations, columnName: category_id, columnDataType: UUID}
+        - addNotNullConstraint: {tableName: private_info_templates, columnName: category_id, columnDataType: UUID}
+        - addForeignKeyConstraint:
+            baseTableName: einabs
+            baseColumnNames: category_id
+            constraintName: fk_einabs_category
+            referencedTableName: einab_categories
+            referencedColumnNames: id
+        - addForeignKeyConstraint:
+            baseTableName: booking_cancellations
+            baseColumnNames: category_id
+            constraintName: fk_booking_cancellations_category
+            referencedTableName: einab_categories
+            referencedColumnNames: id
+        - addForeignKeyConstraint:
+            baseTableName: private_info_templates
+            baseColumnNames: category_id
+            constraintName: fk_private_info_templates_category
+            referencedTableName: einab_categories
+            referencedColumnNames: id
+        - createIndex:
+            tableName: einabs
+            indexName: idx_einabs_category
+            columns:
+              - column: {name: category_id}
+        - dropColumn: {tableName: einabs, columnName: category}
+        - dropColumn: {tableName: booking_cancellations, columnName: category}
+        - dropColumn: {tableName: private_info_templates, columnName: category}
+        - dropColumn: {tableName: bezirke, columnName: prevent_duplicate_teacher_bookings}
+        - dropColumn: {tableName: bezirke, columnName: prevent_duplicate_category_bookings}
+        - dropColumn: {tableName: bezirke, columnName: max_active_bookings_per_user}
+        - dropColumn: {tableName: bezirke, columnName: require_fairteiler_visit_by_third_einab}
+        - dropTable: {tableName: bezirk_ignored_categories}
+        - dropTable: {tableName: bezirk_disabled_categories}

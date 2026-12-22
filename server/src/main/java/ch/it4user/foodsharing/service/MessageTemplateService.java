@@ -1,9 +1,9 @@
 package ch.it4user.foodsharing.service;
 
 import ch.it4user.foodsharing.domain.entity.EinAb;
+import ch.it4user.foodsharing.domain.entity.EinAbCategory;
 import ch.it4user.foodsharing.domain.entity.Slot;
 import ch.it4user.foodsharing.domain.entity.User;
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -249,7 +249,7 @@ public class MessageTemplateService {
         details.put(message(language, "message.details.teacher-phone"), valueOrDash(teacherPhone));
         details.put(message(language, "message.details.category"), categoryLabel(language, einAb.getCategory()));
         details.put(message(language, "message.details.start"), swissDateTime(einAb.getStartDateTime()));
-        if (einAb.getCategory() == EinAbCategory.ONLINE) {
+        if (einAb.isOnline()) {
             details.put(message(language, "message.details.online-call-link"), valueOrDash(einAb.getOnlineCallLink()));
         } else {
             details.put(message(language, "message.details.location"), valueOrDash(einAb.getLocation()));
@@ -257,7 +257,8 @@ public class MessageTemplateService {
         }
         details.put(message(language, "message.details.public-info"), valueOrDash(einAb.getPublicInfo()));
         details.put(message(language, "message.details.private-info"), valueOrDash(einAb.getPrivateInfo()));
-        details.put(message(language, "message.details.fairteiler"), message(language, einAb.isVisitFairteiler() ? "message.yes" : "message.no"));
+        CategoryRules.visitNote(einAb).ifPresent(visit ->
+                details.put(message(language, "message.details.fairteiler"), message(language, visit ? "message.yes" : "message.no")));
         return details;
     }
 
@@ -451,7 +452,7 @@ public class MessageTemplateService {
     }
 
     private String categoryLabel(LanguageCode language, EinAbCategory category) {
-        return message(language, "message.category." + category.name().toLowerCase(Locale.ROOT));
+        return category.label(language);
     }
 
     private String message(LanguageCode language, String key, Object... arguments) {

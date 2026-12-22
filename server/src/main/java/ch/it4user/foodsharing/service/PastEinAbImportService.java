@@ -3,9 +3,10 @@ package ch.it4user.foodsharing.service;
 import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.BookingComment;
 import ch.it4user.foodsharing.domain.entity.EinAb;
+import ch.it4user.foodsharing.domain.entity.EinAbCategory;
+import ch.it4user.foodsharing.domain.entity.StandardEinAbCategory;
 import ch.it4user.foodsharing.domain.entity.Slot;
 import ch.it4user.foodsharing.domain.entity.User;
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
 import ch.it4user.foodsharing.openapi.model.PastEinAbImportCounts;
 import ch.it4user.foodsharing.openapi.model.PastEinAbImportNameMapping;
@@ -84,6 +85,7 @@ public class PastEinAbImportService {
     private final PastEinAbImportRepository importRepository;
     private final EinAbRepository einAbRepository;
     private final SlotRepository slotRepository;
+    private final BezirkCategoryService categoryService;
     private final BookingCommentRepository bookingCommentRepository;
     private final BookingUserService bookingUserService;
     private final UserRefreshQueueService refreshQueueService;
@@ -93,6 +95,7 @@ public class PastEinAbImportService {
                                   PastEinAbImportRepository importRepository,
                                   EinAbRepository einAbRepository,
                                   SlotRepository slotRepository,
+                                  BezirkCategoryService categoryService,
                                   BookingCommentRepository bookingCommentRepository,
                                   BookingUserService bookingUserService,
                                   UserRefreshQueueService refreshQueueService) {
@@ -101,6 +104,7 @@ public class PastEinAbImportService {
         this.importRepository = importRepository;
         this.einAbRepository = einAbRepository;
         this.slotRepository = slotRepository;
+        this.categoryService = categoryService;
         this.bookingCommentRepository = bookingCommentRepository;
         this.bookingUserService = bookingUserService;
         this.refreshQueueService = refreshQueueService;
@@ -267,9 +271,11 @@ public class PastEinAbImportService {
         einAb.setBezirk(bezirk);
         einAb.setTeacher(admin);
         einAb.setCategory(parsed.category);
+        einAb.setOnline(parsed.category.isOnline());
         einAb.setStartDateTime(parsed.start);
         einAb.setBusinessName(parsed.row.getStore());
-        einAb.setVisitFairteiler(parsed.row.getVisitFairteiler() && parsed.category != EinAbCategory.ONLINE);
+        einAb.setVisitFairteiler(parsed.row.getVisitFairteiler() && !parsed.category.isOnline()
+                && !parsed.category.isFairteilerVisit());
         einAb.setSlotCount(1);
         EinAb saved = einAbRepository.save(einAb);
         Slot slot = new Slot();
@@ -300,13 +306,14 @@ public class PastEinAbImportService {
         }
         Columns columns = Columns.of(records.get(0));
         LocalDate today = LocalDate.now(ZURICH);
+        List<EinAbCategory> categories = categoryService.rules(bezirk).allCategories();
         List<Parsed> rows = new ArrayList<>();
         for (int index = 1; index < records.size(); index++) {
             List<String> cells = records.get(index);
             if (cells.stream().allMatch(cell -> cell.isBlank())) {
                 continue;
             }
-            Parsed parsed = parseRow(source.lines().get(index), cells, columns, today);
+            Parsed parsed = parseRow(source.lines().get(index), cells, columns, today, categories);
             applyTeacher(parsed.row, columns.get(cells, Columns.GIVER), source.teacherIds());
             rows.add(parsed);
         }
@@ -563,7 +570,8 @@ public class PastEinAbImportService {
         }
     }
 
-    private Parsed parseRow(int line, List<String> cells, Columns columns, LocalDate today) {
+    private Parsed parseRow(int line, List<String> cells, Columns columns, LocalDate today,
+                            List<EinAbCategory> categories) {
         Parsed parsed = new Parsed();
         PastEinAbImportRow row = parsed.row;
         row.setLine(line);
@@ -612,9 +620,9 @@ public class PastEinAbImportService {
 
         String rawCategory = columns.get(cells, Columns.CATEGORY);
         row.setRawCategory(rawCategory);
-        parsed.category = mapCategory(rawCategory, row);
+        parsed.category = mapCategory(rawCategory, row, categories);
         if (parsed.category != null) {
-            row.setCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(parsed.category.name()));
+            row.setCategory(CategoryApiMapper.toCategory(parsed.category));
         } else {
             row.addReasonsItem(PastEinAbImportReason.UNKNOWN_CATEGORY);
         }
@@ -650,32 +658,44 @@ public class PastEinAbImportService {
         }
     }
 
-    private EinAbCategory mapCategory(String raw, PastEinAbImportRow row) {
+    /**
+     * The Bezirk's category for a name in the file: one with exactly this name first, then the standard category the
+     * usual abbreviations stand for. Deleted categories match too, since the EinAbs took place and still count.
+     */
+    private EinAbCategory mapCategory(String raw, PastEinAbImportRow row, List<EinAbCategory> categories) {
         String key = raw.toLowerCase(Locale.ROOT).trim();
-        switch (key) {
-            case "lebensmittelladen", "supermarkt", "laden":
-                return EinAbCategory.SUPERMARKET;
-            case "restaurant":
-                return EinAbCategory.RESTAURANT;
-            case "bäckerei", "baeckerei":
-                return EinAbCategory.BAKERY;
-            case "takeout", "take-out", "takeaway":
-                return EinAbCategory.TAKEOUT;
-            case "markt":
-                return EinAbCategory.MARKET;
-            case "messe":
-                return EinAbCategory.MESSE;
-            case "messe/grossabholung", "grossabholung":
-                // Both categories exist; this combined label means a large pick-up at a fair.
-                return EinAbCategory.GROSSABHOLUNG;
-            case "ft-besuch", "ft-reinigung", "fairteiler":
-                row.addReasonsItem(PastEinAbImportReason.CATEGORY_MAPPED);
-                return EinAbCategory.FAIRTEILER_CLEANING;
-            case "online":
-                return EinAbCategory.ONLINE;
-            default:
-                return null;
+        if (key.isEmpty()) {
+            return null;
         }
+        EinAbCategory named = categories.stream()
+                .filter(category -> java.util.stream.Stream.of(category.getName(), category.getNameEn(), category.getNameGws())
+                        .anyMatch(name -> name != null && name.toLowerCase(Locale.ROOT).equals(key)))
+                .min(java.util.Comparator.comparing(EinAbCategory::isDeleted))
+                .orElse(null);
+        if (named != null) {
+            return named;
+        }
+        StandardEinAbCategory standard = switch (key) {
+            case "lebensmittelladen", "supermarkt", "laden" -> StandardEinAbCategory.SUPERMARKET;
+            case "restaurant" -> StandardEinAbCategory.RESTAURANT;
+            case "bäckerei", "baeckerei" -> StandardEinAbCategory.BAKERY;
+            case "takeout", "take-out", "takeaway" -> StandardEinAbCategory.TAKEOUT;
+            case "markt" -> StandardEinAbCategory.MARKET;
+            case "messe" -> StandardEinAbCategory.MESSE;
+            // Both categories exist; this combined label means a large pick-up at a fair.
+            case "messe/grossabholung", "grossabholung" -> StandardEinAbCategory.GROSSABHOLUNG;
+            case "ft-besuch", "ft-reinigung", "fairteiler" -> StandardEinAbCategory.FAIRTEILER_CLEANING;
+            case "online" -> StandardEinAbCategory.ONLINE;
+            default -> null;
+        };
+        EinAbCategory category = standard == null ? null : categories.stream()
+                .filter(candidate -> standard.name().equals(candidate.getStandardCode()))
+                .findFirst()
+                .orElse(null);
+        if (category != null && standard == StandardEinAbCategory.FAIRTEILER_CLEANING) {
+            row.addReasonsItem(PastEinAbImportReason.CATEGORY_MAPPED);
+        }
+        return category;
     }
 
     /**
@@ -733,7 +753,7 @@ public class PastEinAbImportService {
         for (Parsed parsed : rows) {
             PastEinAbImportRow row = parsed.row;
             String from = stores ? row.getRawStore() : row.getRawCategory();
-            String to = stores ? row.getStore() : (row.getCategory() == null ? null : row.getCategory().getValue());
+            String to = stores ? row.getStore() : (row.getCategory() == null ? null : row.getCategory().getName());
             if (from.isEmpty() || to == null || (stores && from.equals(to))) {
                 continue;
             }

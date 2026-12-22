@@ -1,0 +1,358 @@
+@if (loading() && !draft()) {
+  <div class="skeleton-stack" appSkeletonRegion>
+    <app-skeleton width="70%" />
+    @for (row of [0, 1, 2, 3]; track row) {
+      <app-skeleton shape="block" height="3.4rem" />
+    }
+    <app-skeleton shape="button" width="8rem" />
+  </div>
+} @else if (draft(); as settings) {
+  <div class="cs">
+    <div class="cs__columns">
+      <div class="cs__main">
+        <section class="cs-section" aria-labelledby="cs-categories-title">
+          <h3 id="cs-categories-title" class="cs-section__title" tabindex="-1" data-focus-fallback><i class="pi pi-tags" aria-hidden="true"></i>{{ text('sectionCategories') }}</h3>
+          <p class="cs-hint">{{ text('intro') }}</p>
+
+          @for (group of settings.groups; track group.key) {
+            @let members = this.members(group);
+            @let reachable = reachableCount(group);
+            <div class="cs-box" [attr.data-testid]="'group-' + group.name">
+              <div class="cs-box__head">
+                @if (isOpen('group', group.key)) {
+                  <div class="cs-form">
+                    <ng-container *ngTemplateOutlet="nameFields; context: { label: text('groupName'), kind: 'group', selfKey: group.key, submit: applyGroupFn(group), translations: true }"></ng-container>
+                    <div class="cs-actions">
+                      <button pButton type="button" [label]="text('apply')" (click)="applyGroup(group)"></button>
+                      <button pButton type="button" severity="secondary" [label]="i18n.t('common.cancel')" (click)="close()"></button>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="cs-group">
+                    <div class="cs-group__name">
+                      <span class="cs-eyebrow">{{ text('group') }}</span>
+                      <h4>{{ i18n.categoryLabel(group) }}</h4>
+                    </div>
+                    <div class="cs-group__actions">
+                      <button type="button" class="cs-icon" [attr.aria-label]="text('renameGroup', { group: i18n.categoryLabel(group) })" (click)="openGroupPanel(group)"><i class="pi pi-pencil" aria-hidden="true"></i></button>
+                      <button pButton type="button" severity="secondary" [label]="text('dissolveShort')" [attr.aria-label]="text('dissolveLabel', { group: i18n.categoryLabel(group) })" (click)="open('dissolveGroup', group.key)"></button>
+                    </div>
+                    <div class="cs-group__rule" role="group" [attr.aria-label]="text('requiredCountOf', { group: i18n.categoryLabel(group) })">
+                      <strong>{{ text('requiredCount') }}</strong>
+                      <span class="cs-stepper">
+                        <button type="button" [attr.aria-label]="text('decrease')" [disabled]="group.requiredCount <= 1" (click)="setRequiredCount(group, group.requiredCount - 1)"><i class="pi pi-minus" aria-hidden="true"></i></button>
+                        <output [class.is-wrong]="reachable !== null">{{ group.requiredCount }}</output>
+                        <button type="button" [attr.aria-label]="text('increase')" [disabled]="group.requiredCount >= maxRequiredCount" (click)="setRequiredCount(group, group.requiredCount + 1)"><i class="pi pi-plus" aria-hidden="true"></i></button>
+                      </span>
+                      <span class="cs-group__explain">{{ text('requiredCountHint') }}</span>
+                    </div>
+                  </div>
+                }
+                @if (reachable !== null) {
+                  <div class="cs-note cs-note--error" role="alert">
+                    <span><strong>{{ text('unreachableTitle') }}</strong> {{ text(group.requiredCount === 1 ? 'unreachableOne' : 'unreachableMany', { count: '' + group.requiredCount, categories: categoryCount(members.length) }) }}</span>
+                    <button pButton type="button" severity="secondary" [label]="text('unreachableFix', { count: '' + reachable })" (click)="setRequiredCount(group, reachable)"></button>
+                  </div>
+                }
+                @if (!members.length) {
+                  <div class="cs-note cs-note--warning" role="status"><span><strong>{{ text('emptyTitle') }}</strong> {{ text('emptyText') }}</span></div>
+                }
+                @if (isOpen('dissolveGroup', group.key)) {
+                  <div class="cs-form cs-form--boxed" role="alertdialog" tabindex="-1" data-panel-focus [attr.aria-label]="text('dissolve')">
+                    <strong>{{ text('dissolveQuestion', { group: i18n.categoryLabel(group) }) }}</strong>
+                    <span class="cs-hint">{{ dissolveNote(group) }}</span>
+                    <div class="cs-actions">
+                      <button pButton type="button" severity="danger" [label]="text('dissolve')" (click)="dissolveGroup(group)"></button>
+                      <button pButton type="button" severity="secondary" [label]="i18n.t('common.cancel')" (click)="close()"></button>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              @for (category of members; track category.key) {
+                <ng-container *ngTemplateOutlet="categoryRow; context: { $implicit: category }"></ng-container>
+              }
+
+              <div class="cs-box__foot">
+                <button pButton type="button" [text]="true" icon="pi pi-plus" [label]="text('moveHere')" [attr.aria-expanded]="isOpen('pick', group.key)" (click)="isOpen('pick', group.key) ? close() : open('pick', group.key)"></button>
+                @if (isOpen('pick', group.key)) {
+                  <div class="cs-form cs-form--inset">
+                    @if (pickable(group); as choices) {
+                      @if (choices.length) {
+                        <span class="cs-hint">{{ text('pickHint') }}</span>
+                        <div class="cs-options">
+                          @for (category of choices; track category.key) {
+                            <button type="button" class="cs-option" (click)="patchCategory(category.key, { groupKey: group.key })">{{ i18n.categoryLabel(category) }} <small>· {{ origin(category) }}</small></button>
+                          }
+                        </div>
+                      } @else {
+                        <span class="cs-hint">{{ text('pickNone') }}</span>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <div>
+            @if (isOpen('addGroup')) {
+              <div class="cs-form cs-form--boxed">
+                <ng-container *ngTemplateOutlet="nameFields; context: { label: text('newGroupName'), kind: 'group', selfKey: null, placeholder: text('newGroupPlaceholder'), submit: addGroupFn, translations: false }"></ng-container>
+                <small class="cs-hint">{{ text('newGroupHint') }}</small>
+                <div class="cs-actions">
+                  <button pButton type="button" [label]="text('createGroup')" (click)="addGroup()"></button>
+                  <button pButton type="button" severity="secondary" [label]="i18n.t('common.cancel')" (click)="close()"></button>
+                </div>
+              </div>
+            } @else {
+              <button pButton type="button" severity="secondary" icon="pi pi-plus" [label]="text('createGroup')" (click)="open('addGroup')"></button>
+            }
+          </div>
+
+          <div class="cs-box" data-testid="mandatory">
+            <div class="cs-box__head">
+              <h4>{{ text('mandatory') }}</h4>
+              <p class="cs-hint">{{ text('mandatoryHint') }}</p>
+            </div>
+            @if (!mandatory().length) {
+              <p class="cs-box__line">{{ text('mandatoryNone') }}</p>
+            }
+            @if (visit(); as visitCategory) {
+              <p class="cs-box__line">{{ text('visitPointer', { name: i18n.categoryLabel(visitCategory) }) }}</p>
+            }
+            @for (category of mandatory(); track category.key) {
+              <ng-container *ngTemplateOutlet="categoryRow; context: { $implicit: category }"></ng-container>
+            }
+            <div class="cs-box__foot">
+              @if (isOpen('addCategory')) {
+                <div class="cs-form cs-form--inset">
+                  <ng-container *ngTemplateOutlet="nameFields; context: { label: text('newCategoryName'), kind: 'category', selfKey: null, placeholder: text('newCategoryPlaceholder'), submit: addCategoryFn, translations: true }"></ng-container>
+                  <ng-container *ngTemplateOutlet="groupChoice; context: { disabled: false, note: newCategoryNote() }"></ng-container>
+                  <div class="cs-actions">
+                    <button pButton type="button" [label]="text('add')" (click)="addCategory()"></button>
+                    <button pButton type="button" severity="secondary" [label]="i18n.t('common.cancel')" (click)="close()"></button>
+                  </div>
+                </div>
+              } @else {
+                <button pButton type="button" [text]="true" icon="pi pi-plus" [label]="text('addCategory')" (click)="open('addCategory')"></button>
+              }
+            </div>
+          </div>
+
+          @if (deleted().length) {
+            <div class="cs-box cs-box--deleted" data-testid="deleted">
+              <div class="cs-box__head">
+                <h4>{{ text('deletedTitle') }}</h4>
+                <p class="cs-hint">{{ text('deletedHint') }}</p>
+              </div>
+              @for (category of deleted(); track category.key) {
+                <div class="cs-deleted">
+                  <span class="cs-deleted__text"><strong>{{ i18n.categoryLabel(category) }}</strong><small>{{ restoreNote(category) }}</small></span>
+                  <button pButton type="button" severity="secondary" [label]="text('restore')" [attr.aria-label]="text('restoreLabel', { name: i18n.categoryLabel(category) })" (click)="restoreCategory(category)"></button>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="cs-section" aria-labelledby="cs-visit-title">
+          <h3 id="cs-visit-title" class="cs-section__title"><i class="pi pi-heart" aria-hidden="true"></i>{{ i18n.t('common.visitFairteiler') }}</h3>
+          <span id="cs-visit-question" class="cs-label">{{ text('visitQuestion') }}</span>
+          <div class="cs-modes" role="radiogroup" aria-labelledby="cs-visit-question">
+            @for (mode of visitModes; track mode.value) {
+              <label class="cs-mode" [class.is-on]="settings.mode === mode.value">
+                <input type="radio" name="fairteilerVisitMode" [value]="mode.value" [checked]="settings.mode === mode.value" (change)="chooseMode(mode.value)" />
+                <span class="cs-mode__text"><strong>{{ text('mode.' + mode.key) }}</strong><small>{{ text('mode.' + mode.key + 'Hint') }}</small></span>
+                <span class="cs-tag" [class.cs-tag--on]="mode.mandatory">{{ text(mode.mandatory ? 'tagMandatory' : 'tagOptional') }}</span>
+              </label>
+            }
+          </div>
+          @if (visitNotice()) {
+            <div class="cs-note" role="status">{{ visitNotice() }}</div>
+          }
+          @if (visitUsesCategory()) {
+            <div class="cs-visit" role="group" [attr.aria-label]="text('visitCategoryLabel')">
+              <span class="cs-label">{{ text('visitCategory') }}</span>
+              <div class="cs-options">
+                @for (category of visitChoices(); track category.key) {
+                  <button type="button" class="cs-option" [attr.aria-pressed]="isVisit(category)" (click)="chooseVisitCategory(category)">{{ i18n.categoryLabel(category) }}</button>
+                }
+                @if (!isOpen('addVisit')) {
+                  <button pButton type="button" [text]="true" icon="pi pi-plus" [label]="text('newCategory')" (click)="open('addVisit')"></button>
+                }
+              </div>
+              @if (isOpen('addVisit')) {
+                <div class="cs-form cs-form--boxed">
+                  <ng-container *ngTemplateOutlet="nameFields; context: { label: text('newCategoryName'), kind: 'category', selfKey: null, placeholder: text('newVisitPlaceholder'), submit: addVisitFn, translations: true }"></ng-container>
+                  <small class="cs-hint">{{ text('newVisitHint') }}</small>
+                  <div class="cs-actions">
+                    <button pButton type="button" [label]="text('createAndChoose')" (click)="addVisitCategory()"></button>
+                    <button pButton type="button" severity="secondary" [label]="i18n.t('common.cancel')" (click)="close()"></button>
+                  </div>
+                </div>
+              }
+              @if (visit(); as visitCategory) {
+                @if (hasGroupedCategories()) {
+                  <small class="cs-hint">{{ text('visitChoicesHint') }}</small>
+                }
+                <div class="cs-box">
+                  <ng-container *ngTemplateOutlet="categoryRow; context: { $implicit: visitCategory }"></ng-container>
+                </div>
+                <small class="cs-hint">{{ visitInfo(visitCategory) }}</small>
+              } @else {
+                <small class="cs-error" role="alert">{{ text(visitChoices().length ? 'visitMissing' : 'visitNoChoices') }}</small>
+                @if (hasGroupedCategories()) {
+                  <small class="cs-hint">{{ text('visitChoicesHint') }}</small>
+                }
+              }
+            </div>
+          }
+        </section>
+      </div>
+
+      <aside class="cs-preview" [attr.aria-label]="text('previewLabel')" data-testid="preview">
+        <div>
+          <span class="cs-eyebrow">{{ text('preview') }}</span>
+          <h3>{{ text('previewTitle') }}</h3>
+        </div>
+        @if (summary().length) {
+          <ul class="cs-preview__items">
+            @for (item of summary(); track $index) {
+              <li><strong>{{ item.lead }}</strong> {{ item.rest }}</li>
+            }
+          </ul>
+        }
+        <div class="cs-preview__total" aria-live="polite">
+          <strong aria-hidden="true">{{ total() }}</strong>
+          <p>
+            <b>{{ total() ? text('total', { total: einAbs(total()) }) : text('totalNone') }}</b>
+            @if (visit() && settings.mode === 'EITHER') {
+              <small>{{ text('totalEither', { count: '' + (total() + 1) }) }}</small>
+            }
+          </p>
+        </div>
+        @if (bookingRules().length) {
+          <div class="cs-preview__rules">
+            <span class="cs-eyebrow">{{ text('bookingRules') }}</span>
+            @for (rule of bookingRules(); track $index) {
+              <p>{{ rule }}</p>
+            }
+          </div>
+        }
+      </aside>
+    </div>
+
+    <div class="cs-save" [class.is-dirty]="dirty() || outdated()">
+      <div class="cs-save__status" role="status">
+        <span class="cs-save__state"><i aria-hidden="true"></i>{{ statusText() }}</span>
+        @if (dirty()) {
+          @for (problem of problems(); track problem) {
+            <span class="cs-save__problem">{{ problem }}</span>
+          }
+        }
+        @if (outdated()) {
+          <span class="cs-save__problem">{{ text('outdated') }}</span>
+        }
+      </div>
+      <div class="cs-actions">
+        @if (outdated()) {
+          <button pButton type="button" severity="secondary" icon="pi pi-refresh" [label]="text('reload')" [loading]="loading()" (click)="load()"></button>
+        } @else {
+          <button pButton type="button" severity="secondary" [label]="text('discard')" [disabled]="!dirty() || saving()" (click)="discard()"></button>
+          <button pButton type="button" icon="pi pi-save" [label]="i18n.t('common.save')" [disabled]="!canSave()" [loading]="saving()" (click)="save()"></button>
+        }
+      </div>
+    </div>
+  </div>
+} @else if (loadFailed()) {
+  <div class="cs-actions">
+    <span>{{ text('loadFailed') }}</span>
+    <button pButton type="button" severity="secondary" icon="pi pi-refresh" [label]="text('reload')" (click)="load()"></button>
+  </div>
+}
+
+<ng-template #categoryRow let-category>
+  @let name = i18n.categoryLabel(category);
+  @let isVisitCategory = isVisit(category);
+  <div class="cs-category" [attr.data-testid]="'category-' + category.name">
+    <div class="cs-category__row">
+      <span class="cs-category__name">{{ name }}@if (isNew(category)) { <span class="cs-tag cs-tag--soft">{{ text('new') }}</span> }</span>
+      <button type="button" class="cs-switch cs-switch--teacher" role="switch" [attr.aria-checked]="category.sameTeacherAllowed" [attr.aria-label]="name + ': ' + text('sameTeacher')" (click)="patchCategory(category.key, { sameTeacherAllowed: !category.sameTeacherAllowed })"><i aria-hidden="true"></i>{{ text('sameTeacher') }}</button>
+      @if (category.groupKey) {
+        <button type="button" class="cs-switch cs-switch--repeatable" role="switch" [attr.aria-checked]="category.repeatable" [attr.aria-label]="name + ': ' + text('repeatable')" (click)="patchCategory(category.key, { repeatable: !category.repeatable })"><i aria-hidden="true"></i>{{ text('repeatable') }}</button>
+      } @else {
+        <span class="cs-switch--repeatable cs-switch--gap"></span>
+      }
+      @if (isVisitCategory) {
+        <span class="cs-switch--online cs-switch--gap"></span>
+      } @else {
+        <button type="button" class="cs-switch cs-switch--online" role="switch" [attr.aria-checked]="category.online" [attr.aria-label]="name + ': ' + text('online')" (click)="patchCategory(category.key, { online: !category.online })"><i aria-hidden="true"></i>{{ text('online') }}</button>
+      }
+      <button type="button" class="cs-icon cs-category__edit" [attr.aria-label]="text('editCategory', { name })" [attr.aria-expanded]="isOpen('category', category.key) || isOpen('deleteCategory', category.key)" (click)="toggleCategoryPanel(category)"><i class="pi pi-pencil" aria-hidden="true"></i></button>
+    </div>
+    @if (isOpen('category', category.key)) {
+      <div class="cs-category__panel cs-form">
+        <ng-container *ngTemplateOutlet="nameFields; context: { label: text('name'), kind: 'category', selfKey: category.key, submit: applyCategoryFn(category), translations: true }"></ng-container>
+        <ng-container *ngTemplateOutlet="groupChoice; context: { disabled: isVisitCategory, note: moveNote(category) }"></ng-container>
+        <div class="cs-actions cs-actions--spread">
+          <span class="cs-actions">
+            <button pButton type="button" [label]="text('apply')" (click)="applyCategory(category)"></button>
+            <button pButton type="button" severity="secondary" [label]="i18n.t('common.cancel')" (click)="close()"></button>
+          </span>
+          <button pButton type="button" severity="danger" [text]="true" icon="pi pi-trash" [label]="text('deleteCategory')" (click)="open('deleteCategory', category.key)"></button>
+        </div>
+      </div>
+    } @else if (isOpen('deleteCategory', category.key)) {
+      <div class="cs-category__panel cs-form" role="alertdialog" tabindex="-1" data-panel-focus [attr.aria-label]="text('deleteCategory')">
+        <strong>{{ text('deleteQuestion', { name }) }}</strong>
+        @for (note of deleteNotes(category); track $index) {
+          <span class="cs-hint">{{ note }}</span>
+        }
+        <div class="cs-actions">
+          <button pButton type="button" severity="danger" [label]="i18n.t('common.delete')" (click)="deleteCategory(category)"></button>
+          <button pButton type="button" severity="secondary" [label]="i18n.t('common.cancel')" (click)="close()"></button>
+        </div>
+      </div>
+    }
+  </div>
+</ng-template>
+
+<ng-template #nameFields let-label="label" let-kind="kind" let-selfKey="selfKey" let-placeholder="placeholder" let-submit="submit" let-translations="translations">
+  @let error = nameError(kind, selfKey);
+  <label class="cs-field">
+    <span>{{ label }}</span>
+    <input pInputText type="text" maxlength="100" data-panel-focus [invalid]="!!error" [attr.aria-invalid]="!!error" [placeholder]="placeholder ?? ''" [value]="form().name" (input)="setForm({ name: $any($event.target).value })" (keydown.enter)="$event.preventDefault(); submit()" />
+  </label>
+  @if (error) {
+    <small class="cs-error" role="alert">{{ error }}</small>
+  }
+  @if (translations) {
+    <div class="cs-translations">
+      <label class="cs-field">
+        <span>{{ text('nameEn') }}</span>
+        <input pInputText type="text" maxlength="100" [placeholder]="form().name" [value]="form().nameEn" (input)="setForm({ nameEn: $any($event.target).value })" (keydown.enter)="$event.preventDefault(); submit()" />
+      </label>
+      <label class="cs-field">
+        <span>{{ text('nameGws') }}</span>
+        <input pInputText type="text" maxlength="100" [placeholder]="form().name" [value]="form().nameGws" (input)="setForm({ nameGws: $any($event.target).value })" (keydown.enter)="$event.preventDefault(); submit()" />
+      </label>
+    </div>
+  }
+</ng-template>
+
+<ng-template #groupChoice let-disabled="disabled" let-note="note">
+  <div class="cs-choice" role="group" [attr.aria-label]="text('belongsTo')">
+    <span class="cs-label">{{ text('belongsTo') }}</span>
+    <div class="cs-options">
+      @if (disabled) {
+        <button type="button" class="cs-option" aria-pressed="true" disabled>{{ i18n.t('common.visitFairteiler') }}</button>
+      }
+      <button type="button" class="cs-option" [disabled]="disabled" [attr.aria-pressed]="!disabled && form().groupKey === null" (click)="setForm({ groupKey: null })">{{ text('mandatory') }}</button>
+      @for (group of draft()?.groups ?? []; track group.key) {
+        <button type="button" class="cs-option" [disabled]="disabled" [attr.aria-pressed]="!disabled && form().groupKey === group.key" (click)="setForm({ groupKey: group.key })">{{ i18n.categoryLabel(group) }}</button>
+      }
+    </div>
+    <small class="cs-hint">{{ note }}</small>
+  </div>
+</ng-template>

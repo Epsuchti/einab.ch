@@ -9,6 +9,7 @@ import ch.it4user.foodsharing.openapi.model.AdminBezirkSummary;
 import ch.it4user.foodsharing.openapi.model.AdminBezirkSummaryListResponse;
 import ch.it4user.foodsharing.openapi.model.CreateBezirkRequest;
 import ch.it4user.foodsharing.openapi.model.BezirkDisableImpactEinAb;
+import ch.it4user.foodsharing.openapi.model.CategorySettings;
 import ch.it4user.foodsharing.openapi.model.BezirkDisableImpactResponse;
 import ch.it4user.foodsharing.openapi.model.BezirkDisableImpactUser;
 import ch.it4user.foodsharing.openapi.model.AdminEinAbListResponse;
@@ -79,6 +80,7 @@ import ch.it4user.foodsharing.domain.enumtype.UserPermission;
 import ch.it4user.foodsharing.service.AdminService;
 import ch.it4user.foodsharing.service.ApiErrorCode;
 import ch.it4user.foodsharing.service.ApiException;
+import ch.it4user.foodsharing.service.BezirkCategoryService;
 import ch.it4user.foodsharing.service.BezirkService;
 import ch.it4user.foodsharing.service.CurrentActorService;
 import ch.it4user.foodsharing.service.FoodsharingPickupAutomationService;
@@ -108,6 +110,7 @@ public class AdminController implements AdminApi {
     private final FoodsharingPickupAutomationService foodsharingPickupAutomationService;
     private final CurrentActorService currentActorService;
     private final BezirkService bezirkService;
+    private final BezirkCategoryService categoryService;
     private final FoodsharingBezirkMessageConnectionService messageConnectionService;
     private final ch.it4user.foodsharing.repository.SlotRepository slotRepository;
     private final FoodsharingStoreInfoService storeInfoService;
@@ -124,6 +127,7 @@ public class AdminController implements AdminApi {
                            FoodsharingPickupAutomationService foodsharingPickupAutomationService,
                            CurrentActorService currentActorService,
                            BezirkService bezirkService,
+                           BezirkCategoryService categoryService,
                            FoodsharingBezirkMessageConnectionService messageConnectionService,
                            ch.it4user.foodsharing.repository.SlotRepository slotRepository,
                            FoodsharingStoreInfoService storeInfoService,
@@ -144,6 +148,7 @@ public class AdminController implements AdminApi {
         this.foodsharingPickupAutomationService = foodsharingPickupAutomationService;
         this.currentActorService = currentActorService;
         this.bezirkService = bezirkService;
+        this.categoryService = categoryService;
         this.messageConnectionService = messageConnectionService;
         this.slotRepository = slotRepository;
     }
@@ -384,7 +389,7 @@ public class AdminController implements AdminApi {
                 .upcomingEinAbs(impact.upcomingEinAbs().stream().map(einAb -> new BezirkDisableImpactEinAb()
                         .id(einAb.getId())
                         .startDateTime(einAb.getStartDateTime().atOffset(java.time.ZoneOffset.UTC))
-                        .category(ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(einAb.getCategory().name()))
+                        .category(ch.it4user.foodsharing.service.CategoryApiMapper.toCategory(einAb))
                         .businessName(einAb.getBusinessName())
                         .teacherName(einAb.getTeacher() == null ? null : einAb.getTeacher().getName())
                         .bookedUsers(impact.bookedUsersByEinAbId().getOrDefault(einAb.getId(), List.of()).stream()
@@ -418,6 +423,20 @@ public class AdminController implements AdminApi {
     }
 
     @Override
+    public ResponseEntity<CategorySettings> getAdminCategorySettings(String bezirkSlug) {
+        currentActorService.requirePermission(UserPermission.CAN_MANAGE_USERS);
+        return ResponseEntity.ok(mapper.toCategorySettings(
+                categoryService.settings(bezirkService.requireActive(bezirkSlug))));
+    }
+
+    @Override
+    public ResponseEntity<CategorySettings> updateAdminCategorySettings(String bezirkSlug, CategorySettings settings) {
+        currentActorService.requirePermission(UserPermission.CAN_MANAGE_USERS);
+        return ResponseEntity.ok(mapper.toCategorySettings(categoryService.saveSettings(
+                bezirkService.requireActive(bezirkSlug), mapper.toCategorySettingsInput(settings))));
+    }
+
+    @Override
     public ResponseEntity<AdminBezirkResponse> updateAdminBezirk(
             String bezirkSlug,
             UpdateBezirkRequest updateBezirkRequest) {
@@ -429,17 +448,7 @@ public class AdminController implements AdminApi {
                         updateBezirkRequest.getCleaningMinFreeSlots(),
                         updateBezirkRequest.getCleaningNewMemberReminderMonths(),
                         updateBezirkRequest.getShortNoticeDays(),
-                        updateBezirkRequest.getPreventDuplicateTeacherBookings(),
-                        updateBezirkRequest.getPreventDuplicateCategoryBookings(),
-                        updateBezirkRequest.getMaxActiveBookingsPerUser(),
                         updateBezirkRequest.getPickupEinAbLeadMinutes(),
-                        updateBezirkRequest.getRequireFairteilerVisitByThirdEinAb(),
-                        updateBezirkRequest.getIgnoredCategories() == null ? null : updateBezirkRequest.getIgnoredCategories().stream()
-                                .map(value -> ch.it4user.foodsharing.domain.enumtype.EinAbCategory.valueOf(value.getValue()))
-                                .collect(java.util.stream.Collectors.toSet()),
-                        updateBezirkRequest.getDisabledCategories() == null ? null : updateBezirkRequest.getDisabledCategories().stream()
-                                .map(value -> ch.it4user.foodsharing.domain.enumtype.EinAbCategory.valueOf(value.getValue()))
-                                .collect(java.util.stream.Collectors.toSet()),
                         updateBezirkRequest.getUseFoodsharingUserInfoApi(),
                         updateBezirkRequest.getFoodsharingMessagingEmail(),
                         updateBezirkRequest.getFoodsharingMessagingPassword(),

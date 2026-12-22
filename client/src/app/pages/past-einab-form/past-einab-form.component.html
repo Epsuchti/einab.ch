@@ -123,14 +123,14 @@
     <div class="past-einab__row">
       <label class="past-einab__field" [attr.data-invalid]="invalid().category || null">
         <span class="past-einab__label">{{ i18n.t('slots.category') }} *</span>
-        <p-select appendTo="body" [invalid]="invalid().category" name="pastEinAbCategory" [options]="categories()" optionLabel="label" optionValue="value" [placeholder]="i18n.t('teacher.chooseCategory')" [ngModel]="category()" (ngModelChange)="category.set($event)"></p-select>
+        <p-select appendTo="body" [invalid]="invalid().category" name="pastEinAbCategory" [options]="categoryOptions()" optionLabel="label" optionValue="value" [placeholder]="i18n.t('teacher.chooseCategory')" [ngModel]="categoryId()" (ngModelChange)="categoryId.set($event)"></p-select>
       </label>
       <label class="past-einab__field" [attr.data-invalid]="invalid().businessName || null">
         <span class="past-einab__label">{{ i18n.t('common.businessName') }} *</span>
         <input pInputText [invalid]="invalid().businessName" type="text" name="pastEinAbBusiness" maxlength="500" [ngModel]="businessName()" (ngModelChange)="businessName.set($event)" />
       </label>
     </div>
-    @if (!isOnline()) {
+    @if (canHaveVisit()) {
       <label class="past-einab__check">
         <p-checkbox name="pastEinAbFairteiler" [binary]="true" [ngModel]="visitFairteiler()" (ngModelChange)="visitFairteiler.set($event)"></p-checkbox>
         <span>{{ i18n.t('pastEinAb.visitFairteiler') }}</span>

@@ -3,15 +3,10 @@ package ch.it4user.foodsharing.domain.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
-import jakarta.persistence.ElementCollection;
-import jakarta.persistence.CollectionTable;
-import jakarta.persistence.JoinColumn;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import java.util.HashSet;
-import java.util.Set;
 import ch.it4user.foodsharing.domain.enumtype.CleaningStoreInvite;
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
+import ch.it4user.foodsharing.domain.enumtype.FairteilerVisitMode;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -49,20 +44,14 @@ public class Bezirk extends BaseEntity {
     @Column(name = "short_notice_days", nullable = false)
     private int shortNoticeDays = 2;
 
-    @Column(nullable = false)
-    private boolean preventDuplicateTeacherBookings = true;
-
-    @Column(nullable = false)
-    private boolean preventDuplicateCategoryBookings = true;
-
-    @Column(nullable = false)
-    private int maxActiveBookingsPerUser = 3;
     /** EinAbs created from a teacher's pickup start this many minutes before the pickup. */
     @Column(name = "pickup_einab_lead_minutes", nullable = false)
     private int pickupEinAbLeadMinutes = 10;
 
-    @Column(name = "REQUIRE_FAIRTEILER_VISIT_BY_THIRD_EINAB", nullable = false)
-    private boolean requireFairteilerVisitByThirdEinAb = false;
+    /** The visit category itself is the {@link EinAbCategory} with {@code fairteilerVisit}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "fairteiler_visit_mode", nullable = false, length = 20)
+    private FairteilerVisitMode fairteilerVisitMode = FairteilerVisitMode.NONE;
 
     @Column(name = "use_foodsharing_user_info_api", nullable = false)
     private boolean useFoodsharingUserInfoApi = false;
@@ -187,16 +176,4 @@ public class Bezirk extends BaseEntity {
         }
         return "";
     }
-
-    @ElementCollection
-    @CollectionTable(name = "bezirk_ignored_categories", joinColumns = @JoinColumn(name = "bezirk_id"))
-    @Enumerated(EnumType.STRING)
-    @Column(name = "category", nullable = false, length = 64)
-    private Set<EinAbCategory> ignoredCategories = new HashSet<>();
-
-    @ElementCollection
-    @CollectionTable(name = "bezirk_disabled_categories", joinColumns = @JoinColumn(name = "bezirk_id"))
-    @Enumerated(EnumType.STRING)
-    @Column(name = "category", nullable = false, length = 64)
-    private Set<EinAbCategory> disabledCategories = new HashSet<>();
 }

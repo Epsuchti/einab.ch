@@ -41,8 +41,7 @@
 }
 
 .progress-card__eyebrow,
-.progress-step__state,
-.progress-card__categories > span:first-child {
+.progress-step__state {
   color: var(--app-text-muted);
   font-size: 0.7rem;
   font-weight: 750;
@@ -196,12 +195,137 @@
   font-weight: 650;
 }
 
-.progress-card__categories {
+.progress-needs {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--app-border);
+
+  ul {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.progress-need {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius-sm);
+  background: var(--app-surface);
+}
+
+.progress-need__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.progress-need__dot {
+  display: grid;
+  box-sizing: border-box;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  place-items: center;
+  border: 3px solid var(--app-border-strong);
+  border-radius: 50%;
+  background: var(--app-surface);
+  color: var(--app-primary);
+
+  .pi {
+    font-size: 0.65rem;
+  }
+}
+
+.progress-need--done .progress-need__dot {
+  border-color: var(--app-primary);
+  background: var(--app-primary);
+  color: #fff;
+}
+
+.progress-need--booked .progress-need__dot {
+  border-color: var(--app-primary);
+  border-style: dashed;
+}
+
+.progress-need__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.6rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  small {
+    flex: 1 1 100%;
+    color: var(--app-text-muted);
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+}
+
+.progress-need__state {
+  flex: none;
+  color: #4d5c52;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.progress-need--done .progress-need__state {
+  color: var(--app-primary-strong);
+}
+
+.progress-need__bar {
+  display: flex;
+  overflow: hidden;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--app-border);
+
+  i {
+    background: var(--app-primary);
+  }
+
+  .is-booked {
+    opacity: 0.4;
+  }
+}
+
+.progress-need__chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem 0.5rem;
+}
+
+.progress-need__more {
+  color: var(--app-text-muted);
+  font-size: 0.82rem;
+}
+
+.progress-need__locked {
+  display: flex;
+  gap: 0.5rem;
   margin: 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.5rem;
+  background: var(--app-surface-muted);
+  color: #4d5c52;
+  font-size: 0.85rem;
+  line-height: 1.4;
+
+  .pi {
+    margin-top: 0.2rem;
+    font-size: 0.85rem;
+  }
 }
 
 .progress-chip {
@@ -210,6 +334,20 @@
   border-radius: 999px;
   background: var(--app-surface);
   font-size: 0.8rem;
+}
+
+.progress-chip--used {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-color: var(--app-primary);
+  background: var(--app-primary-soft);
+  color: var(--app-primary-strong);
+  font-weight: 650;
+
+  .pi {
+    font-size: 0.65rem;
+  }
 }
 
 @media (max-width: 560px) {

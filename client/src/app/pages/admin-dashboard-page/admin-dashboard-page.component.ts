@@ -19,7 +19,6 @@ import {
   AdminEinAbBooking,
   AdminEinAbListResponse,
   AdminEinAbResponse,
-  EinAbCategory,
   AdminService,
   FoodsharingCleaningRuleExemption,
   FoodsharingMessagingTelegramStatus,
@@ -45,6 +44,7 @@ import { I18nService } from '../../core/i18n.service';
 import { MarkdownViewComponent } from '../../core/markdown-view.component';
 import { LanguageTexts, MarkdownTextsEditorComponent } from './markdown-texts-editor.component';
 import { CopyIdButtonComponent } from '../../core/copy-id-button.component';
+import { CategorySettingsComponent } from '../category-settings/category-settings.component';
 import { FairteilerVisitToggleComponent } from '../../core/fairteiler-visit-toggle.component';
 import { SessionService } from '../../core/session.service';
 import { appStickyTop, trackStickyHeaders } from '../../core/sticky-headers';
@@ -60,7 +60,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { PaginatorModule } from 'primeng/paginator';
 import { SelectModule } from 'primeng/select';
-import { MultiSelectModule } from 'primeng/multiselect';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
@@ -95,7 +94,7 @@ type VerificationFilter = 'unverified' | 'verified' | 'all';
 @Component({
   selector: 'app-admin-dashboard-page',
   standalone: true,
-  imports: [FairteilerVisitToggleComponent, SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent,
+  imports: [CategorySettingsComponent, FairteilerVisitToggleComponent, SkeletonComponent, SkeletonRegionDirective, SkeletonTableComponent,
     AdminSupportPageComponent,
     AdminInfoNotesComponent,
     AdminVerificationsComponent,
@@ -119,7 +118,6 @@ type VerificationFilter = 'unverified' | 'verified' | 'all';
     DatePickerModule,
     PaginatorModule,
     SelectModule,
-    MultiSelectModule,
     TableModule,
     TagModule,
     TextareaModule,
@@ -202,9 +200,6 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly cleaningExemptionFoodsharingId = signal('');
   protected readonly cleaningExemptionReason = signal('');
   protected readonly cleaningExemptionSaving = signal(false);
-  protected readonly preventDuplicateTeacherBookings = signal(true);
-  protected readonly preventDuplicateCategoryBookings = signal(true);
-  protected readonly maxActiveBookingsPerUser = signal(3);
   protected readonly pickupEinAbLeadMinutes = signal(10);
   /** Bezirk info page (Markdown): optional onboarding step after the privacy consent, and reachable later. */
   protected readonly infoStepEnabled = signal(false);
@@ -220,7 +215,6 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly infoText = computed(() => this.infoTexts()[this.infoLanguage()]);
   protected readonly hasAnyInfoText = computed(() => Object.values(this.infoTexts()).some((text) => text.trim()));
   protected readonly infoPreview = signal(false);
-  protected readonly requireFairteilerVisitByThirdEinAb = signal(false);
   /** Verification feature: the switch as edited, and as saved (drives the tab and the user actions). */
   protected readonly verificationsEnabled = signal(false);
   protected readonly verificationsEnabledSaved = computed(() => this.bezirkSettings()?.verificationsEnabled === true);
@@ -240,8 +234,6 @@ export class AdminDashboardPageComponent implements OnInit {
     { value: CleaningStoreInvite.Never, labelKey: 'admin.verificationSettings.cleaningStore.NEVER' }
   ];
   protected readonly useFoodsharingUserInfoApi = signal(false);
-  protected readonly ignoredCategories = signal<EinAbCategory[]>([]);
-  protected readonly disabledCategories = signal<EinAbCategory[]>([]);
   protected readonly foodsharingMessagingEmail = signal('');
   protected foodsharingMessagingPassword = '';
   protected readonly changingFoodsharingMessagingPassword = signal(false);
@@ -310,9 +302,7 @@ export class AdminDashboardPageComponent implements OnInit {
   });
 
   protected readonly pageSize = 20;
-  protected readonly allCategoryOptions = Object.values(EinAbCategory).map((value) => ({ label: this.i18n.categoryLabel(value), value }));
-  protected readonly categoryOptions = computed(() => this.bezirkContext.enabledCategories(this.bezirkContext.selectedBezirk()?.slug)
-    .map((value) => ({ label: this.i18n.categoryLabel(value), value })));
+  protected readonly categories = computed(() => this.bezirkContext.categories(this.bezirkContext.selectedBezirk()?.slug));
   /** Person search of the past EinAb form: asks the server as the admin types (the form debounces). */
   protected readonly searchMigrationUsers = (query: string): Observable<PastEinAbPerson[]> => this.adminApi
     .searchAdminBookingUsers({ bezirkSlug: this.bezirkContext.currentSlug(), query })
@@ -322,7 +312,7 @@ export class AdminDashboardPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly adminApi = inject(AdminService);
   private readonly verificationApi = inject(VerificationService);
-  private readonly bezirkContext = inject(BezirkContextService);
+  protected readonly bezirkContext = inject(BezirkContextService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly messageService = inject(MessageService);
   private readonly errorNotifier = inject(ErrorNotifierService);
@@ -461,7 +451,7 @@ export class AdminDashboardPageComponent implements OnInit {
   }
 
   protected isOnlineEinAb(einAb: AdminEinAbResponse): boolean {
-    return einAb.category === EinAbCategory.Online;
+    return einAb.category.online;
   }
 
   protected einAbLocation(einAb: AdminEinAbResponse): string {
@@ -633,18 +623,6 @@ export class AdminDashboardPageComponent implements OnInit {
     this.loadUsersPage(0);
   }
 
-  toggleIgnoredCategory(category: EinAbCategory, checked: boolean): void {
-    this.ignoredCategories.update((categories) => checked
-      ? [...new Set([...categories, category])]
-      : categories.filter((entry) => entry !== category));
-  }
-
-  toggleEnabledCategory(category: EinAbCategory, enabled: boolean): void {
-    this.disabledCategories.update((categories) => enabled
-      ? categories.filter((entry) => entry !== category)
-      : [...new Set([...categories, category])]);
-  }
-
   setBezirkFilter(bezirkSlug: string): void {
     this.selectedBezirkFilter.set(bezirkSlug);
     this.loadUsersPage(0);
@@ -806,16 +784,10 @@ export class AdminDashboardPageComponent implements OnInit {
         cleaningMinFreeSlots: this.cleaningMinFreeSlots()!,
         cleaningNewMemberReminderMonths: this.cleaningNewMemberReminderMonths()!,
         shortNoticeDays: this.shortNoticeDays() ?? 2,
-        preventDuplicateTeacherBookings: this.preventDuplicateTeacherBookings(),
-        preventDuplicateCategoryBookings: this.preventDuplicateCategoryBookings(),
-        maxActiveBookingsPerUser: this.maxActiveBookingsPerUser(),
         pickupEinAbLeadMinutes: this.pickupEinAbLeadMinutes() ?? 10,
-        requireFairteilerVisitByThirdEinAb: this.requireFairteilerVisitByThirdEinAb(),
         useFoodsharingUserInfoApi: this.useFoodsharingUserInfoApi(),
         foodsharingMessagingEmail: this.foodsharingMessagingEmail().trim(),
         foodsharingMessagingPassword: this.foodsharingMessagingPassword || undefined,
-        ignoredCategories: this.ignoredCategories(),
-        disabledCategories: this.disabledCategories(),
         infoStepEnabled: this.infoStepEnabled(),
         infoStepOnlyUnverified: this.infoStepOnlyUnverified(),
         infoMarkdown: this.infoTexts().de,
@@ -843,16 +815,10 @@ export class AdminDashboardPageComponent implements OnInit {
         this.cleaningMinFreeSlots.set(response.cleaningMinFreeSlots ?? 4);
         this.cleaningNewMemberReminderMonths.set(response.cleaningNewMemberReminderMonths ?? 6);
         this.shortNoticeDays.set(response.shortNoticeDays ?? 2);
-        this.preventDuplicateTeacherBookings.set(response.preventDuplicateTeacherBookings ?? true);
-        this.preventDuplicateCategoryBookings.set(response.preventDuplicateCategoryBookings ?? true);
-        this.maxActiveBookingsPerUser.set(response.maxActiveBookingsPerUser ?? 3);
         this.pickupEinAbLeadMinutes.set(response.pickupEinAbLeadMinutes ?? 10);
-        this.requireFairteilerVisitByThirdEinAb.set(response.requireFairteilerVisitByThirdEinAb ?? false);
         this.useFoodsharingUserInfoApi.set(response.useFoodsharingUserInfoApi ?? false);
         this.foodsharingMessagingEmail.set(response.foodsharingMessagingEmail ?? '');
         this.foodsharingMessagingPassword = '';
-        this.ignoredCategories.set(response.ignoredCategories ?? []);
-        this.applyDisabledCategories(response.disabledCategories ?? []);
         this.applyBezirkInfo(response);
         this.bezirkContext.setInfoAvailable(response.slug, response.infoAvailable === true);
         this.settingsSaving.set(false);
@@ -1193,7 +1159,7 @@ export class AdminDashboardPageComponent implements OnInit {
   protected canEditFairteilerVisit(booking: BookingDetailResponse): boolean {
     return this.isPast(booking.startDateTime)
       && (booking.status === SlotStatus.Booked || booking.status === SlotStatus.Done)
-      && booking.category !== EinAbCategory.Online;
+      && this.bezirkContext.canRecordVisit(booking.bezirk.slug, booking.category);
   }
 
   protected setFairteilerVisit(booking: BookingDetailResponse, visited: boolean): void {
@@ -1499,6 +1465,13 @@ export class AdminDashboardPageComponent implements OnInit {
     return this.einAbRowsByUser().get(user.user.id) ?? [];
   }
 
+  /** The Fairteiler column is left out where the Bezirk has no visit during an EinAb and the person has none either. */
+  protected showsVisitColumn(user: AdminBookingUserResponse): boolean {
+    return this.einAbRows(user).some(({ booking, cancellation }) => booking
+      ? !!booking.fairteilerVisited || this.bezirkContext.visitDuringEinAb(booking.bezirk.slug)
+      : !!cancellation?.visitFairteiler);
+  }
+
   /** Cancelled less than a day before the EinAb. */
   protected isLateCancellation(cancellation: AdminBookingCancellationResponse): boolean {
     return cancellation.minutesBeforeStart < 24 * 60;
@@ -1601,25 +1574,14 @@ export class AdminDashboardPageComponent implements OnInit {
         this.cleaningMinFreeSlots.set(response.cleaningMinFreeSlots ?? 4);
         this.cleaningNewMemberReminderMonths.set(response.cleaningNewMemberReminderMonths ?? 6);
         this.shortNoticeDays.set(response.shortNoticeDays ?? 2);
-        this.preventDuplicateTeacherBookings.set(response.preventDuplicateTeacherBookings ?? true);
-        this.preventDuplicateCategoryBookings.set(response.preventDuplicateCategoryBookings ?? true);
-        this.maxActiveBookingsPerUser.set(response.maxActiveBookingsPerUser ?? 3);
         this.pickupEinAbLeadMinutes.set(response.pickupEinAbLeadMinutes ?? 10);
-        this.requireFairteilerVisitByThirdEinAb.set(response.requireFairteilerVisitByThirdEinAb ?? false);
         this.useFoodsharingUserInfoApi.set(response.useFoodsharingUserInfoApi ?? false);
         this.foodsharingMessagingEmail.set(response.foodsharingMessagingEmail ?? '');
         this.foodsharingMessagingPassword = '';
-        this.ignoredCategories.set(response.ignoredCategories ?? []);
-        this.applyDisabledCategories(response.disabledCategories ?? []);
         this.applyBezirkInfo(response);
       },
       error: (error) => this.toastError(resolveApiError(error, this.i18n))
     });
-  }
-
-  private applyDisabledCategories(disabledCategories: EinAbCategory[]): void {
-    this.disabledCategories.set(disabledCategories);
-    this.bezirkContext.setDisabledCategories(this.bezirkContext.currentSlug(), disabledCategories);
   }
 
   private loadAdminBezirke(): void {

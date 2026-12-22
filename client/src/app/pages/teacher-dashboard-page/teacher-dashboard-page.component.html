@@ -330,7 +330,7 @@
       <app-past-einab-form
         mode="teacher"
         [bezirkSlug]="pastEinAbBezirkSlug()"
-        [categories]="pastEinAbCategoryOptions()"
+        [categories]="pastEinAbCategories()"
         [searchUsers]="searchPastEinAbUsers"
         [giverName]="teacher()?.name ?? ''"
         (recorded)="onPastEinAbRecorded()"
@@ -467,7 +467,7 @@
     </label>
 
     <h3 class="form-section-title">{{ i18n.t('teacher.sectionWhere') }}</h3>
-    @if (isOnline(einabForm.controls.category.value)) {
+    @if (isOnline(formCategory())) {
       <label>
         <span>{{ i18n.t('common.onlineCallLink') }} *</span>
         <input pInputText type="url" formControlName="onlineCallLink" />
@@ -517,7 +517,7 @@
       <span>{{ savePrivateInfoTemplateLabel() }}</span>
     </label>
 
-    @if (!isOnline(einabForm.controls.category.value)) {
+    @if (!isOnline(formCategory())) {
       <label>
         <span>{{ i18n.t('common.minimumPickupCount') }}</span>
         <small>{{ i18n.t('teacher.hintMinimumPickupCount') }}</small>
@@ -525,14 +525,14 @@
       </label>
     }
 
-    @if (!isOnline(einabForm.controls.category.value)) {
+    @if (!isOnline(formCategory())) {
       <label>
         <span>{{ i18n.t('common.slotCount') }} *</span>
         <p-select appendTo="body" [options]="slotCountOptions" formControlName="slotCount" optionLabel="label" optionValue="value"></p-select>
       </label>
     }
 
-    @if (!isOnline(einabForm.controls.category.value)) {
+    @if (fairteilerOption()) {
       <label class="fairteiler-option" [class.is-on]="einabForm.controls.visitFairteiler.value">
         <span class="fairteiler-option__icon" aria-hidden="true"><i class="pi pi-box"></i></span>
         <span class="fairteiler-option__text">

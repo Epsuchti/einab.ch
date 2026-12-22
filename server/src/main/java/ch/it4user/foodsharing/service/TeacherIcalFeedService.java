@@ -104,7 +104,7 @@ public class TeacherIcalFeedService {
 
     private String summary(EinAb einAb) {
         String businessName = trimToNull(einAb.getBusinessName());
-        String category = einAb.getCategory() == null ? "EinAb" : einAb.getCategory().name();
+        String category = einAb.getCategory() == null ? "EinAb" : einAb.getCategory().label(einAb.getTeacher().getPreferredLanguage());
         return businessName == null ? category : businessName + " (" + category + ")";
     }
 

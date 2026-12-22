@@ -2,11 +2,11 @@ package ch.it4user.foodsharing.service;
 
 import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.EinAb;
+import ch.it4user.foodsharing.domain.entity.EinAbCategory;
 import ch.it4user.foodsharing.domain.entity.BookingComment;
 import ch.it4user.foodsharing.domain.entity.PrivateInfoTemplate;
 import ch.it4user.foodsharing.domain.entity.User;
 import ch.it4user.foodsharing.domain.entity.Slot;
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
 import ch.it4user.foodsharing.repository.EinAbRepository;
@@ -52,6 +52,7 @@ public class TeacherService {
     private final AppProperties appProperties;
     private final IcalImportService icalImportService;
     private final BezirkService bezirkService;
+    private final BezirkCategoryService categoryService;
     private final BookingUserService bookingUserService;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -65,6 +66,7 @@ public class TeacherService {
                           AppProperties appProperties,
                           IcalImportService icalImportService,
                           BezirkService bezirkService,
+                          BezirkCategoryService categoryService,
                           BookingUserService bookingUserService,
                           ApplicationEventPublisher eventPublisher) {
         this.userRepository = userRepository;
@@ -77,6 +79,7 @@ public class TeacherService {
         this.appProperties = appProperties;
         this.icalImportService = icalImportService;
         this.bezirkService = bezirkService;
+        this.categoryService = categoryService;
         this.bookingUserService = bookingUserService;
         this.eventPublisher = eventPublisher;
     }
@@ -264,7 +267,7 @@ public class TeacherService {
     @Transactional
     public EinAb createEinAb(String bezirkSlug,
                              User teacher,
-                             EinAbCategory category,
+                             UUID categoryId,
                              Instant startDateTime,
                              String location,
                              String publicLocation,
@@ -280,30 +283,32 @@ public class TeacherService {
                              Integer minimumPickupCount) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         ensureTeacherActive(teacher);
-        bezirkService.requireEnabledCategory(bezirk, category, null);
+        EinAbCategory category = categoryService.requireUsable(bezirk, categoryId, null);
+        boolean online = category.isOnline();
         String address = privateAddress == null ? location : privateAddress;
         String generalLocation = publicGeneralLocation == null ? publicLocation : publicGeneralLocation;
-        validateEinAb(category, slotCount, address, generalLocation, businessName, onlineCallLink, minimumPickupCount);
-        ensureNotDuplicate(teacher, category, startDateTime, businessName, null);
+        validateEinAb(online, slotCount, address, generalLocation, businessName, onlineCallLink, minimumPickupCount);
+        ensureNotDuplicate(teacher, category, online, startDateTime, businessName, null);
         EinAb einAb = new EinAb();
         einAb.setBezirk(bezirk);
         einAb.setTeacher(teacher);
         einAb.setCategory(category);
+        einAb.setOnline(online);
         einAb.setStartDateTime(startDateTime);
-        einAb.setLocation(isOnline(category) ? null : normalizeRequiredLocation(address, ApiErrorCode.LOCATION_REQUIRED));
-        einAb.setPublicLocation(isOnline(category) ? null : normalizeRequiredLocation(generalLocation, ApiErrorCode.PUBLIC_LOCATION_REQUIRED));
-        einAb.setBusinessName(isOnline(category) ? null : normalizeInfo(businessName));
-        einAb.setPrivateAddress(isOnline(category) ? null : normalizeRequiredLocation(address, ApiErrorCode.LOCATION_REQUIRED));
-        einAb.setPublicGeneralLocation(isOnline(category) ? null : normalizeRequiredLocation(generalLocation, ApiErrorCode.PUBLIC_LOCATION_REQUIRED));
-        einAb.setOnlineCallLink(isOnline(category) ? normalizeRequiredOnlineCallLink(onlineCallLink) : null);
+        einAb.setLocation(online ? null : normalizeRequiredLocation(address, ApiErrorCode.LOCATION_REQUIRED));
+        einAb.setPublicLocation(online ? null : normalizeRequiredLocation(generalLocation, ApiErrorCode.PUBLIC_LOCATION_REQUIRED));
+        einAb.setBusinessName(online ? null : normalizeInfo(businessName));
+        einAb.setPrivateAddress(online ? null : normalizeRequiredLocation(address, ApiErrorCode.LOCATION_REQUIRED));
+        einAb.setPublicGeneralLocation(online ? null : normalizeRequiredLocation(generalLocation, ApiErrorCode.PUBLIC_LOCATION_REQUIRED));
+        einAb.setOnlineCallLink(online ? normalizeRequiredOnlineCallLink(onlineCallLink) : null);
         einAb.setPrivateInfo(normalizeInfo(privateInfo));
-        savePrivateInfoTemplateIfRequested(teacher, category, einAb.getBusinessName(), einAb.getPrivateInfo(), savePrivateInfoAsTemplate);
+        savePrivateInfoTemplateIfRequested(teacher, category, online, einAb.getBusinessName(), einAb.getPrivateInfo(), savePrivateInfoAsTemplate);
         einAb.setPublicInfo(normalizeInfo(publicInfo));
-        einAb.setVisitFairteiler(isOnline(category) ? false : visitFairteiler);
-        einAb.setSlotCount(isOnline(category) ? 1 : slotCount);
-        einAb.setMinimumPickupCount(isOnline(category) ? null : normalizeMinimumPickupCount(minimumPickupCount));
+        einAb.setVisitFairteiler(visitPossible(bezirk, category, online) && visitFairteiler);
+        einAb.setSlotCount(online ? 1 : slotCount);
+        einAb.setMinimumPickupCount(online ? null : normalizeMinimumPickupCount(minimumPickupCount));
         EinAb savedEinAb = einAbRepository.save(einAb);
-        createSlots(savedEinAb, isOnline(category) ? 1 : slotCount);
+        createSlots(savedEinAb, online ? 1 : slotCount);
         EinAb reloadedEinAb = reloadEinAbWithTeacher(savedEinAb.getId(), bezirk);
         eventPublisher.publishEvent(new EinAbCreatedEvent(reloadedEinAb.getId()));
         return reloadedEinAb;
@@ -312,12 +317,13 @@ public class TeacherService {
     @Transactional
     public EinAb createHistoricalEinAb(String bezirkSlug,
                                        User teacher,
-                                       EinAbCategory category,
+                                       UUID categoryId,
                                        Instant startDateTime,
                                        String businessName,
                                        boolean visitFairteiler) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         ensureTeacherActive(teacher);
+        EinAbCategory category = categoryService.requireUsable(bezirk, categoryId, null);
         String normalizedBusinessName = normalizeInfo(businessName);
         if (normalizedBusinessName == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("businessName"));
@@ -330,6 +336,7 @@ public class TeacherService {
         einAb.setBezirk(bezirk);
         einAb.setTeacher(teacher);
         einAb.setCategory(category);
+        einAb.setOnline(category.isOnline());
         einAb.setStartDateTime(startDateTime);
         einAb.setLocation(null);
         einAb.setPublicLocation(null);
@@ -339,7 +346,7 @@ public class TeacherService {
         einAb.setOnlineCallLink(null);
         einAb.setPrivateInfo(null);
         einAb.setPublicInfo(null);
-        einAb.setVisitFairteiler(!isOnline(category) && visitFairteiler);
+        einAb.setVisitFairteiler(visitPossible(bezirk, category, category.isOnline()) && visitFairteiler);
         einAb.setSlotCount(1);
         einAb.setMinimumPickupCount(null);
         EinAb savedEinAb = einAbRepository.save(einAb);
@@ -358,14 +365,13 @@ public class TeacherService {
     public EinAb recordSpontaneousEinAb(String bezirkSlug,
                                         User teacher,
                                         UUID bookingUserId,
-                                        EinAbCategory category,
+                                        UUID categoryId,
                                         Instant startDateTime,
                                         String businessName,
                                         boolean visitFairteiler,
                                         String comment) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         ensureTeacherActive(teacher);
-        bezirkService.requireEnabledCategory(bezirk, category, null);
         if (startDateTime != null
                 && startDateTime.isBefore(Instant.now().minus(TEACHER_HISTORICAL_EINAB_MAX_AGE_DAYS, java.time.temporal.ChronoUnit.DAYS))) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.HISTORICAL_EINAB_TOO_OLD);
@@ -386,7 +392,7 @@ public class TeacherService {
                 bookingUser, BLOCKING_STATUSES, teacher, startDateTime)) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.USER_ALREADY_BOOKED_IN_EINAB);
         }
-        EinAb einAb = createHistoricalEinAb(bezirkSlug, teacher, category, startDateTime, businessName, visitFairteiler);
+        EinAb einAb = createHistoricalEinAb(bezirkSlug, teacher, categoryId, startDateTime, businessName, visitFairteiler);
         Slot slot = slotRepository.findAllByEinAbOrderByCreatedAtAsc(einAb).stream().findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, ApiErrorCode.BOOKING_NOT_FOUND));
         slot.setBookingUser(bookingUser);
@@ -425,7 +431,7 @@ public class TeacherService {
     public EinAb updateEinAb(String bezirkSlug,
                              User teacher,
                              UUID einAbId,
-                             EinAbCategory category,
+                             UUID categoryId,
                              Instant startDateTime,
                              String location,
                              String publicLocation,
@@ -448,14 +454,16 @@ public class TeacherService {
         if (!admin) {
             ensureTeacherActive(teacher);
         }
-        bezirkService.requireEnabledCategory(bezirk, category, einAb.getCategory());
+        EinAbCategory category = categoryService.requireUsable(bezirk, categoryId, einAb.getCategory());
+        // An EinAb planned before the category's online setting changed stays as it was planned.
+        boolean online = category.equals(einAb.getCategory()) ? einAb.isOnline() : category.isOnline();
         String address = privateAddress == null ? location : privateAddress;
         String generalLocation = publicGeneralLocation == null ? publicLocation : publicGeneralLocation;
-        validateEinAb(category, slotCount, address, generalLocation, businessName, onlineCallLink, minimumPickupCount);
+        validateEinAb(online, slotCount, address, generalLocation, businessName, onlineCallLink, minimumPickupCount);
         // Only when the day, category or store changes: EinAbs created before the check existed may already
         // share a day, and editing their text or slot count must keep working.
-        if (changesDuplicateKey(einAb, category, startDateTime, businessName)) {
-            ensureNotDuplicate(einAb.getTeacher(), category, startDateTime, businessName, einAb.getId());
+        if (changesDuplicateKey(einAb, category, online, startDateTime, businessName)) {
+            ensureNotDuplicate(einAb.getTeacher(), category, online, startDateTime, businessName, einAb.getId());
         }
         List<Slot> activeSlots = slotRepository.findAllForUpdateByEinAb(einAb).stream()
                 .filter(slot -> slot.getStatus() != SlotStatus.CANCELLED)
@@ -465,25 +473,29 @@ public class TeacherService {
                 .filter(slot -> slot.getStatus() == SlotStatus.AVAILABLE && slot.getBookingUser() == null)
                 .toList();
         // Lowering the count only removes free places; a booked place is never dropped.
-        if (!isOnline(category) && existingSlots - slotCount > freeSlots.size()) {
+        if (!online && existingSlots - slotCount > freeSlots.size()) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.SLOT_COUNT_REDUCTION_NOT_SUPPORTED);
         }
 
+        // Without the visit option in this Bezirk the form does not send it; a visit planned before stays planned.
+        einAb.setVisitFairteiler(visitPossible(bezirk, category, online)
+                ? visitFairteiler
+                : !online && category.equals(einAb.getCategory()) && einAb.isVisitFairteiler());
         einAb.setCategory(category);
+        einAb.setOnline(online);
         einAb.setStartDateTime(startDateTime);
-        einAb.setLocation(isOnline(category) ? null : normalizeRequiredLocation(address, ApiErrorCode.LOCATION_REQUIRED));
-        einAb.setPublicLocation(isOnline(category) ? null : normalizeRequiredLocation(generalLocation, ApiErrorCode.PUBLIC_LOCATION_REQUIRED));
-        einAb.setBusinessName(isOnline(category) ? null : normalizeInfo(businessName));
-        einAb.setPrivateAddress(isOnline(category) ? null : normalizeRequiredLocation(address, ApiErrorCode.LOCATION_REQUIRED));
-        einAb.setPublicGeneralLocation(isOnline(category) ? null : normalizeRequiredLocation(generalLocation, ApiErrorCode.PUBLIC_LOCATION_REQUIRED));
-        einAb.setOnlineCallLink(isOnline(category) ? normalizeRequiredOnlineCallLink(onlineCallLink) : null);
+        einAb.setLocation(online ? null : normalizeRequiredLocation(address, ApiErrorCode.LOCATION_REQUIRED));
+        einAb.setPublicLocation(online ? null : normalizeRequiredLocation(generalLocation, ApiErrorCode.PUBLIC_LOCATION_REQUIRED));
+        einAb.setBusinessName(online ? null : normalizeInfo(businessName));
+        einAb.setPrivateAddress(online ? null : normalizeRequiredLocation(address, ApiErrorCode.LOCATION_REQUIRED));
+        einAb.setPublicGeneralLocation(online ? null : normalizeRequiredLocation(generalLocation, ApiErrorCode.PUBLIC_LOCATION_REQUIRED));
+        einAb.setOnlineCallLink(online ? normalizeRequiredOnlineCallLink(onlineCallLink) : null);
         einAb.setPrivateInfo(normalizeInfo(privateInfo));
-        savePrivateInfoTemplateIfRequested(teacher, category, einAb.getBusinessName(), einAb.getPrivateInfo(), savePrivateInfoAsTemplate);
+        savePrivateInfoTemplateIfRequested(teacher, category, online, einAb.getBusinessName(), einAb.getPrivateInfo(), savePrivateInfoAsTemplate);
         einAb.setPublicInfo(normalizeInfo(publicInfo));
-        einAb.setVisitFairteiler(isOnline(category) ? false : visitFairteiler);
-        einAb.setSlotCount(isOnline(category) ? 1 : slotCount);
-        einAb.setMinimumPickupCount(isOnline(category) ? null : normalizeMinimumPickupCount(minimumPickupCount));
-        if (isOnline(category)) {
+        einAb.setSlotCount(online ? 1 : slotCount);
+        einAb.setMinimumPickupCount(online ? null : normalizeMinimumPickupCount(minimumPickupCount));
+        if (online) {
             cancelAdditionalAvailableOnlineSlots(einAb);
         } else if (slotCount > existingSlots) {
             createSlots(einAb, slotCount - existingSlots);
@@ -641,7 +653,7 @@ public class TeacherService {
 
     /**
      * Records after the EinAb whether the booked person visited the Fairteiler, which can differ from the plan.
-     * Only for counted bookings of a past, non-online EinAb. A value equal to the plan is stored as "as planned".
+     * Only for counted bookings of a past, non-online EinAb, in a Bezirk where EinAbs can include a visit. A value equal to the plan is stored as "as planned".
      */
     @Transactional
     public Slot setFairteilerVisited(String bezirkSlug, User teacher, UUID slotId, boolean visited, boolean admin) {
@@ -655,7 +667,7 @@ public class TeacherService {
         if (slot.getBookingUser() == null
                 || (slot.getStatus() != SlotStatus.BOOKED && slot.getStatus() != SlotStatus.DONE)
                 || !einAb.getStartDateTime().isBefore(Instant.now())
-                || isOnline(einAb.getCategory())) {
+                || !visitPossible(bezirk, einAb.getCategory(), einAb.isOnline())) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.FAIRTEILER_VISIT_NOT_EDITABLE);
         }
         slot.setFairteilerVisited(visited == einAb.isVisitFairteiler() ? null : visited);
@@ -724,6 +736,7 @@ public class TeacherService {
     /** Saves the template for the EinAb's store; an online EinAb (no store) saves its category template. */
     private void savePrivateInfoTemplateIfRequested(User teacher,
                                                     EinAbCategory category,
+                                                    boolean online,
                                                     String storeName,
                                                     String privateInfo,
                                                     boolean saveAsTemplate) {
@@ -734,7 +747,7 @@ public class TeacherService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("privateInfo"));
         }
         String storeKey = PrivateInfoTemplate.storeKeyFor(storeName);
-        boolean storeTemplate = !isOnline(category) && !storeKey.isEmpty();
+        boolean storeTemplate = !online && !storeKey.isEmpty();
         String key = storeTemplate ? storeKey : PrivateInfoTemplate.categoryKeyFor(category);
         PrivateInfoTemplate template = privateInfoTemplateRepository.findByTeacherIdAndStoreKey(teacher.getId(), key)
                 .orElseGet(PrivateInfoTemplate::new);
@@ -758,8 +771,8 @@ public class TeacherService {
         }
     }
 
-    private void validateEinAb(EinAbCategory category, int slotCount, String location, String publicLocation, String businessName, String onlineCallLink, Integer minimumPickupCount) {
-        if (isOnline(category)) {
+    private void validateEinAb(boolean online, int slotCount, String location, String publicLocation, String businessName, String onlineCallLink, Integer minimumPickupCount) {
+        if (online) {
             normalizeRequiredOnlineCallLink(onlineCallLink);
         } else {
             validateSlotCount(slotCount);
@@ -776,24 +789,24 @@ public class TeacherService {
      * A giver may hold each EinAb only once: no second one of the same category at the same store on the same
      * (Zurich) day. Online EinAbs have no store, so for them the category and day decide.
      */
-    private void ensureNotDuplicate(User teacher, EinAbCategory category, Instant startDateTime, String businessName, UUID ignoredEinAbId) {
+    private void ensureNotDuplicate(User teacher, EinAbCategory category, boolean online, Instant startDateTime, String businessName, UUID ignoredEinAbId) {
         if (teacher == null || category == null || startDateTime == null) {
             return;
         }
         LocalDate day = startDateTime.atZone(ZURICH).toLocalDate();
         Instant from = day.atStartOfDay(ZURICH).toInstant();
         Instant to = day.plusDays(1).atStartOfDay(ZURICH).toInstant();
-        String store = isOnline(category) ? "" : normalizeStore(businessName);
+        String store = online ? "" : normalizeStore(businessName);
         boolean duplicate = einAbRepository.findSameDayCandidates(teacher, category, from, to).stream()
                 .filter(existing -> !existing.getId().equals(ignoredEinAbId))
-                .anyMatch(existing -> isOnline(category) || store.equals(normalizeStore(existing.getBusinessName())));
+                .anyMatch(existing -> online || store.equals(normalizeStore(existing.getBusinessName())));
         if (duplicate) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.DUPLICATE_EINAB);
         }
     }
 
-    private boolean changesDuplicateKey(EinAb einAb, EinAbCategory category, Instant startDateTime, String businessName) {
-        if (category != einAb.getCategory()) {
+    private boolean changesDuplicateKey(EinAb einAb, EinAbCategory category, boolean online, Instant startDateTime, String businessName) {
+        if (!category.equals(einAb.getCategory())) {
             return true;
         }
         LocalDate oldDay = einAb.getStartDateTime() == null ? null : einAb.getStartDateTime().atZone(ZURICH).toLocalDate();
@@ -801,15 +814,16 @@ public class TeacherService {
         if (!java.util.Objects.equals(oldDay, newDay)) {
             return true;
         }
-        return !isOnline(category) && !normalizeStore(businessName).equals(normalizeStore(einAb.getBusinessName()));
+        return !online && !normalizeStore(businessName).equals(normalizeStore(einAb.getBusinessName()));
     }
 
     private static String normalizeStore(String businessName) {
         return businessName == null ? "" : businessName.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
-    private boolean isOnline(EinAbCategory category) {
-        return category == EinAbCategory.ONLINE;
+    /** EinAbs of this category can include a Fairteiler visit; EinAbs of the visit category are one by themselves. */
+    private static boolean visitPossible(Bezirk bezirk, EinAbCategory category, boolean online) {
+        return bezirk.getFairteilerVisitMode().duringEinAb() && !online && !category.isFairteilerVisit();
     }
 
     private String normalizeLocation(String location) {

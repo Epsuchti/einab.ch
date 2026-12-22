@@ -1,10 +1,7 @@
 package ch.it4user.foodsharing.domain.entity;
 
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -35,8 +32,8 @@ public class BookingCancellation extends BaseEntity {
     @JoinColumn(name = "bezirk_id")
     private Bezirk bezirk;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 64)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
     private EinAbCategory category;
 
     @Column(name = "einab_start_date_time", nullable = false)

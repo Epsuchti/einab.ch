@@ -24,7 +24,7 @@ public interface BookingCommentRepository extends JpaRepository<BookingComment, 
     List<BookingComment> findAllBySlotAndBookingUserOrderByCreatedAtAsc(Slot slot, User bookingUser);
 
     /** EinAb comments on a person from other EinAbs, newest first; admin notes are left out. */
-    @EntityGraph(attributePaths = {"teacher", "bookingUser", "slot", "slot.einAb"})
+    @EntityGraph(attributePaths = {"teacher", "bookingUser", "slot", "slot.einAb", "slot.einAb.category"})
     @Query("select c from BookingComment c where c.bookingUser = :bookingUser and c.slot is not null and c.slot <> :slot"
             + " and c.adminComment = false and c.notCountedReason = false order by c.createdAt desc")
     List<BookingComment> findEarlierEinAbComments(@Param("bookingUser") User bookingUser, @Param("slot") Slot slot);

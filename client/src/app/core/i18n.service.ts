@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { PrimeNG } from 'primeng/config';
 import { firstValueFrom } from 'rxjs';
 
-import { EinAbCategory, ErrorCode, Language, SlotStatus } from '../api';
+import { ErrorCode, Language, SlotStatus } from '../api';
 
 type UiLanguage = 'de' | 'en' | 'gws';
 
@@ -106,20 +106,13 @@ export class I18nService {
     return count === 1 ? this.t('common.requiredExperienceOne') : this.t('common.requiredExperienceMany').replace('{count}', String(count));
   }
 
-  categoryLabel(category: EinAbCategory | string | undefined): string {
-    const key = category ?? '';
-    const labels: Record<string, string> = {
-      [EinAbCategory.Supermarket]: this.t('category.supermarket'),
-      [EinAbCategory.Takeout]: this.t('category.takeout'),
-      [EinAbCategory.Market]: this.t('category.market'),
-      [EinAbCategory.Bakery]: this.t('category.bakery'),
-      [EinAbCategory.Restaurant]: this.t('category.restaurant'),
-      [EinAbCategory.FairteilerCleaning]: this.t('category.fairteilerCleaning'),
-      [EinAbCategory.Messe]: this.t('category.messe'),
-      [EinAbCategory.Grossabholung]: this.t('category.grossabholung'),
-      [EinAbCategory.Online]: this.t('category.online')
-    };
-    return labels[key] ?? key;
+  /** Name of an EinAb category or group in the current language; German where it has no translation. */
+  categoryLabel(category: { name: string; nameEn?: string | null; nameGws?: string | null } | null | undefined): string {
+    if (!category) {
+      return '';
+    }
+    const language = this.language();
+    return (language === 'en' ? category.nameEn : language === 'gws' ? category.nameGws : null) || category.name;
   }
 
   /**

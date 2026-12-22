@@ -205,10 +205,11 @@ paths:
           in: query
           schema:
             type: string
-        - name: category
+        - name: categoryId
           in: query
           schema:
-            $ref: '#/components/schemas/EinAbCategory'
+            type: string
+            format: uuid
         - name: visitFairteiler
           in: query
           schema:
@@ -2141,6 +2142,52 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/admin/bezirke/{bezirkSlug}/category-settings:
+    get:
+      tags: [admin]
+      operationId: getAdminCategorySettings
+      parameters:
+        - $ref: '#/components/parameters/BezirkSlug'
+      responses:
+        '200':
+          description: Categories, groups and Fairteiler visit of the Bezirk
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategorySettings'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [admin]
+      operationId: updateAdminCategorySettings
+      description: >-
+        Replaces the settings. A category that is deleted or left out keeps its EinAbs and stays restorable when it is
+        in use; otherwise it is removed completely.
+      parameters:
+        - $ref: '#/components/parameters/BezirkSlug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategorySettings'
+      responses:
+        '200':
+          description: Saved settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategorySettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /api/admin/bezirke/{bezirkSlug}:
     get:
       tags: [admin]
@@ -5572,7 +5619,7 @@ components:
             type: string
     ErrorCode:
       type: string
-      enum: [AUTHENTICATION_REQUIRED, ACCESS_DENIED, VALIDATION_FAILED, INVALID_FOODSHARING_CREDENTIALS, FOODSHARING_ACCOUNT_LOGIN_FAILED, RESOURCE_NOT_FOUND, UNEXPECTED_ERROR, CONFLICT, PAYLOAD_TOO_LARGE, EXTERNAL_SERVICE_UNAVAILABLE, TEACHER_EMAIL_ALREADY_EXISTS, TEACHERS_CANNOT_BOOK, BEZIRK_NOT_FOUND, CATEGORY_DISABLED, USER_BEZIRK_MISMATCH, NOTIFICATION_NOT_NEEDED_VERIFIED, INVALID_LOGIN_TOKEN, LOGIN_TOKEN_EXPIRED_OR_USED, ACCOUNT_NOT_FOUND, ACCOUNT_DISABLED, INVALID_UNSUBSCRIBE_TOKEN, TEACHER_ACCOUNT_REQUIRED, TEACHER_FOODSHARING_ID_ALREADY_EXISTS, TEACHER_NOT_FOUND, TEACHER_INACTIVE, BOOKING_USER_DISABLED, BOOKING_USER_NOT_FOUND, SLOT_NOT_FOUND, BOOKING_NOT_FOUND, SLOT_NOT_AVAILABLE, USER_ALREADY_BOOKED_IN_EINAB, USER_ALREADY_BOOKED_WITH_TEACHER, USER_ALREADY_BOOKED_IN_CATEGORY, USER_BOOKING_LIMIT_REACHED, MINIMUM_PICKUP_COUNT_NOT_REACHED, FAIRTEILER_VISIT_REQUIRED_FOR_THIRD_EINAB, ONLY_OWN_BOOKINGS_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_CANCELLABLE, PAST_BOOKING_NOT_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_ASSIGNABLE, ONLY_CANCELLED_APPOINTMENTS_COUNTABLE, ONLY_COUNTED_APPOINTMENTS_NOT_COUNTABLE, ONLY_PAST_APPOINTMENTS_COUNTABLE, ASSIGNABLE_TEACHER_NOT_FOUND, EINAB_NOT_FOUND, PAST_EINAB_NOT_EDITABLE, DUPLICATE_EINAB, FAIRTEILER_VISIT_NOT_EDITABLE, PAST_EINAB_NOT_DELETABLE, PAST_EINAB_NOT_REASSIGNABLE, ONLY_OWN_EINABS_MANAGEABLE, SLOT_COUNT_OUT_OF_RANGE, SLOT_COUNT_REDUCTION_NOT_SUPPORTED, BOOKED_SLOTS_PREVENT_DELETE, LOCATION_REQUIRED, PUBLIC_LOCATION_REQUIRED, DEFAULT_ADMIN_CANNOT_BE_CHANGED, SURVEY_NOT_FOUND, SURVEY_ALREADY_SUBMITTED, TOO_MANY_LOGIN_REQUESTS, HISTORICAL_EINAB_MUST_BE_PAST, HISTORICAL_EINAB_TOO_OLD, HISTORICAL_EINAB_NOT_FOR_YOURSELF, TOO_MANY_SUPPORT_REQUESTS, ACCOUNT_DELETION_FUTURE_EINABS, ACCOUNT_DELETION_FOODSHARING_CONNECTED, ACCOUNT_DELETION_LINK_INVALID, BEZIRK_SLUG_TAKEN, LAST_ACTIVE_BEZIRK, ONBOARDING_REQUIRED, STORE_PORTAL_LINK_INVALID, STORE_PORTAL_FOODSHARING_NOT_CONNECTED, STORE_PORTAL_STORE_NOT_MANAGED, STORE_PORTAL_ALREADY_EXISTS, STORE_PORTAL_PICKUP_IN_PAST, STORE_PORTAL_PICKUP_TIME_TAKEN, STORE_PORTAL_REASON_REQUIRED, STORE_PORTAL_INVALID_SCHEDULE, STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE, STORE_PORTAL_WEEKLY_PLAN_HIDDEN, VERIFICATIONS_DISABLED, VERIFICATION_NOT_FOUND, VERIFICATION_NOT_ALLOWED, VERIFICATION_FULL, VERIFICATION_ALREADY_BOOKED, VERIFICATION_IN_PAST, VERIFICATION_NOT_STARTED, VERIFICATION_HAS_PARTICIPANTS, VERIFICATION_MAX_BELOW_PARTICIPANTS, VERIFICATION_BOOKING_NOT_FOUND, NOT_READY_FOR_VERIFICATION, VERIFICATION_LOCATION_URL_INVALID, VERIFICATION_IMAGE_INVALID, ADMIN_DOCUMENT_NOT_FOUND, ADMIN_DOCUMENT_CHANGED]
+      enum: [AUTHENTICATION_REQUIRED, ACCESS_DENIED, VALIDATION_FAILED, INVALID_FOODSHARING_CREDENTIALS, FOODSHARING_ACCOUNT_LOGIN_FAILED, RESOURCE_NOT_FOUND, UNEXPECTED_ERROR, CONFLICT, PAYLOAD_TOO_LARGE, EXTERNAL_SERVICE_UNAVAILABLE, TEACHER_EMAIL_ALREADY_EXISTS, TEACHERS_CANNOT_BOOK, BEZIRK_NOT_FOUND, CATEGORY_DISABLED, CATEGORY_SETTINGS_CHANGED, FAIRTEILER_VISIT_ALREADY_PLANNED, USER_BEZIRK_MISMATCH, NOTIFICATION_NOT_NEEDED_VERIFIED, INVALID_LOGIN_TOKEN, LOGIN_TOKEN_EXPIRED_OR_USED, ACCOUNT_NOT_FOUND, ACCOUNT_DISABLED, INVALID_UNSUBSCRIBE_TOKEN, TEACHER_ACCOUNT_REQUIRED, TEACHER_FOODSHARING_ID_ALREADY_EXISTS, TEACHER_NOT_FOUND, TEACHER_INACTIVE, BOOKING_USER_DISABLED, BOOKING_USER_NOT_FOUND, SLOT_NOT_FOUND, BOOKING_NOT_FOUND, SLOT_NOT_AVAILABLE, USER_ALREADY_BOOKED_IN_EINAB, USER_ALREADY_BOOKED_WITH_TEACHER, USER_ALREADY_BOOKED_IN_CATEGORY, USER_BOOKING_LIMIT_REACHED, MINIMUM_PICKUP_COUNT_NOT_REACHED, FAIRTEILER_VISIT_REQUIRED_FOR_THIRD_EINAB, ONLY_OWN_BOOKINGS_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_CANCELLABLE, PAST_BOOKING_NOT_CANCELLABLE, ONLY_BOOKED_APPOINTMENTS_ASSIGNABLE, ONLY_CANCELLED_APPOINTMENTS_COUNTABLE, ONLY_COUNTED_APPOINTMENTS_NOT_COUNTABLE, ONLY_PAST_APPOINTMENTS_COUNTABLE, ASSIGNABLE_TEACHER_NOT_FOUND, EINAB_NOT_FOUND, PAST_EINAB_NOT_EDITABLE, DUPLICATE_EINAB, FAIRTEILER_VISIT_NOT_EDITABLE, PAST_EINAB_NOT_DELETABLE, PAST_EINAB_NOT_REASSIGNABLE, ONLY_OWN_EINABS_MANAGEABLE, SLOT_COUNT_OUT_OF_RANGE, SLOT_COUNT_REDUCTION_NOT_SUPPORTED, BOOKED_SLOTS_PREVENT_DELETE, LOCATION_REQUIRED, PUBLIC_LOCATION_REQUIRED, DEFAULT_ADMIN_CANNOT_BE_CHANGED, SURVEY_NOT_FOUND, SURVEY_ALREADY_SUBMITTED, TOO_MANY_LOGIN_REQUESTS, HISTORICAL_EINAB_MUST_BE_PAST, HISTORICAL_EINAB_TOO_OLD, HISTORICAL_EINAB_NOT_FOR_YOURSELF, TOO_MANY_SUPPORT_REQUESTS, ACCOUNT_DELETION_FUTURE_EINABS, ACCOUNT_DELETION_FOODSHARING_CONNECTED, ACCOUNT_DELETION_LINK_INVALID, BEZIRK_SLUG_TAKEN, LAST_ACTIVE_BEZIRK, ONBOARDING_REQUIRED, STORE_PORTAL_LINK_INVALID, STORE_PORTAL_FOODSHARING_NOT_CONNECTED, STORE_PORTAL_STORE_NOT_MANAGED, STORE_PORTAL_ALREADY_EXISTS, STORE_PORTAL_PICKUP_IN_PAST, STORE_PORTAL_PICKUP_TIME_TAKEN, STORE_PORTAL_REASON_REQUIRED, STORE_PORTAL_INVALID_SCHEDULE, STORE_PORTAL_SLOT_COUNT_OUT_OF_RANGE, STORE_PORTAL_WEEKLY_PLAN_HIDDEN, VERIFICATIONS_DISABLED, VERIFICATION_NOT_FOUND, VERIFICATION_NOT_ALLOWED, VERIFICATION_FULL, VERIFICATION_ALREADY_BOOKED, VERIFICATION_IN_PAST, VERIFICATION_NOT_STARTED, VERIFICATION_HAS_PARTICIPANTS, VERIFICATION_MAX_BELOW_PARTICIPANTS, VERIFICATION_BOOKING_NOT_FOUND, NOT_READY_FOR_VERIFICATION, VERIFICATION_LOCATION_URL_INVALID, VERIFICATION_IMAGE_INVALID, ADMIN_DOCUMENT_NOT_FOUND, ADMIN_DOCUMENT_CHANGED]
     BezirkResponse:
       type: object
       required: [id, name, slug]
@@ -5584,11 +5631,13 @@ components:
           type: string
         slug:
           type: string
-        disabledCategories:
+        categories:
           type: array
-          description: Categories this Bezirk does not have; they are not offered for new EinAbs or as filters.
+          description: Categories offered for new EinAbs and as filters, in display order. Only in the list of Bezirke.
           items:
             $ref: '#/components/schemas/EinAbCategory'
+        fairteilerVisitMode:
+          $ref: '#/components/schemas/FairteilerVisitMode'
         pickupEinAbLeadMinutes:
           type: integer
           minimum: 0
@@ -5629,7 +5678,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/BezirkResponse'
         - type: object
-          required: [cleaningPeriodMonths, cleaningMinFreeSlots, cleaningNewMemberReminderMonths, shortNoticeDays, preventDuplicateTeacherBookings, preventDuplicateCategoryBookings, maxActiveBookingsPerUser, requireFairteilerVisitByThirdEinAb, useFoodsharingUserInfoApi, foodsharingMessagingConfigured, userInfoSourceConfigured]
+          required: [cleaningPeriodMonths, cleaningMinFreeSlots, cleaningNewMemberReminderMonths, shortNoticeDays, useFoodsharingUserInfoApi, foodsharingMessagingConfigured, userInfoSourceConfigured]
           properties:
             cleaningStoreId:
               type: integer
@@ -5655,15 +5704,6 @@ components:
               minimum: 0
               maximum: 30
               description: From this many calendar days before a pickup (midnight in Zurich) the slot automation rules are skipped. 0 means only on the day of the pickup.
-            preventDuplicateTeacherBookings:
-              type: boolean
-            preventDuplicateCategoryBookings:
-              type: boolean
-            maxActiveBookingsPerUser:
-              type: integer
-              minimum: 1
-            requireFairteilerVisitByThirdEinAb:
-              type: boolean
             useFoodsharingUserInfoApi:
               type: boolean
             foodsharingMessagingEmail:
@@ -5676,10 +5716,6 @@ components:
             userInfoSourceConfigured:
               type: boolean
               description: Whether user info (e.g. verification dates for the cleaning rule) can be fetched for this Bezirk.
-            ignoredCategories:
-              type: array
-              items:
-                $ref: '#/components/schemas/EinAbCategory'
             infoStepEnabled:
               type: boolean
               description: Show the info page as second onboarding step, after the privacy consent.
@@ -5837,13 +5873,6 @@ components:
           type: integer
           minimum: 0
           maximum: 30
-        preventDuplicateTeacherBookings:
-          type: boolean
-        preventDuplicateCategoryBookings:
-          type: boolean
-        maxActiveBookingsPerUser:
-          type: integer
-          minimum: 1
         pickupEinAbLeadMinutes:
           type: integer
           minimum: 0
@@ -5908,8 +5937,6 @@ components:
           nullable: true
         verificationCleaningStoreInvite:
           $ref: '#/components/schemas/CleaningStoreInvite'
-        requireFairteilerVisitByThirdEinAb:
-          type: boolean
         useFoodsharingUserInfoApi:
           type: boolean
         foodsharingMessagingEmail:
@@ -5923,14 +5950,6 @@ components:
           maxLength: 1024
           nullable: true
           writeOnly: true
-        ignoredCategories:
-          type: array
-          items:
-            $ref: '#/components/schemas/EinAbCategory'
-        disabledCategories:
-          type: array
-          items:
-            $ref: '#/components/schemas/EinAbCategory'
     UpdateUserBezirkRequest:
       type: object
       properties:
@@ -6011,8 +6030,137 @@ components:
       type: string
       enum: [de, en, gws]
     EinAbCategory:
+      type: object
+      description: An EinAb category of a Bezirk. In EinAbs and bookings, online tells how that EinAb takes place.
+      required: [id, name, online]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: German name; also used for a language without its own name.
+        nameEn:
+          type: string
+          nullable: true
+        nameGws:
+          type: string
+          nullable: true
+        online:
+          type: boolean
+          description: Link instead of an address, unlimited places, no Fairteiler visit.
+        fairteilerVisit:
+          type: boolean
+          description: EinAbs in this category are the Fairteiler visit.
+    FairteilerVisitMode:
       type: string
-      enum: [SUPERMARKET, TAKEOUT, MARKET, BAKERY, RESTAURANT, FAIRTEILER_CLEANING, MESSE, GROSSABHOLUNG, ONLINE]
+      description: >-
+        NONE - not required; DURING_EINAB - during an EinAb marked "mit Fairteiler"; OWN_CATEGORY - as an EinAb of its
+        own in the visit category; EITHER - one of the two.
+      enum: [NONE, DURING_EINAB, OWN_CATEGORY, EITHER]
+    EinAbCategoryGroupName:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        nameEn:
+          type: string
+          nullable: true
+        nameGws:
+          type: string
+          nullable: true
+    CategorySettingsGroup:
+      type: object
+      required: [key, name, requiredCount]
+      properties:
+        key:
+          type: string
+          maxLength: 64
+          description: The id of an existing group, or any other text for a new one.
+        name:
+          type: string
+          maxLength: 100
+        nameEn:
+          type: string
+          maxLength: 100
+          nullable: true
+        nameGws:
+          type: string
+          maxLength: 100
+          nullable: true
+        requiredCount:
+          type: integer
+          minimum: 1
+          maximum: 20
+          description: Every newcomer does exactly this many EinAbs of the group; more cannot be booked.
+    CategorySettingsCategory:
+      type: object
+      required: [key, name, sameTeacherAllowed, repeatable, online, deleted]
+      properties:
+        key:
+          type: string
+          maxLength: 64
+          description: The id of an existing category, or any other text for a new one.
+        groupKey:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: Key of the group. Without a group the category is mandatory once for every newcomer.
+        name:
+          type: string
+          maxLength: 100
+        nameEn:
+          type: string
+          maxLength: 100
+          nullable: true
+        nameGws:
+          type: string
+          maxLength: 100
+          nullable: true
+        sameTeacherAllowed:
+          type: boolean
+          description: May be booked with an EinAb-Geber:in the newcomer already had an EinAb with.
+        repeatable:
+          type: boolean
+          description: Counts more than once for its group. Without a group it has no effect.
+        online:
+          type: boolean
+        deleted:
+          type: boolean
+          description: Not offered any more; its EinAbs still count and it can be restored.
+        inUse:
+          type: boolean
+          readOnly: true
+          description: EinAbs exist in this category. Deleting a category without any removes it completely.
+    CategorySettings:
+      type: object
+      required: [revision, fairteilerVisitMode, groups, categories]
+      properties:
+        revision:
+          type: string
+          description: State the settings are based on. Saving fails when someone else changed them in the meantime.
+        fairteilerVisitMode:
+          $ref: '#/components/schemas/FairteilerVisitMode'
+        fairteilerVisitCategoryKey:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: Key of the category that counts as the Fairteiler visit (OWN_CATEGORY and EITHER).
+        groups:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/CategorySettingsGroup'
+        categories:
+          type: array
+          maxItems: 200
+          description: In display order, deleted ones included.
+          items:
+            $ref: '#/components/schemas/CategorySettingsCategory'
     SlotStatus:
       type: string
       enum: [AVAILABLE, BOOKED, DONE, CANCELLED]
@@ -7208,7 +7356,7 @@ components:
       enum: [MISSING, LOW, OK]
     NewcomerProgressResponse:
       type: object
-      required: [targetEinAbs, countedEinAbs, upcomingEinAbs, fairteilerRequired, fairteilerDone, fairteilerBooked, verified, stage, nextStep, doneCategories, bookableCategories]
+      required: [targetEinAbs, countedEinAbs, upcomingEinAbs, fairteilerRequired, fairteilerDone, fairteilerBooked, verified, stage, nextStep, doneCategories, bookableCategories, fairteilerVisitMode, requirements]
       properties:
         targetEinAbs:
           type: integer
@@ -7217,7 +7365,7 @@ components:
         countedEinAbs:
           type: integer
           format: int32
-          description: Past EinAbs that count (not cancelled, not in an ignored category).
+          description: Past EinAbs that count towards targetEinAbs; surplus ones do not.
         upcomingEinAbs:
           type: integer
           format: int32
@@ -7238,9 +7386,50 @@ components:
           description: Categories of counted and upcoming EinAbs.
           items:
             $ref: '#/components/schemas/EinAbCategory'
+        fairteilerVisitMode:
+          $ref: '#/components/schemas/FairteilerVisitMode'
+        requirements:
+          type: array
+          items:
+            $ref: '#/components/schemas/NewcomerRequirement'
         bookableCategories:
           type: array
           description: Categories the user may still book.
+          items:
+            $ref: '#/components/schemas/EinAbCategory'
+    NewcomerRequirementKind:
+      type: string
+      enum: [GROUP, CATEGORY, FAIRTEILER]
+    NewcomerRequirement:
+      type: object
+      description: One line of what the newcomer needs - EinAbs of a group, a mandatory category or the Fairteiler visit.
+      required: [kind, requiredCount, doneCount, bookedCount, usedCategories, openCategories]
+      properties:
+        kind:
+          $ref: '#/components/schemas/NewcomerRequirementKind'
+        group:
+          $ref: '#/components/schemas/EinAbCategoryGroupName'
+        category:
+          $ref: '#/components/schemas/EinAbCategory'
+        requiredCount:
+          type: integer
+          format: int32
+        doneCount:
+          type: integer
+          format: int32
+          description: Past EinAbs that count.
+        bookedCount:
+          type: integer
+          format: int32
+          description: Upcoming EinAbs that count.
+        usedCategories:
+          type: array
+          description: Categories of the group with a done or booked EinAb.
+          items:
+            $ref: '#/components/schemas/EinAbCategory'
+        openCategories:
+          type: array
+          description: Categories of the group that can still be booked.
           items:
             $ref: '#/components/schemas/EinAbCategory'
     NewcomerFunnelUser:
@@ -7885,12 +8074,12 @@ components:
           description: The user reached the EinAb limit with past EinAbs, but at least one of them has no comment yet.
         duplicateCategories:
           type: array
-          description: Categories with more than one counting EinAb although the Bezirk allows each category only once.
+          description: Categories with more counting EinAbs than allowed.
           items:
             $ref: '#/components/schemas/EinAbCategory'
         duplicateTeachers:
           type: array
-          description: Names of EinAb-Geber:innen with more than one counting EinAb although the Bezirk allows only one EinAb per EinAb-Geber:in.
+          description: Names of EinAb-Geber:innen with more counting EinAbs than their categories allow.
           items:
             type: string
         verificationBooking:
@@ -8561,10 +8750,11 @@ components:
           type: boolean
     UpsertEinAbRequest:
       type: object
-      required: [category, startDateTime, visitFairteiler, slotCount]
+      required: [categoryId, startDateTime, visitFairteiler, slotCount]
       properties:
-        category:
-          $ref: '#/components/schemas/EinAbCategory'
+        categoryId:
+          type: string
+          format: uuid
         startDateTime:
           type: string
           format: date-time
@@ -8606,10 +8796,11 @@ components:
           minimum: 0
     CreateHistoricalEinAbRequest:
       type: object
-      required: [category, startDateTime, businessName, visitFairteiler, comment]
+      required: [categoryId, startDateTime, businessName, visitFairteiler, comment]
       properties:
-        category:
-          $ref: '#/components/schemas/EinAbCategory'
+        categoryId:
+          type: string
+          format: uuid
         startDateTime:
           type: string
           format: date-time
@@ -8800,7 +8991,7 @@ components:
           maxLength: 500
         storeKey:
           type: string
-          description: Normalized store name (lower case letters and digits), or "category:CATEGORY" for a category template.
+          description: Normalized store name (lower case letters and digits), or "category:<category id>" for a category template.
           maxLength: 500
         content:
           type: string

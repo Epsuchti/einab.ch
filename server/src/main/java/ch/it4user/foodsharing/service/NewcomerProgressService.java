@@ -1,9 +1,9 @@
 package ch.it4user.foodsharing.service;
 
 import ch.it4user.foodsharing.domain.entity.Bezirk;
+import ch.it4user.foodsharing.domain.entity.EinAbCategory;
 import ch.it4user.foodsharing.domain.entity.Slot;
 import ch.it4user.foodsharing.domain.entity.User;
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
 import ch.it4user.foodsharing.repository.EinAbRepository;
 import ch.it4user.foodsharing.repository.SlotRepository;
@@ -11,11 +11,9 @@ import ch.it4user.foodsharing.repository.UserRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -31,9 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Newcomer progress towards verification, computed from the EinAb bookings of a Bezirk.
- * The number of EinAbs a newcomer needs is the Bezirk's booking limit ({@code maxActiveBookingsPerUser}),
- * EinAbs in ignored categories do not count, and a Fairteiler visit is only required when the Bezirk has
- * {@code requireFairteilerVisitByThirdEinAb} switched on.
+ * What a newcomer needs and may book comes from the Bezirk's {@link CategoryRules}.
  */
 @Service
 public class NewcomerProgressService {
@@ -48,17 +44,20 @@ public class NewcomerProgressService {
     private static final List<SlotStatus> COUNTING_STATUSES = List.of(SlotStatus.BOOKED, SlotStatus.DONE);
 
     private final BezirkService bezirkService;
+    private final BezirkCategoryService categoryService;
     private final BookingUserService bookingUserService;
     private final EinAbRepository einAbRepository;
     private final SlotRepository slotRepository;
     private final UserRepository userRepository;
 
     public NewcomerProgressService(BezirkService bezirkService,
+                                   BezirkCategoryService categoryService,
                                    BookingUserService bookingUserService,
                                    EinAbRepository einAbRepository,
                                    SlotRepository slotRepository,
                                    UserRepository userRepository) {
         this.bezirkService = bezirkService;
+        this.categoryService = categoryService;
         this.bookingUserService = bookingUserService;
         this.einAbRepository = einAbRepository;
         this.slotRepository = slotRepository;
@@ -124,16 +123,17 @@ public class NewcomerProgressService {
                            boolean fairteilerBooked,
                            Set<EinAbCategory> doneCategories,
                            Set<EinAbCategory> bookableCategories,
-                           List<Instant> einAbStarts,
-                           Set<UUID> bookedTeacherIds,
-                           Set<UUID> bookedEinAbIds,
+                           ch.it4user.foodsharing.domain.enumtype.FairteilerVisitMode visitMode,
+                           List<RequirementLine> requirements,
+                           CategoryRules.State state,
                            Instant lastActivityAt,
                            Stage stage,
                            NextStep nextStep,
                            boolean stalled) {
 
+        /** EinAbs still to book, a separate Fairteiler visit included. */
         int remainingToBook() {
-            return Math.max(0, targetEinAbs - countedEinAbs - upcomingEinAbs);
+            return state.remaining();
         }
 
         boolean needsFairteilerBooking() {
@@ -146,8 +146,12 @@ public class NewcomerProgressService {
 
         /** The booking rules only let this newcomer book EinAbs with a Fairteiler visit next. */
         boolean restrictedToFairteiler() {
-            return nextStep == NextStep.BOOK_FAIRTEILER_EINAB;
+            return !state.bookableCategories().isEmpty() && state.bookableWithoutVisit().isEmpty();
         }
+    }
+
+    /** A requirement with all EinAbs of the newcomer, and how much of it is done already. */
+    public record RequirementLine(CategoryRules.Requirement all, int done) {
     }
 
     /** One step of the funnel. {@code einAbCount} is set for IN_PROGRESS steps only; {@code users} is empty unless names were requested. */
@@ -215,7 +219,7 @@ public class NewcomerProgressService {
         }
         List<Slot> bookings = slotRepository.findAllByBookingUserAndStatusesAndBezirk(
                 user, COUNTING_STATUSES, bezirk, PageRequest.of(0, 500)).getContent();
-        return progress(user, bookings, bezirk, Instant.now());
+        return progress(user, bookings, categoryService.rules(bezirk), Instant.now());
     }
 
     /**
@@ -229,6 +233,7 @@ public class NewcomerProgressService {
     @Transactional(readOnly = true)
     public Funnel getFunnel(String bezirkSlug, Integer days, boolean withNames, Optional<User> viewer) {
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
+        CategoryRules rules = categoryService.rules(bezirk);
         Instant now = Instant.now();
         Instant registeredAfter = days == null ? null : now.minus(Duration.ofDays(days));
         // Filtered in the database, so the whole Bezirk is not loaded for every dashboard view.
@@ -239,29 +244,27 @@ public class NewcomerProgressService {
                 .collect(Collectors.groupingBy(slot -> slot.getBookingUser().getId()));
         List<Progress> progresses = users.stream()
                 .filter(user -> !user.isVerified() || bookingsByUser.containsKey(user.getId()))
-                .map(user -> progress(user, bookingsByUser.getOrDefault(user.getId(), List.of()), bezirk, now))
+                .map(user -> progress(user, bookingsByUser.getOrDefault(user.getId(), List.of()), rules, now))
                 .toList();
 
-        int target = targetEinAbs(bezirk);
-        boolean fairteilerRequired = bezirk.isRequireFairteilerVisitByThirdEinAb();
+        int target = rules.target();
+        boolean fairteilerRequired = rules.visitRequired();
         List<FunnelStep> steps = buildSteps(progresses, target, fairteilerRequired, withNames, now);
 
-        List<Slot> allOpenSlots = slotRepository.findAllByEinAbBezirkAndEinAbStartDateTimeBetween(bezirk, now, now.plus(GAP_HORIZON)).stream()
+        Set<EinAbCategory> activeCategories = Set.copyOf(rules.activeCategories());
+        List<Slot> openSlots = slotRepository.findAllByEinAbBezirkAndEinAbStartDateTimeBetween(bezirk, now, now.plus(GAP_HORIZON)).stream()
                 .filter(slot -> slot.getStatus() == SlotStatus.AVAILABLE)
-                .toList();
-        List<Slot> openSlots = allOpenSlots.stream()
-                .filter(slot -> !bezirk.getIgnoredCategories().contains(slot.getEinAb().getCategory()))
+                .filter(slot -> activeCategories.contains(slot.getEinAb().getCategory()))
                 .toList();
         List<Progress> inTraining = progresses.stream().filter(Progress::inTraining).toList();
         List<Progress> needingEinAbs = inTraining.stream().filter(progress -> progress.remainingToBook() > 0).toList();
         Set<UUID> withoutPlace = needingEinAbs.stream()
-                .filter(progress -> openSlots.stream().noneMatch(slot -> canBook(bezirk, progress, slot)))
+                .filter(progress -> openSlots.stream().noneMatch(slot -> canBook(progress, slot)))
                 .map(progress -> progress.user().getId())
                 .collect(Collectors.toSet());
         Set<EinAbCategory> viewerCategories = viewer
-                .map(user -> einAbRepository.findUpcomingCategoriesByTeacherAndBezirk(user, bezirk, now))
-                .<Set<EinAbCategory>>map(categories -> categories.isEmpty() ? EnumSet.noneOf(EinAbCategory.class) : EnumSet.copyOf(categories))
-                .orElseGet(() -> EnumSet.noneOf(EinAbCategory.class));
+                .map(user -> Set.copyOf(einAbRepository.findUpcomingCategoriesByTeacherAndBezirk(user, bezirk, now)))
+                .orElse(Set.of());
 
         return new Funnel(
                 target,
@@ -273,37 +276,35 @@ public class NewcomerProgressService {
                 inTraining.stream().mapToInt(Progress::remainingToBook).sum(),
                 openSlots.size(),
                 (int) inTraining.stream().filter(Progress::needsFairteilerBooking).count(),
-                (int) allOpenSlots.stream().filter(slot -> slot.getEinAb().isVisitFairteiler()).count(),
+                (int) openSlots.stream().filter(slot -> includesVisit(rules, slot)).count(),
                 (int) GAP_HORIZON.toDays(),
                 needingEinAbs.size(),
                 withoutPlace.size(),
                 (int) WAITING_LONG_AFTER.toDays(),
                 steps,
-                computeGaps(bezirk, inTraining, openSlots, fairteilerRequired),
-                computeNeeds(bezirk, needingEinAbs, openSlots, withoutPlace, viewer, viewerCategories, now),
-                computeBlocked(bezirk, needingEinAbs, openSlots, withoutPlace));
+                computeGaps(rules, inTraining, openSlots),
+                computeNeeds(rules, needingEinAbs, openSlots, withoutPlace, viewer, viewerCategories, now),
+                computeBlocked(needingEinAbs, openSlots, withoutPlace));
     }
 
-    /**
-     * Whether the newcomer may book this open place under the booking rules of the Bezirk (see PublicService):
-     * category, Fairteiler visit, minimum pickups, one EinAb per giver and one place per EinAb.
-     * Open places are never in ignored categories, so every rule applies.
-     */
-    private static boolean canBook(Bezirk bezirk, Progress progress, Slot slot) {
-        Integer minimumPickupCount = slot.getEinAb().getMinimumPickupCount();
-        return progress.bookableCategories().contains(slot.getEinAb().getCategory())
-                && (!progress.restrictedToFairteiler() || slot.getEinAb().isVisitFairteiler())
-                && (minimumPickupCount == null || experienceBefore(progress, slot.getEinAb().getStartDateTime()) >= minimumPickupCount)
-                && !blockedByGiver(bezirk, progress, slot.getTeacher())
-                && !progress.bookedEinAbIds().contains(slot.getEinAb().getId());
+    /** A place where the Fairteiler visit happens: during the EinAb, or because the category is the visit. */
+    private static boolean includesVisit(CategoryRules rules, Slot slot) {
+        return slot.getEinAb().isVisitFairteiler() || rules.isVisitCategory(slot.getEinAb().getCategory());
+    }
+
+    /** Whether the newcomer may book this open place under the booking rules of the Bezirk (see PublicService). */
+    private static boolean canBook(Progress progress, Slot slot) {
+        return progress.state().refusal(slot.getEinAb(), slot.getTeacher()) == null
+                && progress.state().hasExperienceFor(slot.getEinAb())
+                && !progress.state().einAbIds().contains(slot.getEinAb().getId());
     }
 
     /** Counts the newcomers without a place by the reason they cannot book, most frequent first. */
-    private static List<Blocked> computeBlocked(Bezirk bezirk, List<Progress> needingEinAbs, List<Slot> openSlots, Set<UUID> withoutPlace) {
+    private static List<Blocked> computeBlocked(List<Progress> needingEinAbs, List<Slot> openSlots, Set<UUID> withoutPlace) {
         Map<BlockReason, Integer> counts = new EnumMap<>(BlockReason.class);
         needingEinAbs.stream()
                 .filter(progress -> withoutPlace.contains(progress.user().getId()))
-                .forEach(progress -> counts.merge(blockReason(bezirk, progress, openSlots), 1, Integer::sum));
+                .forEach(progress -> counts.merge(blockReason(progress, openSlots), 1, Integer::sum));
         return counts.entrySet().stream()
                 .map(entry -> new Blocked(entry.getKey(), entry.getValue()))
                 .sorted(Comparator.comparing(Blocked::newcomers, Comparator.reverseOrder()).thenComparing(Blocked::reason))
@@ -311,30 +312,23 @@ public class NewcomerProgressService {
     }
 
     /** The main reason a newcomer who can book no open place is stuck; see {@link #canBook}. */
-    private static BlockReason blockReason(Bezirk bezirk, Progress progress, List<Slot> openSlots) {
+    private static BlockReason blockReason(Progress progress, List<Slot> openSlots) {
         List<Slot> candidates = openSlots.stream()
                 .filter(slot -> progress.bookableCategories().contains(slot.getEinAb().getCategory()))
-                .filter(slot -> !progress.bookedEinAbIds().contains(slot.getEinAb().getId()))
+                .filter(slot -> !progress.state().einAbIds().contains(slot.getEinAb().getId()))
                 .filter(slot -> !progress.restrictedToFairteiler() || slot.getEinAb().isVisitFairteiler())
                 .toList();
         if (candidates.isEmpty()) {
             return progress.restrictedToFairteiler() ? BlockReason.FAIRTEILER : BlockReason.NO_PLACE_IN_CATEGORY;
         }
-        return candidates.stream().anyMatch(slot -> !blockedByGiver(bezirk, progress, slot.getTeacher()))
+        return candidates.stream().anyMatch(slot -> !blockedByGiver(progress, slot))
                 ? BlockReason.EXPERIENCE
                 : BlockReason.GIVER;
     }
 
-    /** Experience for "Erforderliche Erfahrung": the newcomer's EinAbs that start before this one (done by then). */
-    private static long experienceBefore(Progress progress, Instant start) {
-        return progress.einAbStarts().stream().filter(einAbStart -> einAbStart.isBefore(start)).count();
-    }
-
-    /** With one EinAb per giver switched on, a newcomer cannot book a giver they already had. */
-    private static boolean blockedByGiver(Bezirk bezirk, Progress progress, User teacher) {
-        return bezirk.isPreventDuplicateTeacherBookings()
-                && teacher != null
-                && progress.bookedTeacherIds().contains(teacher.getId());
+    /** The category of the place wants an EinAb-Geber:in the newcomer had no EinAb with yet. */
+    private static boolean blockedByGiver(Progress progress, Slot slot) {
+        return progress.state().blockedByTeacher(slot.getEinAb().getCategory(), slot.getTeacher());
     }
 
     /**
@@ -342,30 +336,30 @@ public class NewcomerProgressService {
      * Fairteiler visit, so newcomers who now need the Fairteiler visit are left out there) and one need for Fairteiler
      * visits. Needs that let the most newcomers without a place book again come first, each such newcomer counted
      * for the first need that helps them only, then those with the largest shortage.
-     * When one EinAb per giver is switched on, newcomers who already had an EinAb with the viewer are left out,
-     * since a new EinAb of the viewer would not help them. Categories the viewer already has upcoming EinAbs in are
+     * Newcomers who already had an EinAb with the viewer are left out in the categories that want a new giver, since a
+     * new EinAb of the viewer would not help them. Categories the viewer already has upcoming EinAbs in are
      * left out, since they already offer those.
      */
-    private List<Need> computeNeeds(Bezirk bezirk, List<Progress> needingEinAbs, List<Slot> openSlots, Set<UUID> withoutPlace,
+    private List<Need> computeNeeds(CategoryRules rules, List<Progress> needingEinAbs, List<Slot> openSlots, Set<UUID> withoutPlace,
                                     Optional<User> viewer, Set<EinAbCategory> viewerCategories, Instant now) {
-        // A new EinAb by the viewer only helps newcomers who may still book with them.
-        List<Progress> reachable = viewer
-                .map(user -> needingEinAbs.stream().filter(progress -> !blockedByGiver(bezirk, progress, user)).toList())
-                .orElse(needingEinAbs);
+        // A new EinAb by the viewer only helps newcomers who may still book that category with them.
+        java.util.function.BiPredicate<Progress, EinAbCategory> helps = (progress, category) ->
+                progress.bookableCategories().contains(category)
+                        && viewer.filter(user -> progress.state().blockedByTeacher(category, user)).isEmpty();
         Instant waitingSince = now.minus(WAITING_LONG_AFTER);
-        Map<EinAbCategory, Integer> slots = new EnumMap<>(EinAbCategory.class);
+        Map<EinAbCategory, Integer> slots = new HashMap<>();
         openSlots.forEach(slot -> slots.merge(slot.getEinAb().getCategory(), 1, Integer::sum));
 
         Map<Need, Set<UUID>> stuckByNeed = new HashMap<>();
         List<Need> needs = new ArrayList<>();
         // Categories the viewer already has upcoming EinAbs in are not recommended to them again.
-        List<EinAbCategory> candidates = Arrays.stream(EinAbCategory.values())
+        List<EinAbCategory> candidates = rules.activeCategories().stream()
                 .filter(category -> !viewerCategories.contains(category))
                 .toList();
         for (EinAbCategory category : candidates) {
-            List<Progress> helped = reachable.stream()
+            List<Progress> helped = needingEinAbs.stream()
                     .filter(progress -> !progress.restrictedToFairteiler())
-                    .filter(progress -> progress.bookableCategories().contains(category))
+                    .filter(progress -> helps.test(progress, category))
                     .toList();
             if (!helped.isEmpty()) {
                 Need need = need(NeedKind.CATEGORY, category, helped, withoutPlace, waitingSince, slots.getOrDefault(category, 0));
@@ -373,7 +367,12 @@ public class NewcomerProgressService {
                 stuckByNeed.put(need, stuckIds(helped, withoutPlace));
             }
         }
-        List<Progress> fairteiler = reachable.stream().filter(Progress::restrictedToFairteiler).toList();
+        // Categories where a visit can be part of the EinAb.
+        List<EinAbCategory> visitCandidates = candidates.stream().filter(category -> !category.isOnline()).toList();
+        List<Progress> fairteiler = needingEinAbs.stream()
+                .filter(Progress::restrictedToFairteiler)
+                .filter(progress -> visitCandidates.stream().anyMatch(category -> helps.test(progress, category)))
+                .toList();
         if (!fairteiler.isEmpty()) {
             int fairteilerSlots = (int) openSlots.stream().filter(slot -> slot.getEinAb().isVisitFairteiler()).count();
             Need need = need(NeedKind.FAIRTEILER, null, fairteiler, withoutPlace, waitingSince, fairteilerSlots);
@@ -381,23 +380,23 @@ public class NewcomerProgressService {
             stuckByNeed.put(need, stuckIds(fairteiler, withoutPlace));
         }
         // One EinAb of a category with a Fairteiler visit can free both groups at once.
-        for (EinAbCategory category : candidates) {
-            List<Progress> byCategory = reachable.stream()
-                    .filter(progress -> progress.bookableCategories().contains(category))
+        for (EinAbCategory category : visitCandidates) {
+            List<Progress> byCategory = needingEinAbs.stream()
+                    .filter(progress -> helps.test(progress, category))
                     .toList();
             Set<UUID> stuck = stuckIds(byCategory, withoutPlace);
             boolean freesBoth = byCategory.stream().anyMatch(progress -> progress.restrictedToFairteiler() && stuck.contains(progress.user().getId()))
                     && byCategory.stream().anyMatch(progress -> !progress.restrictedToFairteiler() && stuck.contains(progress.user().getId()));
             if (freesBoth) {
                 int combinedSlots = (int) openSlots.stream()
-                        .filter(slot -> slot.getEinAb().getCategory() == category && slot.getEinAb().isVisitFairteiler())
+                        .filter(slot -> slot.getEinAb().getCategory().equals(category) && slot.getEinAb().isVisitFairteiler())
                         .count();
                 Need need = need(NeedKind.COMBINED, category, byCategory, withoutPlace, waitingSince, combinedSlots);
                 needs.add(need);
                 stuckByNeed.put(need, stuck);
             }
         }
-        Set<UUID> needFairteiler = reachable.stream()
+        Set<UUID> needFairteiler = needingEinAbs.stream()
                 .filter(Progress::restrictedToFairteiler)
                 .map(progress -> progress.user().getId())
                 .collect(Collectors.toSet());
@@ -463,33 +462,32 @@ public class NewcomerProgressService {
         return new Need(kind, category, helped.size(), stuck, 0, 0, waiting, openSlots, severity(helped.size(), openSlots));
     }
 
-    private Progress progress(User user, Collection<Slot> bookings, Bezirk bezirk, Instant now) {
-        Set<EinAbCategory> ignored = bezirk.getIgnoredCategories();
-        List<Slot> relevant = bookings.stream()
-                .filter(slot -> COUNTING_STATUSES.contains(slot.getStatus()))
-                .filter(slot -> !ignored.contains(slot.getEinAb().getCategory()))
-                .toList();
-        List<Slot> counted = relevant.stream().filter(slot -> slot.getEinAb().getStartDateTime().isBefore(now)).toList();
-        List<Slot> upcoming = relevant.stream().filter(slot -> !slot.getEinAb().getStartDateTime().isBefore(now)).toList();
+    private static boolean sameRequirement(CategoryRules.Requirement one, CategoryRules.Requirement other) {
+        return one.kind() == other.kind()
+                && java.util.Objects.equals(one.group(), other.group())
+                && java.util.Objects.equals(one.category(), other.category());
+    }
 
-        int target = targetEinAbs(bezirk);
-        boolean fairteilerRequired = bezirk.isRequireFairteilerVisitByThirdEinAb();
-        // Like the booking rule, a Fairteiler visit also counts when it was part of an EinAb in an ignored category.
-        List<Slot> fairteilerVisits = bookings.stream()
-                .filter(slot -> COUNTING_STATUSES.contains(slot.getStatus()))
-                .filter(Slot::visitsFairteiler)
-                .toList();
-        boolean fairteilerDone = fairteilerVisits.stream().anyMatch(slot -> slot.getEinAb().getStartDateTime().isBefore(now));
-        boolean fairteilerBooked = !fairteilerDone && !fairteilerVisits.isEmpty();
+    private Progress progress(User user, Collection<Slot> bookings, CategoryRules rules, Instant now) {
+        CategoryRules.State all = rules.state(bookings);
+        CategoryRules.State past = rules.pastState(bookings, now);
+        List<Slot> relevant = all.bookings();
+        boolean hasUpcoming = relevant.size() > past.bookings().size();
+        int counted = past.counted();
+        int upcoming = all.counted() - counted;
 
-        Set<EinAbCategory> doneCategories = EnumSet.noneOf(EinAbCategory.class);
-        relevant.forEach(slot -> doneCategories.add(slot.getEinAb().getCategory()));
-        Set<EinAbCategory> bookableCategories = EnumSet.allOf(EinAbCategory.class);
-        bookableCategories.removeAll(ignored);
-        bookableCategories.removeAll(bezirk.getDisabledCategories());
-        if (bezirk.isPreventDuplicateCategoryBookings()) {
-            bookableCategories.removeAll(doneCategories);
-        }
+        boolean fairteilerRequired = rules.visitRequired();
+        boolean fairteilerDone = past.visitDone();
+        boolean fairteilerBooked = !fairteilerDone && all.visitDone();
+
+        List<CategoryRules.Requirement> allLines = all.requirements();
+        List<CategoryRules.Requirement> pastLines = past.requirements();
+        List<RequirementLine> requirements = java.util.stream.IntStream.range(0, allLines.size())
+                .mapToObj(index -> new RequirementLine(allLines.get(index), pastLines.stream()
+                        .filter(line -> sameRequirement(line, allLines.get(index)))
+                        .mapToInt(CategoryRules.Requirement::fulfilled)
+                        .findFirst().orElse(0)))
+                .toList();
 
         Instant lastActivityAt = relevant.stream()
                 .map(slot -> slot.getEinAb().getStartDateTime().isBefore(now)
@@ -501,11 +499,14 @@ public class NewcomerProgressService {
         Stage stage;
         if (user.isVerified()) {
             stage = Stage.VERIFIED;
-        } else if (counted.size() >= target) {
-            stage = fairteilerRequired && !fairteilerDone ? Stage.FAIRTEILER_MISSING : Stage.COMPLETE;
-        } else if (!counted.isEmpty()) {
-            stage = Stage.IN_PROGRESS;
-        } else if (!upcoming.isEmpty()) {
+        } else if (past.complete()) {
+            stage = Stage.COMPLETE;
+        } else if (counted > 0) {
+            // With a visit category of its own the visit is one of the usual steps, not something that was missed.
+            stage = past.completeWithoutVisit() && rules.visitMode() != ch.it4user.foodsharing.domain.enumtype.FairteilerVisitMode.OWN_CATEGORY
+                    ? Stage.FAIRTEILER_MISSING
+                    : Stage.IN_PROGRESS;
+        } else if (hasUpcoming) {
             stage = Stage.FIRST_BOOKED;
         } else {
             stage = Stage.REGISTERED;
@@ -516,40 +517,27 @@ public class NewcomerProgressService {
             nextStep = NextStep.DONE;
         } else if (stage == Stage.COMPLETE) {
             nextStep = NextStep.WAIT_FOR_VERIFICATION;
-        } else if (fairteilerRequired && !fairteilerDone && !fairteilerBooked
-                && counted.size() + upcoming.size() >= target - 1) {
+        } else if (fairteilerRequired && !all.visitDone() && all.openWithoutVisit() <= 1) {
+            // The last EinAb should include the visit; without a place left only a separate visit is open.
             nextStep = NextStep.BOOK_FAIRTEILER_EINAB;
-        } else if (counted.size() + upcoming.size() < target) {
+        } else if (all.remaining() > 0) {
             nextStep = NextStep.BOOK_EINAB;
         } else {
             nextStep = NextStep.ATTEND_BOOKED;
         }
 
         boolean stalled = stage != Stage.VERIFIED && stage != Stage.COMPLETE
-                && upcoming.isEmpty()
+                && !hasUpcoming
                 && lastActivityAt.isBefore(now.minus(STALLED_AFTER));
 
-        // Inputs of the remaining booking rules (minimum pickups, one EinAb per giver, one place per EinAb), as PublicService checks them.
-        // For "Erforderliche Erfahrung": every booked or done EinAb counts for EinAbs that start after it.
-        List<Instant> einAbStarts = relevant.stream().map(slot -> slot.getEinAb().getStartDateTime()).toList();
-        Set<UUID> bookedTeacherIds = relevant.stream()
-                .map(Slot::getTeacher)
-                .filter(java.util.Objects::nonNull)
-                .map(User::getId)
-                .collect(Collectors.toSet());
-        Set<UUID> bookedEinAbIds = bookings.stream()
-                .filter(slot -> COUNTING_STATUSES.contains(slot.getStatus()))
-                .map(slot -> slot.getEinAb().getId())
-                .collect(Collectors.toSet());
-
-        return new Progress(user, target, counted.size(), upcoming.size(), fairteilerRequired, fairteilerDone,
-                fairteilerBooked, doneCategories, bookableCategories, einAbStarts, bookedTeacherIds, bookedEinAbIds,
+        return new Progress(user, all.target(), counted, upcoming, fairteilerRequired, fairteilerDone,
+                fairteilerBooked, all.usedCategories(), all.bookableCategories(), rules.visitMode(), requirements, all,
                 lastActivityAt, stage, nextStep, stalled);
     }
 
     private List<FunnelStep> buildSteps(List<Progress> progresses, int target, boolean fairteilerRequired,
                                         boolean withNames, Instant now) {
-        Map<StepKey, List<Progress>> byStep = progresses.stream().collect(Collectors.groupingBy(this::stepKey));
+        Map<StepKey, List<Progress>> byStep = progresses.stream().collect(Collectors.groupingBy(progress -> stepKey(progress, target)));
         List<StepKey> keys = new ArrayList<>();
         keys.add(new StepKey(Stage.REGISTERED, null));
         keys.add(new StepKey(Stage.FIRST_BOOKED, null));
@@ -582,9 +570,9 @@ public class NewcomerProgressService {
         return steps;
     }
 
-    private StepKey stepKey(Progress progress) {
+    private static StepKey stepKey(Progress progress, int target) {
         return progress.stage() == Stage.IN_PROGRESS
-                ? new StepKey(Stage.IN_PROGRESS, Math.min(progress.countedEinAbs(), progress.targetEinAbs() - 1))
+                ? new StepKey(Stage.IN_PROGRESS, Math.max(1, Math.min(progress.countedEinAbs(), target - 1)))
                 : new StepKey(progress.stage(), null);
     }
 
@@ -607,22 +595,23 @@ public class NewcomerProgressService {
      * A row per category counts the newcomers who still need EinAbs and may still book that category; a Fairteiler row
      * per category counts the newcomers who still need a Fairteiler visit.
      */
-    private List<Gap> computeGaps(Bezirk bezirk, List<Progress> inTraining, List<Slot> openSlots, boolean fairteilerRequired) {
-        Map<EinAbCategory, Integer> students = new EnumMap<>(EinAbCategory.class);
-        Map<EinAbCategory, Integer> fairteilerStudents = new EnumMap<>(EinAbCategory.class);
+    private List<Gap> computeGaps(CategoryRules rules, List<Progress> inTraining, List<Slot> openSlots) {
+        Map<EinAbCategory, Integer> students = new HashMap<>();
+        Map<EinAbCategory, Integer> fairteilerStudents = new HashMap<>();
         for (Progress progress : inTraining) {
             if (progress.remainingToBook() <= 0) {
                 continue;
             }
             for (EinAbCategory category : progress.bookableCategories()) {
                 students.merge(category, 1, Integer::sum);
-                if (progress.needsFairteilerBooking() && category != EinAbCategory.ONLINE) {
+                if (progress.needsFairteilerBooking() && rules.visitMode().duringEinAb()
+                        && !category.isOnline() && !rules.isVisitCategory(category)) {
                     fairteilerStudents.merge(category, 1, Integer::sum);
                 }
             }
         }
-        Map<EinAbCategory, Integer> slots = new EnumMap<>(EinAbCategory.class);
-        Map<EinAbCategory, Integer> fairteilerSlots = new EnumMap<>(EinAbCategory.class);
+        Map<EinAbCategory, Integer> slots = new HashMap<>();
+        Map<EinAbCategory, Integer> fairteilerSlots = new HashMap<>();
         for (Slot slot : openSlots) {
             EinAbCategory category = slot.getEinAb().getCategory();
             slots.merge(category, 1, Integer::sum);
@@ -632,17 +621,14 @@ public class NewcomerProgressService {
         }
 
         List<Gap> gaps = new ArrayList<>();
-        for (EinAbCategory category : EinAbCategory.values()) {
-            if (bezirk.getIgnoredCategories().contains(category)) {
-                continue;
-            }
+        for (EinAbCategory category : rules.activeCategories()) {
             int demand = students.getOrDefault(category, 0);
             if (demand > 0) {
                 int supply = slots.getOrDefault(category, 0);
                 gaps.add(new Gap(category, false, demand, supply, severity(demand, supply)));
             }
             int fairteilerDemand = fairteilerStudents.getOrDefault(category, 0);
-            if (fairteilerRequired && fairteilerDemand > 0) {
+            if (fairteilerDemand > 0) {
                 int supply = fairteilerSlots.getOrDefault(category, 0);
                 gaps.add(new Gap(category, true, fairteilerDemand, supply, severity(fairteilerDemand, supply)));
             }
@@ -650,7 +636,7 @@ public class NewcomerProgressService {
         gaps.sort(Comparator
                 .comparing(Gap::severity)
                 .thenComparing((Gap gap) -> gap.students() - gap.openSlots(), Comparator.reverseOrder())
-                .thenComparing(Gap::category));
+                .thenComparing(gap -> gap.category().getSortOrder()));
         return gaps;
     }
 
@@ -659,10 +645,6 @@ public class NewcomerProgressService {
             return GapSeverity.MISSING;
         }
         return openSlots < students ? GapSeverity.LOW : GapSeverity.OK;
-    }
-
-    private static int targetEinAbs(Bezirk bezirk) {
-        return Math.max(1, bezirk.getMaxActiveBookingsPerUser());
     }
 
     private record StepKey(Stage stage, Integer einAbCount) {

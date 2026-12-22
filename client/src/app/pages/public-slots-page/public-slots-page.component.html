@@ -52,11 +52,13 @@
         <input pInputText type="search" [ngModel]="search" (ngModelChange)="onSearchChange($event)" name="search" [placeholder]="i18n.t('slots.searchPlaceholder')" [attr.aria-label]="i18n.t('slots.search')" />
       </span>
       <div class="filter-chips" role="group" [attr.aria-label]="i18n.t('slots.category')">
-        <button type="button" class="filter-chip filter-chip--toggle" [class.is-active]="fairteilerOnly" [attr.aria-pressed]="fairteilerOnly" (click)="toggleFairteiler()">
-          <i class="pi" [ngClass]="fairteilerOnly ? 'pi-check' : 'pi-box'" aria-hidden="true"></i>
-          {{ i18n.t('slots.fairteilerOnly') }}
-        </button>
-        <span class="filter-chips__divider" aria-hidden="true"></span>
+        @if (fairteilerFilter()) {
+          <button type="button" class="filter-chip filter-chip--toggle" [class.is-active]="fairteilerOnly" [attr.aria-pressed]="fairteilerOnly" (click)="toggleFairteiler()">
+            <i class="pi" [ngClass]="fairteilerOnly ? 'pi-check' : 'pi-box'" aria-hidden="true"></i>
+            {{ i18n.t('slots.fairteilerOnly') }}
+          </button>
+          <span class="filter-chips__divider" aria-hidden="true"></span>
+        }
         <button type="button" class="filter-chip" [class.is-active]="!selectedCategory" [attr.aria-pressed]="!selectedCategory" (click)="selectCategory(undefined)">{{ i18n.t('slots.allCategories') }}</button>
         @for (option of categoryOptions(); track option.value) {
           <button type="button" class="filter-chip" [class.is-active]="selectedCategory === option.value" [attr.aria-pressed]="selectedCategory === option.value" (click)="selectCategory(option.value)">{{ option.label }}</button>
@@ -113,7 +115,7 @@
                     <span class="slot-row__main">
                       <span class="slot-row__title">
                         {{ i18n.categoryLabel(group.slots[0].category) }}
-                        @if (group.slots[0].visitFairteiler) {
+                        @if (fairteilerFilter() && hasVisit(group.slots[0])) {
                           <span class="slot-row__badge"><i class="pi pi-box" aria-hidden="true"></i> {{ i18n.t('slots.withFairteiler') }}</span>
                         }
                       </span>
@@ -201,10 +203,12 @@
             <span class="booking-dialog__value">{{ booked.publicLocation }}</span>
           </div>
         }
-        <div class="booking-dialog__fact">
-          <span class="booking-dialog__label"><i class="pi pi-box" aria-hidden="true"></i>{{ i18n.t('common.visitFairteiler') }}</span>
-          <span class="booking-dialog__value">{{ booked.visitFairteiler ? i18n.t('common.yes') : i18n.t('common.no') }}</span>
-        </div>
+        @if (showsVisit(booked)) {
+          <div class="booking-dialog__fact">
+            <span class="booking-dialog__label"><i class="pi pi-box" aria-hidden="true"></i>{{ i18n.t('common.visitFairteiler') }}</span>
+            <span class="booking-dialog__value">{{ hasVisit(booked) ? i18n.t('common.yes') : i18n.t('common.no') }}</span>
+          </div>
+        }
       </div>
 
       @if (booked.privateInfo) {
@@ -265,13 +269,15 @@
           </span>
           <span class="booking-dialog__value">{{ slot.teacherName }}</span>
         </div>
-        <div class="booking-dialog__fact">
-          <span class="booking-dialog__label">
-            <i class="pi pi-box" aria-hidden="true"></i>
-            {{ i18n.t('common.visitFairteiler') }}
-          </span>
-          <span class="booking-dialog__value">{{ slot.visitFairteiler ? i18n.t('common.yes') : i18n.t('common.no') }}</span>
-        </div>
+        @if (showsVisit(slot)) {
+          <div class="booking-dialog__fact">
+            <span class="booking-dialog__label">
+              <i class="pi pi-box" aria-hidden="true"></i>
+              {{ i18n.t('common.visitFairteiler') }}
+            </span>
+            <span class="booking-dialog__value">{{ hasVisit(slot) ? i18n.t('common.yes') : i18n.t('common.no') }}</span>
+          </div>
+        }
         @if (slot.minimumPickupCount) {
           <div class="booking-dialog__fact">
             <span class="booking-dialog__label">

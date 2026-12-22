@@ -74,10 +74,12 @@ export class PublicSlotsPageComponent implements OnInit {
   readonly i18n = inject(I18nService);
   protected readonly bezirkContext = inject(BezirkContextService);
 
-  protected readonly categoryOptions = computed(() => this.bezirkContext.enabledCategories(this.bezirkContext.selectedBezirk()?.slug).map((value) => ({
-    value,
-    label: this.i18n.categoryLabel(value)
+  protected readonly categoryOptions = computed(() => this.bezirkContext.categories(this.bezirkContext.selectedBezirk()?.slug).map((category) => ({
+    value: category.id,
+    label: this.i18n.categoryLabel(category)
   })));
+  /** Only where EinAbs can include the Fairteiler visit; elsewhere the visit is a category of its own or not needed. */
+  protected readonly fairteilerFilter = computed(() => this.bezirkContext.visitDuringEinAb(this.bezirkContext.selectedBezirk()?.slug));
   protected readonly canBookEinAbs = computed(() => !this.sessionService.hasPermission(UserPermission.CanGiveEinAbs));
   protected readonly slots = signal<AvailableSlotResponse[]>([]);
   protected readonly slotsPage = signal<AvailableSlotListResponse | null>(null);
@@ -104,7 +106,7 @@ export class PublicSlotsPageComponent implements OnInit {
         day = { key: dayKey, date: slot.startDateTime, groups: [] };
         days.push(day);
       }
-      const groupKey = [slot.startDateTime, slot.category, slot.teacherId ?? slot.teacherName, slot.publicLocation ?? slot.location ?? '', slot.visitFairteiler].join('|');
+      const groupKey = [slot.startDateTime, slot.category.id, slot.teacherId ?? slot.teacherName, slot.publicLocation ?? slot.location ?? '', slot.visitFairteiler].join('|');
       const group = day.groups.find((candidate) => candidate.key === groupKey);
       if (group) {
         group.slots.push(slot);
@@ -119,7 +121,8 @@ export class PublicSlotsPageComponent implements OnInit {
   private pendingSlotId: string | null = null;
   protected search = '';
   protected fairteilerOnly = false;
-  protected selectedCategory?: EinAbCategory;
+  /** Id of the category the list is filtered by. */
+  protected selectedCategory?: string;
   protected readonly pageSize = 20;
   protected readonly subscriptionForm = inject(FormBuilder).nonNullable.group({
     channel: [NotificationChannel.Foodsharing as NotificationChannel, Validators.required],
@@ -150,9 +153,17 @@ export class PublicSlotsPageComponent implements OnInit {
       return;
     }
     // The newcomer progress card links here with ?fairteiler=1 to show only EinAbs with a Fairteiler visit.
-    this.fairteilerOnly = this.route.snapshot.queryParamMap.get('fairteiler') === '1';
+    this.fairteilerOnly = this.route.snapshot.queryParamMap.get('fairteiler') === '1' && this.fairteilerFilter();
+    // It links with ?category=... to the category a newcomer still needs.
+    const category = this.route.snapshot.queryParamMap.get('category');
+    this.selectedCategory = this.categoryOptions().find((option) => option.value === category)?.value;
     this.pendingSlotId = this.route.snapshot.queryParamMap.get('slot');
     bezirkRoute.paramMap.subscribe(() => {
+      // Another Bezirk has other categories and may not offer the Fairteiler filter.
+      if (!this.categoryOptions().some((option) => option.value === this.selectedCategory)) {
+        this.selectedCategory = undefined;
+      }
+      this.fairteilerOnly = this.fairteilerOnly && this.fairteilerFilter();
       this.slotsPage.set(null);
       this.slotsStale.set(true);
       this.loadSlots();
@@ -166,7 +177,7 @@ export class PublicSlotsPageComponent implements OnInit {
     this.publicApi.getAvailableSlots({
       bezirkSlug: this.bezirkContext.currentSlug(),
       search: this.search || undefined,
-      category: this.selectedCategory,
+      categoryId: this.selectedCategory,
       visitFairteiler: this.fairteilerOnly ? true : undefined,
       page: this.slotsPage()?.page ?? 0,
       size: this.pageSize
@@ -204,7 +215,7 @@ export class PublicSlotsPageComponent implements OnInit {
     this.searchChanges.next(value);
   }
 
-  selectCategory(category: EinAbCategory | undefined): void {
+  selectCategory(category: string | undefined): void {
     this.selectedCategory = this.selectedCategory === category ? undefined : category;
     this.reloadFromFirstPage();
   }
@@ -359,13 +370,22 @@ export class PublicSlotsPageComponent implements OnInit {
   }
 
   protected displayPublicLocation(slot: AvailableSlotResponse | null | undefined): string {
-    if (slot?.category === EinAbCategory.Online) {
+    if (slot?.category?.online) {
       return this.i18n.t('category.online');
     }
     return slot?.publicLocation ?? slot?.location ?? '-';
   }
 
+  /** Hides "Fairteiler-Besuch: Nein" where no EinAb can include the visit. */
+  protected showsVisit(einAb: AvailableSlotResponse | BookingDetailResponse): boolean {
+    return this.hasVisit(einAb) || this.bezirkContext.canRecordVisit(einAb.bezirk.slug, einAb.category);
+  }
+
+  protected hasVisit(einAb: AvailableSlotResponse | BookingDetailResponse): boolean {
+    return !!einAb.visitFairteiler || !!einAb.category.fairteilerVisit;
+  }
+
   protected isOnline(category: EinAbCategory | undefined): boolean {
-    return category === EinAbCategory.Online;
+    return !!category?.online;
   }
 }

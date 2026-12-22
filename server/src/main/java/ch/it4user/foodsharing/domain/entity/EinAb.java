@@ -1,10 +1,7 @@
 package ch.it4user.foodsharing.domain.entity;
 
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -25,9 +22,13 @@ public class EinAb extends BaseEntity {
     @JoinColumn(name = "bezirk_id", nullable = false)
     private Bezirk bezirk;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 64)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
     private EinAbCategory category;
+
+    /** Taken from the category when saved, so changing the category later leaves planned EinAbs as they are. */
+    @Column(nullable = false)
+    private boolean online;
 
     @Column(nullable = false)
     private Instant startDateTime;

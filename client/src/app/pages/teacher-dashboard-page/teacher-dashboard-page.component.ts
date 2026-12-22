@@ -170,10 +170,16 @@ export class TeacherDashboardPageComponent implements OnInit {
   private readonly einAbActionsMenu = viewChild<Menu>('einAbActionsMenu');
   private readonly einabFormElement = viewChild<ElementRef<HTMLFormElement>>('einabFormElement');
   private readonly formBezirkSlug = signal('');
-  protected readonly categoryOptions = computed(() => this.bezirkContext.enabledCategories(this.formBezirkSlug(), this.editingEinAb()?.category)
-    .map((value) => ({ value, label: this.i18n.categoryLabel(value) })));
+  protected readonly categoryOptions = computed(() => this.formCategories()
+    .map((category) => ({ value: category.id, label: this.i18n.categoryLabel(category) })));
+  private readonly formCategories = computed(() => this.bezirkContext.categories(this.formBezirkSlug(), this.editingEinAb()?.category));
   protected readonly privateInfoTemplates = signal<PrivateInfoTemplateResponse[]>([]);
-  private readonly privateInfoTemplateCategory = signal<EinAbCategory | null>(null);
+  private readonly formCategoryId = signal<string | null>(null);
+  /** The category chosen in the EinAb form. */
+  protected readonly formCategory = computed(() => this.formCategories().find((category) => category.id === this.formCategoryId()) ?? null);
+  /** "Mit Fairteiler-Besuch" is only offered where an EinAb of the chosen category can include the visit. */
+  protected readonly fairteilerOption = computed(() => this.bezirkContext.visitDuringEinAb(this.formBezirkSlug())
+    && !this.formCategory()?.online && !this.formCategory()?.fairteilerVisit);
   /** Normalized store name of the form, the key of a store's private info template. */
   private readonly privateInfoTemplateStoreKey = signal('');
   protected readonly einabBezirkOptions = computed(() =>
@@ -206,7 +212,7 @@ export class TeacherDashboardPageComponent implements OnInit {
   protected readonly einabForm = inject(FormBuilder).nonNullable.group({
     bezirkSlug: ['', Validators.required],
     // No default: the teacher picks the category for every new EinAb.
-    category: [null as EinAbCategory | null, Validators.required],
+    category: [null as string | null, Validators.required],
     startDateTime: [new Date(), Validators.required],
     startTime: ['12:00', Validators.required],
     location: [''],
@@ -229,11 +235,11 @@ export class TeacherDashboardPageComponent implements OnInit {
    * (saved before templates were per store); online EinAbs have no store and keep the category template.
    */
   protected readonly privateInfoTemplateOptions = computed(() => {
-    const category = this.privateInfoTemplateCategory();
+    const category = this.formCategory();
     const storeKey = this.isOnline(category) ? '' : this.privateInfoTemplateStoreKey();
     const templates = this.privateInfoTemplates();
     const storeTemplate = storeKey ? templates.find((item) => item.storeName && item.storeKey === storeKey) : undefined;
-    const categoryTemplate = templates.find((item) => !item.storeName && item.category === category);
+    const categoryTemplate = templates.find((item) => !item.storeName && item.category?.id === category?.id);
     const options: { label: string; value: string | null }[] = [{ label: this.i18n.t('teacher.privateInfoWriteNew'), value: null }];
     if (storeTemplate) {
       options.push({ label: this.i18n.t('teacher.privateInfoUseStoreTemplate').replace('{store}', storeTemplate.storeName ?? ''), value: storeTemplate.content });
@@ -265,17 +271,16 @@ export class TeacherDashboardPageComponent implements OnInit {
   private readonly confirmationService = inject(ConfirmationService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  /** A "create EinAb" request from the newcomer needs (?newEinAb=CATEGORY&fairteiler=1), opened once the teacher is loaded. */
-  private readonly pendingCreate = signal<{ category?: EinAbCategory; visitFairteiler: boolean } | null>(null);
+  /** A "create EinAb" request from the newcomer needs (?newEinAb=<category id>&fairteiler=1), opened once the teacher is loaded. */
+  private readonly pendingCreate = signal<{ category?: string; visitFairteiler: boolean } | null>(null);
 
   ngOnInit(): void {
     this.route.queryParamMap.subscribe((params) => {
       if (!params.has('newEinAb')) {
         return;
       }
-      const category = params.get('newEinAb') as EinAbCategory;
       this.pendingCreate.set({
-        category: Object.values(EinAbCategory).includes(category) ? category : undefined,
+        category: params.get('newEinAb') || undefined,
         visitFairteiler: params.get('fairteiler') === '1'
       });
       this.openPendingCreate();
@@ -285,8 +290,8 @@ export class TeacherDashboardPageComponent implements OnInit {
       this.ensureEnabledCategory();
     });
     this.einabForm.controls.category.valueChanges.subscribe((category) => {
-      this.privateInfoTemplateCategory.set(category);
-      this.configureOnlineFields(category);
+      this.formCategoryId.set(category);
+      this.configureOnlineFields(this.formCategory());
       this.einabForm.patchValue({ privateInfoTemplate: null, savePrivateInfoAsTemplate: false }, { emitEvent: false });
     });
     this.einabForm.controls.businessName.valueChanges.subscribe((businessName) => {
@@ -508,7 +513,7 @@ export class TeacherDashboardPageComponent implements OnInit {
     });
   }
 
-  openCreate(category?: EinAbCategory, visitFairteiler = false): void {
+  openCreate(category?: string, visitFairteiler = false): void {
     this.bezirkFieldVisible.set(false);
     if (!this.requireActiveTeacher()) {
       return;
@@ -594,7 +599,7 @@ export class TeacherDashboardPageComponent implements OnInit {
     this.duplicatingEinAb.set(false);
     this.einabForm.reset({
       bezirkSlug: einab.bezirk?.slug ?? this.defaultEinAbBezirkSlug(),
-      category: einab.category,
+      category: einab.category.id,
       startDateTime: new Date(einab.startDateTime),
       startTime: this.timePart(new Date(einab.startDateTime)),
       location: einab.location ?? '',
@@ -625,7 +630,7 @@ export class TeacherDashboardPageComponent implements OnInit {
     this.duplicatingEinAb.set(true);
     this.einabForm.reset({
       bezirkSlug: einab.bezirk?.slug ?? this.defaultEinAbBezirkSlug(),
-      category: einab.category,
+      category: einab.category.id,
       // Cleared on purpose: the copy needs its own date, and the same EinAb on the same day is refused.
       startDateTime: null as unknown as Date,
       startTime: this.timePart(new Date(einab.startDateTime)),
@@ -644,7 +649,7 @@ export class TeacherDashboardPageComponent implements OnInit {
       minimumPickupCount: einab.minimumPickupCount ?? 0
     });
     this.ensureEnabledCategory();
-    this.configureOnlineFields(this.einabForm.controls.category.value);
+    this.configureOnlineFields(this.formCategory());
     this.einabDialogVisible = true;
   }
 
@@ -662,20 +667,20 @@ export class TeacherDashboardPageComponent implements OnInit {
     const [hours, minutes] = formValue.startTime.split(':').map(Number);
     startDateTime.setHours(hours, minutes, 0, 0);
     const upsertEinAbRequest: UpsertEinAbRequest = {
-      category: formValue.category!,
+      categoryId: formValue.category!,
       startDateTime: startDateTime.toISOString(),
       location: formValue.location?.trim() || undefined,
-      publicLocation: this.isOnline(formValue.category) ? undefined : formValue.publicLocation.trim(),
-      businessName: this.isOnline(formValue.category) ? undefined : formValue.businessName.trim() || undefined,
-      privateAddress: this.isOnline(formValue.category) ? undefined : formValue.privateAddress.trim(),
-      publicGeneralLocation: this.isOnline(formValue.category) ? undefined : formValue.publicGeneralLocation.trim(),
-      onlineCallLink: this.isOnline(formValue.category) ? formValue.onlineCallLink.trim() : undefined,
+      publicLocation: this.isOnline(this.formCategory()) ? undefined : formValue.publicLocation.trim(),
+      businessName: this.isOnline(this.formCategory()) ? undefined : formValue.businessName.trim() || undefined,
+      privateAddress: this.isOnline(this.formCategory()) ? undefined : formValue.privateAddress.trim(),
+      publicGeneralLocation: this.isOnline(this.formCategory()) ? undefined : formValue.publicGeneralLocation.trim(),
+      onlineCallLink: this.isOnline(this.formCategory()) ? formValue.onlineCallLink.trim() : undefined,
       privateInfo: formValue.privateInfo?.trim() || undefined,
       savePrivateInfoAsTemplate: formValue.savePrivateInfoAsTemplate && Boolean(formValue.privateInfo?.trim()),
       publicInfo: formValue.publicInfo?.trim() || undefined,
-      visitFairteiler: this.isOnline(formValue.category) ? false : formValue.visitFairteiler,
+      visitFairteiler: this.fairteilerOption() && formValue.visitFairteiler,
       slotCount: formValue.slotCount,
-      minimumPickupCount: this.isOnline(formValue.category) ? undefined : formValue.minimumPickupCount || undefined
+      minimumPickupCount: this.isOnline(this.formCategory()) ? undefined : formValue.minimumPickupCount || undefined
     };
 
     const bezirkSlug = formValue.bezirkSlug.trim();
@@ -791,7 +796,7 @@ export class TeacherDashboardPageComponent implements OnInit {
   protected canEditFairteilerVisit(slot: SlotResponse, einab: TeacherEinAbResponse): boolean {
     return this.isPast(einab.startDateTime)
       && (slot.status === SlotStatus.Booked || slot.status === SlotStatus.Done)
-      && einab.category !== EinAbCategory.Online;
+      && this.bezirkContext.canRecordVisit(einab.bezirk.slug, einab.category);
   }
 
   protected setFairteilerVisit(slot: SlotResponse, bezirkSlug: string, visited: boolean): void {
@@ -1113,7 +1118,7 @@ export class TeacherDashboardPageComponent implements OnInit {
   }
 
   protected isOnline(category: EinAbCategory | null | undefined): boolean {
-    return category === EinAbCategory.Online;
+    return !!category?.online;
   }
 
   protected applyPrivateInfoTemplate(content: string | null): void {
@@ -1123,7 +1128,7 @@ export class TeacherDashboardPageComponent implements OnInit {
   /** Label of the "save as template" checkbox: per store, or per category for online EinAbs. */
   protected savePrivateInfoTemplateLabel(): string {
     const formValue = this.einabForm.getRawValue();
-    if (this.isOnline(formValue.category)) {
+    if (this.isOnline(this.formCategory())) {
       return this.i18n.t('teacher.savePrivateInfoTemplate');
     }
     const store = formValue.businessName.trim();
@@ -1179,7 +1184,7 @@ export class TeacherDashboardPageComponent implements OnInit {
     onlineCallLink.updateValueAndValidity({ emitEvent: false });
   }
 
-  /** Switches the form away from a category the selected Bezirk has disabled (an edited EinAb keeps its own). */
+  /** Switches the form away from a category the selected Bezirk does not offer (an edited EinAb keeps its own). */
   private ensureEnabledCategory(): void {
     const enabled = this.categoryOptions().map((option) => option.value);
     const current = this.einabForm.controls.category.value;
@@ -1193,9 +1198,8 @@ export class TeacherDashboardPageComponent implements OnInit {
     return this.defaultEinAbBezirkSlug();
   }
 
-  protected pastEinAbCategoryOptions(): { label: string; value: EinAbCategory }[] {
-    return this.bezirkContext.enabledCategories(this.defaultEinAbBezirkSlug())
-      .map((value) => ({ label: this.i18n.categoryLabel(value), value }));
+  protected pastEinAbCategories(): EinAbCategory[] {
+    return this.bezirkContext.categories(this.defaultEinAbBezirkSlug());
   }
 
   protected readonly searchPastEinAbUsers = (query: string) => this.teacherApi

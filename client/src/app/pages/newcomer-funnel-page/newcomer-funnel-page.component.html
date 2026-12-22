@@ -169,7 +169,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (gap of problemGaps().concat(okGaps()); track gap.category + gap.withFairteiler) {
+              @for (gap of problemGaps().concat(okGaps()); track gap.category.id + gap.withFairteiler) {
                 <tr [class]="'gap-row--' + gap.severity.toLowerCase()">
                   <td>@if (gap.withFairteiler) { <i class="pi pi-heart" aria-hidden="true"></i> }{{ gapLabel(gap) }}</td>
                   <td class="gap-table__num">{{ gap.openSlots }}</td>

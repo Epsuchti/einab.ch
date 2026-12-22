@@ -5,6 +5,7 @@ import ch.it4user.foodsharing.domain.entity.BookingCancellation;
 import ch.it4user.foodsharing.domain.entity.BookingComment;
 import ch.it4user.foodsharing.domain.entity.User;
 import ch.it4user.foodsharing.domain.entity.EinAb;
+import ch.it4user.foodsharing.domain.entity.EinAbCategory;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.domain.entity.Slot;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
@@ -47,6 +48,7 @@ public class AdminService {
 
     private final TeacherService teacherService;
     private final BezirkService bezirkService;
+    private final BezirkCategoryService categoryService;
     private final BookingUserService bookingUserService;
     private final SlotRepository slotRepository;
     private final UserRepository userRepository;
@@ -60,6 +62,7 @@ public class AdminService {
 
     public AdminService(TeacherService teacherService,
                         BezirkService bezirkService,
+                        BezirkCategoryService categoryService,
                         BookingUserService bookingUserService,
                         SlotRepository slotRepository,
                         UserRepository userRepository,
@@ -72,6 +75,7 @@ public class AdminService {
                         EntityManager entityManager) {
         this.teacherService = teacherService;
         this.bezirkService = bezirkService;
+        this.categoryService = categoryService;
         this.bookingUserService = bookingUserService;
         this.slotRepository = slotRepository;
         this.userRepository = userRepository;
@@ -219,7 +223,7 @@ public class AdminService {
         }
         EinAb einAb = teacherService.createHistoricalEinAb(
                 bezirkSlug, giver,
-                ch.it4user.foodsharing.domain.enumtype.EinAbCategory.valueOf(request.getCategory().getValue()),
+                request.getCategoryId(),
                 request.getStartDateTime().toInstant(), request.getBusinessName(),
                 Boolean.TRUE.equals(request.getVisitFairteiler()));
         Slot slot = slotRepository.findAllByEinAbOrderByCreatedAtAsc(einAb).stream().findFirst()
@@ -365,6 +369,7 @@ public class AdminService {
         Bezirk bezirk = unassigned || allBezirke ? null : bezirkService.requireActive(bezirkSlug);
         // The list "without an active Bezirk" never loads bookings, so all values derived from bookings see none there.
         boolean withBookings = allBezirke || bezirk != null;
+        RulesOfUser rules = new RulesOfUser(bezirk);
         LocalDate today = LocalDate.now(ZURICH);
         Instant now = Instant.now();
         Instant recentSince = now.minus(RECENT_ACTIVITY_DAYS, java.time.temporal.ChronoUnit.DAYS);
@@ -396,9 +401,9 @@ public class AdminService {
                 Map<UUID, List<Slot>> chunkBookings = groupBookings(chunk, bezirk, allBezirke);
                 Map<UUID, List<BookingComment>> chunkComments = groupComments(chunk);
                 for (User user : chunk) {
-                    if ((!threePickupsOnly || isReadyToVerify(user, bezirk, chunkBookings, chunkComments))
-                            && (!openTodosOnly || isOpenTodo(user, bezirk, chunkBookings, chunkComments, today))
-                            && (!problemsOnly || hasProblem(user, bezirk, chunkBookings, chunkComments))) {
+                    if ((!threePickupsOnly || isReadyToVerify(user, rules, chunkBookings, chunkComments))
+                            && (!openTodosOnly || isOpenTodo(user, rules, chunkBookings, chunkComments, today))
+                            && (!problemsOnly || hasProblem(user, rules, chunkBookings, chunkComments))) {
                         matchingIds.add(user.getId());
                     }
                 }
@@ -415,30 +420,30 @@ public class AdminService {
         Page<User> bookingUsers = new org.springframework.data.domain.PageImpl<>(pageUsers, pageRequest, total);
         // Same check as the "Bereit zum Verifizieren" filter, so the list only offers Verifizieren where the filter would show the user.
         Set<UUID> readyToVerifyUserIds = bookingUsers.getContent().stream()
-                .filter(user -> isReadyToVerify(user, bezirk, bookingsByUser, commentsByUser))
+                .filter(user -> isReadyToVerify(user, rules, bookingsByUser, commentsByUser))
                 .map(User::getId)
                 .collect(Collectors.toSet());
         Map<UUID, LocalDate> waitingUntilByUser = new java.util.HashMap<>();
         Set<UUID> fairteilerMissingUserIds = new HashSet<>();
         Set<UUID> commentMissingUserIds = new HashSet<>();
-        Map<UUID, Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory>> duplicateCategoriesByUser = new java.util.HashMap<>();
+        Map<UUID, List<EinAbCategory>> duplicateCategoriesByUser = new java.util.HashMap<>();
         Map<UUID, List<String>> duplicateTeachersByUser = new java.util.HashMap<>();
         for (User user : bookingUsers.getContent()) {
             waitingUntil(commentsByUser.getOrDefault(user.getId(), List.of()), today)
                     .ifPresent(until -> waitingUntilByUser.put(user.getId(), until));
-            if (isFairteilerMissing(user, bezirk, bookingsByUser.getOrDefault(user.getId(), List.of()))) {
+            if (isFairteilerMissing(user, rules, bookingsByUser.getOrDefault(user.getId(), List.of()))) {
                 fairteilerMissingUserIds.add(user.getId());
             }
-            if (isCommentMissing(user, bezirk, bookingsByUser.getOrDefault(user.getId(), List.of()),
+            if (isCommentMissing(user, rules, bookingsByUser.getOrDefault(user.getId(), List.of()),
                     commentsByUser.getOrDefault(user.getId(), List.of()))) {
                 commentMissingUserIds.add(user.getId());
             }
-            Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> duplicates =
-                    duplicateCategories(user, bezirk, bookingsByUser.getOrDefault(user.getId(), List.of()));
+            List<EinAbCategory> duplicates =
+                    duplicateCategories(user, rules, bookingsByUser.getOrDefault(user.getId(), List.of()));
             if (!duplicates.isEmpty()) {
                 duplicateCategoriesByUser.put(user.getId(), duplicates);
             }
-            List<String> duplicateTeachers = duplicateTeachers(user, bezirk, bookingsByUser.getOrDefault(user.getId(), List.of()));
+            List<String> duplicateTeachers = duplicateTeachers(user, rules, bookingsByUser.getOrDefault(user.getId(), List.of()));
             if (!duplicateTeachers.isEmpty()) {
                 duplicateTeachersByUser.put(user.getId(), duplicateTeachers);
             }
@@ -470,7 +475,7 @@ public class AdminService {
      * Bookings (latest pickup, recent activity) count like {@link #groupBookings}: only for active people, only
      * booked/done/cancelled, only in the selected Bezirk (any Bezirk for all Bezirke, none for the list without a Bezirk).
      */
-    private static UserListQuery userListQuery(Bezirk bezirk,
+    private UserListQuery userListQuery(Bezirk bezirk,
                                                boolean unassigned,
                                                boolean allBezirke,
                                                boolean withBookings,
@@ -548,17 +553,12 @@ public class AdminService {
             params.put("activeStatuses", ACTIVE_BOOKING_STATUSES);
         }
         if (threePickupsOnly) {
-            // Narrowing for "Bereit zum Verifizieren": as many past counting EinAbs as the Bezirk's limit. With one
-            // Bezirk its limit and ignored categories are known here; for all Bezirke they depend on each person's
-            // Bezirk, so SQL only requires one past counting EinAb.
+            // Narrowing for "Bereit zum Verifizieren": at least as many past counting EinAbs as the groups and
+            // mandatory categories need. For all Bezirke that depends on each person's Bezirk, so SQL only requires one.
             where.append(" and (select count(s) from Slot s join s.einAb e where").append(bookingScope)
                     .append(" and s.status in :activeStatuses and e.startDateTime < :now");
-            if (!allBezirke && !bezirk.getIgnoredCategories().isEmpty()) {
-                where.append(" and e.category not in :ignoredCategories");
-                params.put("ignoredCategories", List.copyOf(bezirk.getIgnoredCategories()));
-            }
             where.append(") >= :requiredPickups");
-            params.put("requiredPickups", allBezirke ? 1L : (long) Math.max(1, bezirk.getMaxActiveBookingsPerUser()));
+            params.put("requiredPickups", allBezirke ? 1L : (long) Math.max(1, categoryService.rules(bezirk).requiredWithoutVisit()));
             params.put("activeStatuses", ACTIVE_BOOKING_STATUSES);
             params.put("now", now);
         }
@@ -738,30 +738,51 @@ public class AdminService {
                 .max(Comparator.naturalOrder());
     }
 
+    /** The rules that apply to a person in the list: of the selected Bezirk, or of their own one for all Bezirke. */
+    private final class RulesOfUser {
+
+        private final Bezirk selectedBezirk;
+        private final Map<UUID, CategoryRules> byBezirk = new java.util.HashMap<>();
+
+        private RulesOfUser(Bezirk selectedBezirk) {
+            this.selectedBezirk = selectedBezirk;
+        }
+
+        /** Null for someone without a Bezirk. */
+        private CategoryRules of(User user) {
+            Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
+            return bezirk == null ? null : byBezirk.computeIfAbsent(bezirk.getId(), id -> categoryService.rules(bezirk));
+        }
+    }
+
     /**
-     * The Bezirk requires a Fairteiler visit, the person is not verified yet and has reached the Bezirk's EinAb limit
-     * with past EinAbs, but none of their past EinAbs included a Fairteiler visit.
+     * The Bezirk requires a Fairteiler visit, the person is not verified yet and did all other EinAbs, but none of
+     * their past EinAbs was a Fairteiler visit.
      */
-    private boolean isFairteilerMissing(User user, Bezirk selectedBezirk, List<Slot> bookings) {
-        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
-        if (!fairteilerRequired(bezirk) || user.isVerified()) {
+    private boolean isFairteilerVisitNotDone(User user, RulesOfUser rulesOfUser, List<Slot> bookings) {
+        CategoryRules rules = rulesOfUser.of(user);
+        if (rules == null || !rules.visitRequired() || user.isVerified()) {
             return false;
         }
-        Instant now = Instant.now();
-        return countedPastEinAbs(bookings, bezirk, now).size() >= requiredDonePickups(user, selectedBezirk)
-                && !hasPastFairteilerVisit(bookings, now);
+        CategoryRules.State past = rules.pastState(bookings, Instant.now());
+        return !past.bookings().isEmpty() && past.completeWithoutVisit() && !past.visitDone();
+    }
+
+    /** Like {@link #isFairteilerVisitNotDone}, and no EinAb with the visit is booked either. */
+    private boolean isFairteilerMissing(User user, RulesOfUser rules, List<Slot> bookings) {
+        return isFairteilerVisitNotDone(user, rules, bookings) && !rules.of(user).state(bookings).visitDone();
     }
 
     /** An admin still has to act: not verified yet, not waiting for the user, no verification message sent yet, no missing Fairteiler visit. */
     private boolean isOpenTodo(User user,
-                               Bezirk selectedBezirk,
+                               RulesOfUser rules,
                                Map<UUID, List<Slot>> bookingsByUser,
                                Map<UUID, List<BookingComment>> commentsByUser,
                                LocalDate today) {
         return !user.isVerified()
                 && user.getVerificationMessageSentAt() == null
                 && waitingUntil(commentsByUser.getOrDefault(user.getId(), List.of()), today).isEmpty()
-                && !isFairteilerMissing(user, selectedBezirk, bookingsByUser.getOrDefault(user.getId(), List.of()));
+                && !isFairteilerVisitNotDone(user, rules, bookingsByUser.getOrDefault(user.getId(), List.of()));
     }
 
     /**
@@ -769,74 +790,42 @@ public class AdminService {
      * although the Bezirk allows each category only once).
      */
     private boolean hasProblem(User user,
-                               Bezirk selectedBezirk,
+                               RulesOfUser rules,
                                Map<UUID, List<Slot>> bookingsByUser,
                                Map<UUID, List<BookingComment>> commentsByUser) {
         List<Slot> bookings = bookingsByUser.getOrDefault(user.getId(), List.of());
-        return isFairteilerMissing(user, selectedBezirk, bookings)
-                || isCommentMissing(user, selectedBezirk, bookings, commentsByUser.getOrDefault(user.getId(), List.of()))
-                || !duplicateCategories(user, selectedBezirk, bookings).isEmpty()
-                || !duplicateTeachers(user, selectedBezirk, bookings).isEmpty();
+        return isFairteilerMissing(user, rules, bookings)
+                || isCommentMissing(user, rules, bookings, commentsByUser.getOrDefault(user.getId(), List.of()))
+                || !duplicateCategories(user, rules, bookings).isEmpty()
+                || !duplicateTeachers(user, rules, bookings).isEmpty();
     }
 
     /**
-     * Names of the EinAb givers the person has more than one counting EinAb with (booked or done, past or upcoming, in
-     * the Bezirk, without ignored categories) although the Bezirk allows only one EinAb per giver. Booking enforces the
-     * rule, but EinAbs entered afterwards, the import, "Wieder zählen" or switching the rule on later can still lead to this.
+     * Names of the EinAb givers the person has more EinAbs with than the categories allow. Booking enforces the rule, but
+     * EinAbs entered afterwards, the import, "Wieder zählen" or changed settings can still lead to this.
      */
-    private List<String> duplicateTeachers(User user, Bezirk selectedBezirk, List<Slot> bookings) {
-        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
-        if (bezirk == null || !bezirk.isPreventDuplicateTeacherBookings() || user.isVerified()) {
-            return List.of();
-        }
-        Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> ignored = bezirk.getIgnoredCategories();
-        Map<User, Long> perTeacher = bookings.stream()
-                .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
-                .filter(slot -> slot.getEinAb().getBezirk().getId().equals(bezirk.getId()))
-                .filter(slot -> !ignored.contains(slot.getEinAb().getCategory()))
-                .map(slot -> slot.getTeacher() != null ? slot.getTeacher() : slot.getEinAb().getTeacher())
-                .filter(java.util.Objects::nonNull)
-                .collect(Collectors.groupingBy(teacher -> teacher, java.util.LinkedHashMap::new, Collectors.counting()));
-        return perTeacher.entrySet().stream()
-                .filter(entry -> entry.getValue() > 1)
-                .map(entry -> entry.getKey().getName())
-                .sorted()
-                .toList();
+    private List<String> duplicateTeachers(User user, RulesOfUser rulesOfUser, List<Slot> bookings) {
+        CategoryRules rules = rulesOfUser.of(user);
+        return rules == null || user.isVerified() ? List.of() : rules.duplicateTeachers(bookings);
+    }
+
+    /** Categories the person has more EinAbs in than count; see {@link #duplicateTeachers} for how this can happen. */
+    private List<EinAbCategory> duplicateCategories(User user, RulesOfUser rulesOfUser, List<Slot> bookings) {
+        CategoryRules rules = rulesOfUser.of(user);
+        return rules == null || user.isVerified() ? List.of() : rules.duplicateCategories(bookings);
     }
 
     /**
-     * Categories the person has more than one counting EinAb in (booked or done, past or upcoming, in the Bezirk,
-     * without ignored categories) although the Bezirk allows each category only once. Booking enforces the rule, but
-     * EinAbs entered afterwards, the import, "Wieder zählen" or switching the rule on later can still lead to this.
-     */
-    private Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> duplicateCategories(User user, Bezirk selectedBezirk, List<Slot> bookings) {
-        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
-        if (bezirk == null || !bezirk.isPreventDuplicateCategoryBookings() || user.isVerified()) {
-            return Set.of();
-        }
-        Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> ignored = bezirk.getIgnoredCategories();
-        Map<ch.it4user.foodsharing.domain.enumtype.EinAbCategory, Long> perCategory = bookings.stream()
-                .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
-                .filter(slot -> slot.getEinAb().getBezirk().getId().equals(bezirk.getId()))
-                .filter(slot -> !ignored.contains(slot.getEinAb().getCategory()))
-                .collect(Collectors.groupingBy(slot -> slot.getEinAb().getCategory(), Collectors.counting()));
-        return perCategory.entrySet().stream()
-                .filter(entry -> entry.getValue() > 1)
-                .map(Map.Entry::getKey)
-                .collect(Collectors.toCollection(() -> java.util.EnumSet.noneOf(ch.it4user.foodsharing.domain.enumtype.EinAbCategory.class)));
-    }
-
-    /**
-     * Not verified yet and the Bezirk's EinAb limit is reached with past EinAbs, but at least one of those EinAbs has
+     * Not verified yet and all EinAbs except perhaps the Fairteiler visit are done, but at least one of those EinAbs has
      * no comment yet, so the person cannot become ready to verify.
      */
-    private boolean isCommentMissing(User user, Bezirk selectedBezirk, List<Slot> bookings, List<BookingComment> comments) {
-        if (user.isVerified()) {
+    private boolean isCommentMissing(User user, RulesOfUser rulesOfUser, List<Slot> bookings, List<BookingComment> comments) {
+        CategoryRules rules = rulesOfUser.of(user);
+        if (rules == null || user.isVerified()) {
             return false;
         }
-        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
-        List<Slot> counted = countedPastEinAbs(bookings, bezirk, Instant.now());
-        return counted.size() >= requiredDonePickups(user, selectedBezirk) && !allEinAbsCommented(counted, comments);
+        CategoryRules.State past = rules.pastState(bookings, Instant.now());
+        return past.completeWithoutVisit() && !allEinAbsCommented(past.bookings(), comments);
     }
 
     /**
@@ -862,28 +851,6 @@ public class AdminService {
                 || teachersWithUnlinkedComment.contains(slot.getEinAb().getTeacher().getId()));
     }
 
-    private static boolean fairteilerRequired(Bezirk bezirk) {
-        return bezirk != null && bezirk.isRequireFairteilerVisitByThirdEinAb();
-    }
-
-    /** Past EinAbs that count (booked or done, start in the past), without the Bezirk's ignored categories. */
-    private static List<Slot> countedPastEinAbs(List<Slot> bookings, Bezirk bezirk, Instant now) {
-        Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> ignored = bezirk == null ? Set.of() : bezirk.getIgnoredCategories();
-        return bookings.stream()
-                .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
-                .filter(slot -> slot.getEinAb().getStartDateTime().isBefore(now))
-                .filter(slot -> !ignored.contains(slot.getEinAb().getCategory()))
-                .toList();
-    }
-
-    /** A past EinAb with a Fairteiler visit; like the booking rule, it also counts in an ignored category. */
-    private static boolean hasPastFairteilerVisit(List<Slot> bookings, Instant now) {
-        return bookings.stream()
-                .filter(slot -> ACTIVE_BOOKING_STATUSES.contains(slot.getStatus()))
-                .filter(slot -> slot.getEinAb().getStartDateTime().isBefore(now))
-                .anyMatch(Slot::visitsFairteiler);
-    }
-
     /** The "Bereit zum Verifizieren" condition for one user in their own Bezirk (release for a verification date). */
     @Transactional(readOnly = true)
     public boolean isReadyToVerify(User user) {
@@ -892,37 +859,24 @@ public class AdminService {
             return false;
         }
         List<User> users = List.of(user);
-        return isReadyToVerify(user, bezirk, groupBookings(users, bezirk, false), groupComments(users));
+        return isReadyToVerify(user, new RulesOfUser(bezirk), groupBookings(users, bezirk, false), groupComments(users));
     }
 
     /**
-     * The "Bereit zum Verifizieren" condition: enough past EinAbs (as many as the Bezirk's limit, without ignored
-     * categories), each with its own comment, and a past Fairteiler visit when the Bezirk requires one.
+     * The "Bereit zum Verifizieren" condition: all EinAbs the Bezirk asks for are done, including the Fairteiler visit
+     * where it is required, and each past EinAb has its own comment.
      */
     private boolean isReadyToVerify(User user,
-                                    Bezirk selectedBezirk,
+                                    RulesOfUser rulesOfUser,
                                     Map<UUID, List<Slot>> bookingsByUser,
                                     Map<UUID, List<BookingComment>> commentsByUser) {
-        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
-        List<Slot> bookings = bookingsByUser.getOrDefault(user.getId(), List.of());
-        Instant now = Instant.now();
-        List<Slot> counted = countedPastEinAbs(bookings, bezirk, now);
-        if (counted.size() < requiredDonePickups(user, selectedBezirk)) {
+        CategoryRules rules = rulesOfUser.of(user);
+        if (rules == null) {
             return false;
         }
-        if (fairteilerRequired(bezirk) && !hasPastFairteilerVisit(bookings, now)) {
-            return false;
-        }
-        return allEinAbsCommented(counted, commentsByUser.getOrDefault(user.getId(), List.of()));
-    }
-
-    /**
-     * The Bezirk's booking limit (maxActiveBookingsPerUser): the selected Bezirk, or the
-     * user's own Bezirk when listing all Bezirke. Falls back to the default of 3.
-     */
-    private int requiredDonePickups(User user, Bezirk selectedBezirk) {
-        Bezirk bezirk = selectedBezirk != null ? selectedBezirk : user.getBezirk();
-        return bezirk == null ? 3 : Math.max(1, bezirk.getMaxActiveBookingsPerUser());
+        CategoryRules.State past = rules.pastState(bookingsByUser.getOrDefault(user.getId(), List.of()), Instant.now());
+        return past.complete()
+                && allEinAbsCommented(past.bookings(), commentsByUser.getOrDefault(user.getId(), List.of()));
     }
 
     public record TeacherGrantResult(User user, boolean created, boolean alreadyTeacher) {
@@ -942,7 +896,7 @@ public class AdminService {
                                  Map<UUID, LocalDate> waitingUntilByUser,
                                  Set<UUID> fairteilerMissingUserIds,
                                  Set<UUID> commentMissingUserIds,
-                                 Map<UUID, Set<ch.it4user.foodsharing.domain.enumtype.EinAbCategory>> duplicateCategoriesByUser,
+                                 Map<UUID, List<EinAbCategory>> duplicateCategoriesByUser,
                                  Map<UUID, List<String>> duplicateTeachersByUser) {
     }
 }

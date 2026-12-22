@@ -84,7 +84,7 @@ public class TeacherController implements TeacherApi {
         response.setTemplates(teacherService.findPrivateInfoTemplates(currentActorService.requireTeacher()).stream()
                 .map(template -> {
                     PrivateInfoTemplateResponse item = new PrivateInfoTemplateResponse();
-                    item.setCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.valueOf(template.getCategory().name()));
+                    item.setCategory(ch.it4user.foodsharing.service.CategoryApiMapper.toCategory(template.getCategory()));
                     item.setStoreName(template.getStoreName());
                     item.setStoreKey(template.getStoreKey());
                     item.setContent(template.getContent());
@@ -130,7 +130,7 @@ public class TeacherController implements TeacherApi {
         EinAb einAb = teacherService.createEinAb(
                 bezirkSlug,
                 teacher,
-                ch.it4user.foodsharing.domain.enumtype.EinAbCategory.valueOf(upsertEinAbRequest.getCategory().getValue()),
+                upsertEinAbRequest.getCategoryId(),
                 toInstant(upsertEinAbRequest.getStartDateTime()),
                 upsertEinAbRequest.getLocation(),
                 upsertEinAbRequest.getPublicLocation(),
@@ -158,7 +158,7 @@ public class TeacherController implements TeacherApi {
                 bezirkSlug,
                 teacher,
                 einAbId,
-                ch.it4user.foodsharing.domain.enumtype.EinAbCategory.valueOf(upsertEinAbRequest.getCategory().getValue()),
+                upsertEinAbRequest.getCategoryId(),
                 toInstant(upsertEinAbRequest.getStartDateTime()),
                 upsertEinAbRequest.getLocation(),
                 upsertEinAbRequest.getPublicLocation(),
@@ -186,7 +186,7 @@ public class TeacherController implements TeacherApi {
                 bezirkSlug,
                 teacher,
                 bookingUserId,
-                ch.it4user.foodsharing.domain.enumtype.EinAbCategory.valueOf(request.getCategory().getValue()),
+                request.getCategoryId(),
                 toInstant(request.getStartDateTime()),
                 request.getBusinessName(),
                 Boolean.TRUE.equals(request.getVisitFairteiler()),

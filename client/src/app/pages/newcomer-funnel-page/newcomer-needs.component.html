@@ -111,7 +111,7 @@
     class="need"
     [class.need--unblocks]="card.unblockIndex >= 0"
     [class.need--first]="card.rank === 1"
-    [attr.data-testid]="card.need.kind === NewcomerNeedKind.Combined ? 'need-combined' : 'need-' + card.need.kind + (card.need.category ?? '')"
+    [attr.data-testid]="card.need.kind === NewcomerNeedKind.Combined ? 'need-combined' : 'need-' + card.need.kind + (card.need.category?.id ?? '')"
   >
     <div class="need__head">
       <span class="need__rank" aria-hidden="true">{{ card.rank }}</span>
