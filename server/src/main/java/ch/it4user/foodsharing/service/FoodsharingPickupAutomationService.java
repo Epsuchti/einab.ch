@@ -81,6 +81,9 @@ public class FoodsharingPickupAutomationService {
     /** Days of the cached pickup history that are read again, in case a past slot was still changed afterwards. */
     private static final int PICKUP_HISTORY_REFETCH_DAYS = 2;
     private static final int MAXIMUM_STORES_PER_GAP_GROUP = 10;
+    private static final int DEFAULT_MAXIMUM_PICKUP_COUNT = 2;
+    private static final int DEFAULT_PICKUP_COUNT_WINDOW_DAYS = 14;
+    private static final int MAXIMUM_PICKUP_COUNT_WINDOW_DAYS = 90;
     private static final Logger log = LoggerFactory.getLogger(FoodsharingPickupAutomationService.class);
     private final AppProperties appProperties;
     private final BezirkService bezirkService;
@@ -292,6 +295,7 @@ public class FoodsharingPickupAutomationService {
         a.setDryRunEnabled(request.dryRunEnabled());
         a.setGapRuleEnabled(request.gapRuleEnabled());
         a.setMinimumGapDays(Math.max(0, request.minimumGapDays()));
+        applyPickupCountRule(a, request);
         if (request.cleaningRuleEnabled() && !a.isCleaningRuleEnabled() && !foodsharingClient.hasUserInfoSource(bezirk)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of(
                     "Die Reinigungsregel braucht eine Quelle für Benutzerinfos (Foodsharing-Konto des Bezirks oder User-Info-API)."));
@@ -1858,6 +1862,10 @@ public class FoodsharingPickupAutomationService {
                             formatSwissDate(nextPickupAfterGap(tooClose.get(tooClose.size() - 1), minimumGapDays)), tooClose.size()));
                 }
         }
+        if (a.isPickupCountRuleEnabled()) {
+            String countReason = pickupCountReason(a, pickupDate, userId, livePickupsCache);
+            if (countReason != null) reasons.add(countReason);
+        }
         if (gapGroup != null) {
             try {
                 GapGroupResult gapResult = gapGroupReason(a, gapGroup, pickupDate, userId, livePickupsCache, initialPickupsCache, foodsharingUserInfoCache, evaluatingStores, now);
@@ -1999,6 +2007,66 @@ public class FoodsharingPickupAutomationService {
                 ? selectedCleaningOverrideMessage + "\n\n" + declineFooter()
                 : null;
         return new FoodsharingPickupModels.Decision(onlyAllowedReasons, false, reasons, cleaningOverrideUserMessage);
+    }
+
+    /** Null keeps the saved value, so clients that do not know the rule yet leave it unchanged. */
+    private void applyPickupCountRule(FoodsharingStoreAutomation automation, StoreAutomationRequest request) {
+        if (request.pickupCountRuleEnabled() != null) automation.setPickupCountRuleEnabled(request.pickupCountRuleEnabled());
+        if (request.maximumPickupCount() != null) {
+            if (request.maximumPickupCount() < 1) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Die maximale Anzahl Abholungen muss mindestens 1 sein."));
+            }
+            automation.setMaximumPickupCount(request.maximumPickupCount());
+        }
+        if (request.pickupCountWindowDays() != null) {
+            if (request.pickupCountWindowDays() < 1 || request.pickupCountWindowDays() > MAXIMUM_PICKUP_COUNT_WINDOW_DAYS) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED, List.of("Der Zeitraum für die maximale Anzahl Abholungen muss zwischen 1 und " + MAXIMUM_PICKUP_COUNT_WINDOW_DAYS + " Tagen liegen."));
+            }
+            automation.setPickupCountWindowDays(request.pickupCountWindowDays());
+        }
+    }
+
+    /**
+     * Why the sign-up would exceed the store's maximum number of pickups per person, or null when it does not. Only the
+     * store's regular pickup list counts, not its history. As for the gap rule, pickups signed up for at short notice do
+     * not count, and of several pending sign-ups the later ones lose.
+     */
+    private String pickupCountReason(FoodsharingStoreAutomation a, Instant pickupDate, String userId, Map<String, List<FoodsharingPickupModels.Pickup>> livePickupsCache) {
+        int windowDays = a.getPickupCountWindowDays();
+        int maximum = a.getMaximumPickupCount();
+        FoodsharingPickupModels.PickupUser ownPickupUser = pickupUser(livePickupsCache, a, pickupDate, userId);
+        Instant ownSignUp = ownPickupUser == null ? null : ownPickupUser.signUpDate();
+        List<Instant> others = pickups(livePickupsCache, a.getAdminConnection(), a.getStoreId()).stream()
+                .filter(p -> !p.date().equals(pickupDate))
+                .filter(p -> p.users().stream().anyMatch(u -> u.id().equals(userId) && blocksBySignUpOrder(u, ownSignUp) && countsForGap(u, p.date())))
+                .map(FoodsharingPickupModels.Pickup::date)
+                .distinct()
+                .sorted()
+                .toList();
+        LocalDate day = pickupDate.atZone(SWISS_ZONE).toLocalDate();
+        List<Instant> counted = fullestWindow(others, day, windowDays);
+        if (counted.size() < maximum) {
+            return null;
+        }
+        LocalDate next = day.plusDays(1);
+        while (fullestWindow(others, next, windowDays).size() >= maximum) next = next.plusDays(1);
+        return userMessage("message.automation.pickup-count", maximum, windowDays, counted.size() + 1,
+                joinGerman(counted.stream().map(this::formatSwissDateTime).toList()), formatSwissDate(next));
+    }
+
+    /** Of all periods of {@code windowDays} calendar days in a row that contain {@code day}, the pickups in the one holding the most. */
+    private static List<Instant> fullestWindow(List<Instant> pickups, LocalDate day, int windowDays) {
+        List<Instant> fullest = List.of();
+        for (int offset = windowDays - 1; offset >= 0; offset--) {
+            LocalDate first = day.minusDays(offset);
+            LocalDate afterLast = first.plusDays(windowDays);
+            List<Instant> inWindow = pickups.stream().filter(pickup -> {
+                LocalDate date = pickup.atZone(SWISS_ZONE).toLocalDate();
+                return !date.isBefore(first) && date.isBefore(afterLast);
+            }).toList();
+            if (inWindow.size() > fullest.size()) fullest = inWindow;
+        }
+        return fullest;
     }
 
     private record GapGroupConflict(long storeId, Instant date, long gapDays) {}
@@ -3067,7 +3135,7 @@ public class FoodsharingPickupAutomationService {
     }
     private StoreAutomationView view(long storeId, String storeName, FoodsharingStoreAutomation automation, FoodsharingAdminConnection currentConnection) {
         if (automation == null) {
-            return new StoreAutomationView(storeId, storeName, false, true, false, 0, false, false, false, true, null, null, List.of(), List.of(), List.of(), null);
+            return new StoreAutomationView(storeId, storeName, false, true, false, 0, false, false, false, true, null, null, List.of(), List.of(), List.of(), null, false, DEFAULT_MAXIMUM_PICKUP_COUNT, DEFAULT_PICKUP_COUNT_WINDOW_DAYS);
         }
         User owner = automation.getAdminConnection().getAdminUser();
         FoodsharingGapStoreGroup gapGroup = gapStoreGroup(automation);
@@ -3096,7 +3164,10 @@ public class FoodsharingPickupAutomationService {
                         .filter(member -> member.getStoreId() != storeId)
                         .map(member -> new LinkedStoreRef(member.getStoreId(), member.getStoreName()))
                         .toList(),
-                gapGroup == null ? null : gapGroup.getMinimumGapDays());
+                gapGroup == null ? null : gapGroup.getMinimumGapDays(),
+                automation.isPickupCountRuleEnabled(),
+                automation.getMaximumPickupCount(),
+                automation.getPickupCountWindowDays());
     }
     private AuditView view(FoodsharingPickupAutomationAudit a, Map<Long, String> storeNames) { return new AuditView(a.getStoreId(), storeNames.getOrDefault(a.getStoreId(), String.valueOf(a.getStoreId())), a.getFoodsharingUserId(), a.getFoodsharingUserName(), a.getPickupDate(), a.isDryRun(), a.getDecision().name(), a.getReasons(), a.getUserMessage(), a.getFoodsharingError(), a.getCreatedAt()); }
     private long monthsAgo(Instant value, Instant now) { return value == null ? 0 : ChronoUnit.MONTHS.between(value.atZone(SWISS_ZONE).toLocalDate(), now.atZone(SWISS_ZONE).toLocalDate()); }
@@ -3112,8 +3183,8 @@ public class FoodsharingPickupAutomationService {
     public record StoreOverviewView(List<StoreAutomationView> automations, List<ManagedStoreView> availableStores, String linkedStoreDefaultMessage, List<GapStoreGroupView> gapStoreGroups, List<Long> managedStoreIds) {}
     public record GapStoreGroupView(int minimumGapDays, List<LinkedStoreRef> stores) {}
     /** {@code linkedStores} null keeps the saved links unchanged; an empty list removes them. Each link holds a list of stores, one pickup in any of them satisfies it. {@code gapStores} are the other stores sharing {@code gapStoresMinimumDays}, with the same meaning of null and empty. */
-    public record StoreAutomationRequest(String storeName, boolean enabled, boolean dryRunEnabled, boolean gapRuleEnabled, int minimumGapDays, boolean cleaningRuleEnabled, boolean experienceRuleEnabled, boolean publicHolidayRuleEnabled, List<LinkedStoreRuleRequest> linkedStores, List<LinkedStoreRef> gapStores, Integer gapStoresMinimumDays) {}
-    public record StoreAutomationView(long storeId, String storeName, boolean enabled, boolean dryRunEnabled, boolean gapRuleEnabled, int minimumGapDays, boolean cleaningRuleEnabled, boolean experienceRuleEnabled, boolean publicHolidayRuleEnabled, boolean editable, String ownerName, String ownerEmail, List<LinkedStoreRuleView> linkedStores, List<IncomingLinkedStoreRuleView> incomingLinkedStores, List<LinkedStoreRef> gapStores, Integer gapStoresMinimumDays) {}
+    public record StoreAutomationRequest(String storeName, boolean enabled, boolean dryRunEnabled, boolean gapRuleEnabled, int minimumGapDays, boolean cleaningRuleEnabled, boolean experienceRuleEnabled, boolean publicHolidayRuleEnabled, List<LinkedStoreRuleRequest> linkedStores, List<LinkedStoreRef> gapStores, Integer gapStoresMinimumDays, Boolean pickupCountRuleEnabled, Integer maximumPickupCount, Integer pickupCountWindowDays) {}
+    public record StoreAutomationView(long storeId, String storeName, boolean enabled, boolean dryRunEnabled, boolean gapRuleEnabled, int minimumGapDays, boolean cleaningRuleEnabled, boolean experienceRuleEnabled, boolean publicHolidayRuleEnabled, boolean editable, String ownerName, String ownerEmail, List<LinkedStoreRuleView> linkedStores, List<IncomingLinkedStoreRuleView> incomingLinkedStores, List<LinkedStoreRef> gapStores, Integer gapStoresMinimumDays, boolean pickupCountRuleEnabled, int maximumPickupCount, int pickupCountWindowDays) {}
     public record LinkedStoreRef(long storeId, String storeName) {}
     public record LinkedStoreRuleRequest(List<LinkedStoreRef> linkedStores, boolean bidirectional, String windowMode, int windowDaysBefore, int windowDaysAfter, int graceMinutes, String message, List<LinkedStoreExemption> exemptions) {}
     public record LinkedStoreExemption(String foodsharingId, String reason) {}

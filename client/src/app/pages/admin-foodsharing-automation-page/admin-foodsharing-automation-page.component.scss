@@ -1996,20 +1996,20 @@
   }
 }
 
-/* Open store: its name stays pinned below the app bar until the store's settings end. */
+/* Open store: its name stays pinned below the app bar until the store's settings end. The rules inside do not pin. */
 p-card:has(.automation-store-accordion),
 .automation-store-accordion .p-accordionpanel {
   overflow: clip;
 }
 
-.automation-store-accordion .p-accordionpanel-active > .p-accordionheader {
+.automation-store-accordion > .p-accordionpanel-active > .p-accordionheader {
   position: sticky;
   top: var(--app-sticky-top, 0px);
   z-index: 3;
   transition: box-shadow 0.15s ease;
 }
 
-.automation-store-accordion .p-accordionpanel-active > .p-accordionheader.is-stuck {
+.automation-store-accordion > .p-accordionpanel-active > .p-accordionheader.is-stuck {
   border-radius: 0;
   box-shadow: 0 6px 12px -6px rgb(23 49 38 / 0.22);
 }

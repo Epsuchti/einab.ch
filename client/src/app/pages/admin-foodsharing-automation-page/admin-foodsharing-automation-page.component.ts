@@ -320,7 +320,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   // Pins the open store's name below the app bar so it is clear which store is being edited.
   private readonly stickyStoreHeaders = afterNextRender(() =>
-    trackStickyHeaders(this.hostElement.nativeElement, '.automation-store-accordion .p-accordionpanel-active > .p-accordionheader', this.destroyRef)
+    trackStickyHeaders(this.hostElement.nativeElement, '.automation-store-accordion > .p-accordionpanel-active > .p-accordionheader', this.destroyRef)
   );
 
   /** Slug the page data was loaded for; switching the Bezirk in the URL keeps this component and reloads the data. */
@@ -877,6 +877,9 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
         dryRunEnabled: true,
         gapRuleEnabled: false,
         minimumGapDays: 0,
+        pickupCountRuleEnabled: false,
+        maximumPickupCount: 2,
+        pickupCountWindowDays: 14,
         gapStores: gapGroup?.stores.filter((entry) => entry.storeId !== store.storeId) ?? [],
         gapStoresMinimumDays: gapGroup?.minimumGapDays,
         cleaningRuleEnabled: false,
@@ -893,7 +896,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
   }
 
   activeSlotRuleLabel(store: FoodsharingStoreAutomation): string {
-    const count = [store.gapRuleEnabled || Boolean(store.gapStores?.length), store.cleaningRuleEnabled, store.experienceRuleEnabled, store.publicHolidayRuleEnabled, this.linkedStoreCount(store) > 0]
+    const count = [store.gapRuleEnabled || Boolean(store.gapStores?.length), store.pickupCountRuleEnabled, store.cleaningRuleEnabled, store.experienceRuleEnabled, store.publicHolidayRuleEnabled, this.linkedStoreCount(store) > 0]
       .filter(Boolean).length;
     return this.i18n.t(count === 1 ? 'adminAutomation.activeRulesOne' : 'adminAutomation.activeRulesOther').replace('{count}', String(count));
   }
@@ -1494,6 +1497,9 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
                 dryRunEnabled: true,
                 gapRuleEnabled: false,
                 minimumGapDays: 0,
+                pickupCountRuleEnabled: false,
+                maximumPickupCount: 2,
+                pickupCountWindowDays: 14,
                 gapStores: gapGroup?.stores.filter((entry) => entry.storeId !== availableStore.storeId) ?? [],
                 gapStoresMinimumDays: gapGroup?.minimumGapDays,
                 cleaningRuleEnabled: false,
@@ -1610,6 +1616,9 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
       dryRunEnabled: true,
       gapRuleEnabled: false,
       minimumGapDays: 0,
+      pickupCountRuleEnabled: false,
+      maximumPickupCount: 2,
+      pickupCountWindowDays: 14,
       cleaningRuleEnabled: false,
       experienceRuleEnabled: false,
       publicHolidayRuleEnabled: false,

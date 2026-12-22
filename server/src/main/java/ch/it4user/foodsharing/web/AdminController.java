@@ -752,7 +752,10 @@ public class AdminController implements AdminApi {
                         request.getGapStores() == null ? null : request.getGapStores().stream()
                                 .map(store -> new FoodsharingPickupAutomationService.LinkedStoreRef(store.getStoreId() == null ? 0 : store.getStoreId(), store.getStoreName()))
                                 .toList(),
-                        request.getGapStoresMinimumDays());
+                        request.getGapStoresMinimumDays(),
+                        request.getPickupCountRuleEnabled(),
+                        request.getMaximumPickupCount(),
+                        request.getPickupCountWindowDays());
         return ResponseEntity.ok(toFoodsharingStoreAutomation(
                 foodsharingPickupAutomationService.save(bezirkSlug, storeId, serviceRequest)));
     }
@@ -1083,6 +1086,9 @@ public class AdminController implements AdminApi {
         response.setDryRunEnabled(store.dryRunEnabled());
         response.setGapRuleEnabled(store.gapRuleEnabled());
         response.setMinimumGapDays(store.minimumGapDays());
+        response.setPickupCountRuleEnabled(store.pickupCountRuleEnabled());
+        response.setMaximumPickupCount(store.maximumPickupCount());
+        response.setPickupCountWindowDays(store.pickupCountWindowDays());
         response.setCleaningRuleEnabled(store.cleaningRuleEnabled());
         response.setExperienceRuleEnabled(store.experienceRuleEnabled());
         response.setPublicHolidayRuleEnabled(store.publicHolidayRuleEnabled());
