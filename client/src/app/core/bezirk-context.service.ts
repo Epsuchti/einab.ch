@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Router, UrlTree } from '@angular/router';
 import { Observable, finalize, map, of, shareReplay, tap } from 'rxjs';
 
-import { BezirkResponse, EinAbCategory, PublicService } from '../api';
+import { BezirkResponse, EinAbCategory, FairteilerVisitMode, PublicService } from '../api';
 
 @Injectable({ providedIn: 'root' })
 export class BezirkContextService {
@@ -29,11 +29,17 @@ export class BezirkContextService {
 
   private pending: Observable<BezirkResponse[]> | null = null;
 
-  /** Fetches the list again, e.g. after an admin created or disabled a Bezirk. */
+  /** Fetches the list again, e.g. after an admin created or disabled a Bezirk or changed its categories. */
   reloadBezirke(): Observable<BezirkResponse[]> {
     return this.publicApi.getBezirke().pipe(
       map((response) => response.bezirke),
-      tap((bezirke) => this.bezirke.set(bezirke))
+      tap((bezirke) => {
+        this.bezirke.set(bezirke);
+        const selected = bezirke.find((bezirk) => bezirk.slug === this.selectedBezirk()?.slug);
+        if (selected) {
+          this.selectedBezirk.set(selected);
+        }
+      })
     );
   }
 
@@ -57,16 +63,28 @@ export class BezirkContextService {
   }
 
   /**
-   * Categories offered for selection in the given Bezirk. `keep` stays in the list even when disabled, so an
-   * existing EinAb in a since-disabled category can still be shown and saved unchanged.
+   * Categories offered for selection in the given Bezirk. `keep` is the category of an existing EinAb: it stays in the
+   * list even when it was deleted, and as the EinAb has it, so the EinAb can still be shown and saved unchanged.
    */
-  enabledCategories(slug: string | null | undefined, keep?: EinAbCategory | null): EinAbCategory[] {
-    const disabled = this.bezirke().find((entry) => entry.slug === slug)?.disabledCategories ?? [];
-    return Object.values(EinAbCategory).filter((category) => category === keep || !disabled.includes(category));
+  categories(slug: string | null | undefined, keep?: EinAbCategory | null): EinAbCategory[] {
+    const categories = this.bezirke().find((entry) => entry.slug === slug)?.categories ?? [];
+    if (!keep) {
+      return categories;
+    }
+    return categories.some((category) => category.id === keep.id)
+      ? categories.map((category) => category.id === keep.id ? keep : category)
+      : [...categories, keep];
   }
 
-  setDisabledCategories(slug: string, disabledCategories: EinAbCategory[]): void {
-    this.patchBezirk(slug, { disabledCategories });
+  /** Whether EinAbs of this Bezirk can be marked "mit Fairteiler". Otherwise that switch, filter and label are hidden. */
+  visitDuringEinAb(slug: string | null | undefined): boolean {
+    const mode = this.bezirke().find((entry) => entry.slug === slug)?.fairteilerVisitMode;
+    return mode === FairteilerVisitMode.DuringEinab || mode === FairteilerVisitMode.Either;
+  }
+
+  /** Whether the Fairteiler visit can be recorded for an EinAb of this category: not online and not the visit itself. */
+  canRecordVisit(slug: string | null | undefined, category: EinAbCategory | null | undefined): boolean {
+    return this.visitDuringEinAb(slug) && !!category && !category.online && !category.fairteilerVisit;
   }
 
   /** After the Bezirk settings were saved: the menu and the help page offer the info page only when there is one. */

@@ -6,7 +6,6 @@ import ch.it4user.foodsharing.domain.entity.NotificationSubscription;
 import ch.it4user.foodsharing.domain.entity.User;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.domain.enumtype.NotificationChannel;
-import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
 import ch.it4user.foodsharing.repository.EinAbRepository;
 import ch.it4user.foodsharing.repository.NotificationSubscriptionRepository;
 import ch.it4user.foodsharing.repository.SlotRepository;
@@ -14,7 +13,6 @@ import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -33,12 +31,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
-    private static final Set<SlotStatus> ACTIVE_BOOKING_STATUSES =
-            Set.of(SlotStatus.BOOKED, SlotStatus.DONE);
-
     private final NotificationSubscriptionRepository notificationSubscriptionRepository;
     private final EinAbRepository einAbRepository;
     private final SlotRepository slotRepository;
+    private final BezirkCategoryService categoryService;
     private final TokenService tokenService;
     private final FoodsharingMessageService messageService;
     private final EmailService emailService;
@@ -52,6 +48,7 @@ public class NotificationService {
     public NotificationService(NotificationSubscriptionRepository notificationSubscriptionRepository,
                                EinAbRepository einAbRepository,
                                SlotRepository slotRepository,
+                               BezirkCategoryService categoryService,
                                TokenService tokenService,
                                FoodsharingMessageService messageService,
                                EmailService emailService,
@@ -64,6 +61,7 @@ public class NotificationService {
         this.notificationSubscriptionRepository = notificationSubscriptionRepository;
         this.einAbRepository = einAbRepository;
         this.slotRepository = slotRepository;
+        this.categoryService = categoryService;
         this.tokenService = tokenService;
         this.messageService = messageService;
         this.emailService = emailService;
@@ -138,11 +136,12 @@ public class NotificationService {
         if (einAb == null) {
             return;
         }
+        CategoryRules rules = categoryService.rules(einAb.getBezirk());
         for (NotificationSubscription recipient : notificationSubscriptionRepository
                 .findAllByBezirkAndActiveTrueAndUserNotNullOrderByCreatedAtAsc(einAb.getBezirk())) {
             User user = recipient.getUser();
             try {
-                if (!isRelevant(user, einAb)) {
+                if (!isRelevant(user, einAb, rules)) {
                     continue;
                 }
                 LanguageCode language = recipient.getLanguage() == null ? LanguageCode.DE : recipient.getLanguage();
@@ -193,7 +192,7 @@ public class NotificationService {
     }
 
     /** Mirrors the booking rules of {@link PublicService#bookSlot}: only EinAbs the user could book are relevant. */
-    boolean isRelevant(User user, EinAb einAb) {
+    boolean isRelevant(User user, EinAb einAb, CategoryRules rules) {
         if (!user.isActive() || user.isVerified() || user.isCanGiveEinAbs()) {
             return false;
         }
@@ -204,34 +203,8 @@ public class NotificationService {
         if (user.getId().equals(einAb.getTeacher().getId())) {
             return false;
         }
-        if (bezirk.getIgnoredCategories().contains(einAb.getCategory())) {
-            return true;
-        }
-        long activeBookings = slotRepository.countByBookingUserAndStatusInExcludingIgnoredCategories(
-                user, ACTIVE_BOOKING_STATUSES);
-        if (activeBookings >= bezirk.getMaxActiveBookingsPerUser()) {
-            return false;
-        }
-        if (bezirk.isPreventDuplicateTeacherBookings()
-                && slotRepository.existsByBookingUserAndStatusInAndTeacherAndEinAbBezirkExcludingIgnoredCategories(
-                user, ACTIVE_BOOKING_STATUSES, einAb.getTeacher(), bezirk)) {
-            return false;
-        }
-        if (bezirk.isPreventDuplicateCategoryBookings()
-                && slotRepository.existsByBookingUserAndStatusInAndEinAbCategoryAndEinAbBezirk(
-                user, ACTIVE_BOOKING_STATUSES, einAb.getCategory(), bezirk)) {
-            return false;
-        }
-        if (bezirk.isRequireFairteilerVisitByThirdEinAb() && !einAb.isVisitFairteiler()
-                && activeBookings >= bezirk.getMaxActiveBookingsPerUser() - 1
-                && !slotRepository.existsFairteilerVisit(
-                user, ACTIVE_BOOKING_STATUSES)) {
-            return false;
-        }
-        Integer minimumPickupCount = einAb.getMinimumPickupCount();
-        return minimumPickupCount == null
-                || slotRepository.countEinAbsStartingBeforeInBezirkExcludingIgnoredCategories(
-                user, bezirk, einAb.getStartDateTime()) >= minimumPickupCount;
+        CategoryRules.State state = rules.state(slotRepository.findAllCountingBookings(user, bezirk));
+        return state.refusal(einAb, einAb.getTeacher()) == null && state.hasExperienceFor(einAb);
     }
 
     private User requireCurrentUser() {

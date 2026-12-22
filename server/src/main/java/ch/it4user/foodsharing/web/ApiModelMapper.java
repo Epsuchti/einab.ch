@@ -6,12 +6,20 @@ import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.EinAb;
 import ch.it4user.foodsharing.domain.entity.Slot;
 import ch.it4user.foodsharing.domain.entity.User;
+import ch.it4user.foodsharing.service.BezirkCategoryService;
+import ch.it4user.foodsharing.service.CategoryApiMapper;
 import ch.it4user.foodsharing.service.FoodsharingBezirkMessageConnectionService;
 import ch.it4user.foodsharing.domain.entity.NotificationSubscription;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
 import ch.it4user.foodsharing.openapi.model.AdminBookingUserPageResponse;
 import ch.it4user.foodsharing.openapi.model.AdminBookingCancellationResponse;
 import ch.it4user.foodsharing.openapi.model.AdminBookingUserResponse;
+import ch.it4user.foodsharing.openapi.model.CategorySettings;
+import ch.it4user.foodsharing.openapi.model.CategorySettingsCategory;
+import ch.it4user.foodsharing.openapi.model.CategorySettingsGroup;
+import ch.it4user.foodsharing.openapi.model.FairteilerVisitMode;
+import ch.it4user.foodsharing.openapi.model.NewcomerRequirement;
+import ch.it4user.foodsharing.openapi.model.NewcomerRequirementKind;
 import ch.it4user.foodsharing.openapi.model.AdminBezirkResponse;
 import ch.it4user.foodsharing.openapi.model.BezirkInfoResponse;
 import ch.it4user.foodsharing.openapi.model.AdminBezirkSummary;
@@ -87,23 +95,60 @@ public class ApiModelMapper {
         return response;
     }
 
-    /** Expects the Bezirke to be loaded with their disabled categories. */
-    public BezirkListResponse toBezirkListResponse(List<Bezirk> bezirke) {
+    /** With what forms and filters need: the categories offered and how the Fairteiler visit is done. */
+    public BezirkListResponse toBezirkListResponse(
+            List<Bezirk> bezirke, Map<UUID, List<ch.it4user.foodsharing.domain.entity.EinAbCategory>> categories) {
         BezirkListResponse response = new BezirkListResponse();
         response.setBezirke(bezirke.stream().map(bezirk -> {
             BezirkResponse item = toBezirkResponse(bezirk);
-            item.setDisabledCategories(toApiCategories(bezirk.getDisabledCategories()));
+            item.setCategories(CategoryApiMapper.toCategories(categories.getOrDefault(bezirk.getId(), List.of())));
+            item.setFairteilerVisitMode(FairteilerVisitMode.valueOf(bezirk.getFairteilerVisitMode().name()));
             return item;
         }).toList());
         return response;
     }
 
-    private List<ch.it4user.foodsharing.openapi.model.EinAbCategory> toApiCategories(
-            java.util.Collection<ch.it4user.foodsharing.domain.enumtype.EinAbCategory> categories) {
-        return categories.stream()
-                .sorted()
-                .map(category -> ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(category.name()))
-                .toList();
+    public CategorySettings toCategorySettings(BezirkCategoryService.Settings settings) {
+        return new CategorySettings()
+                .revision(settings.revision())
+                .fairteilerVisitMode(FairteilerVisitMode.valueOf(settings.visitMode().name()))
+                .fairteilerVisitCategoryKey(settings.categories().stream()
+                        .filter(category -> settings.visitMode().usesCategory())
+                        .filter(category -> !category.isDeleted() && category.isFairteilerVisit())
+                        .map(category -> category.getId().toString())
+                        .findFirst().orElse(null))
+                .groups(settings.groups().stream().map(group -> new CategorySettingsGroup()
+                        .key(group.getId().toString())
+                        .name(group.getName())
+                        .nameEn(group.getNameEn())
+                        .nameGws(group.getNameGws())
+                        .requiredCount(group.getRequiredCount())).toList())
+                .categories(settings.categories().stream().map(category -> new CategorySettingsCategory()
+                        .key(category.getId().toString())
+                        .groupKey(category.getGroupId() == null ? null : category.getGroupId().toString())
+                        .name(category.getName())
+                        .nameEn(category.getNameEn())
+                        .nameGws(category.getNameGws())
+                        .sameTeacherAllowed(category.isSameTeacherAllowed())
+                        .repeatable(category.isRepeatable())
+                        .online(category.isOnline())
+                        .deleted(category.isDeleted())
+                        .inUse(settings.usedCategoryIds().contains(category.getId()))).toList());
+    }
+
+    public BezirkCategoryService.SettingsInput toCategorySettingsInput(CategorySettings settings) {
+        return new BezirkCategoryService.SettingsInput(
+                settings.getRevision(),
+                ch.it4user.foodsharing.domain.enumtype.FairteilerVisitMode.valueOf(
+                        settings.getFairteilerVisitMode().name()),
+                settings.getFairteilerVisitCategoryKey(),
+                settings.getGroups().stream().map(group -> new BezirkCategoryService.GroupInput(
+                        group.getKey(), group.getName(), group.getNameEn(), group.getNameGws(),
+                        group.getRequiredCount())).toList(),
+                settings.getCategories().stream().map(category -> new BezirkCategoryService.CategoryInput(
+                        category.getKey(), category.getGroupKey(), category.getName(), category.getNameEn(),
+                        category.getNameGws(), category.getSameTeacherAllowed(), category.getRepeatable(),
+                        category.getOnline(), category.getDeleted())).toList());
     }
 
     public AdminBezirkResponse toAdminBezirkResponse(
@@ -119,19 +164,11 @@ public class ApiModelMapper {
         response.setCleaningMinFreeSlots(bezirk.getCleaningMinFreeSlots());
         response.setCleaningNewMemberReminderMonths(bezirk.getCleaningNewMemberReminderMonths());
         response.setShortNoticeDays(bezirk.getShortNoticeDays());
-        response.setPreventDuplicateTeacherBookings(bezirk.isPreventDuplicateTeacherBookings());
-        response.setPreventDuplicateCategoryBookings(bezirk.isPreventDuplicateCategoryBookings());
-        response.setMaxActiveBookingsPerUser(bezirk.getMaxActiveBookingsPerUser());
         response.setPickupEinAbLeadMinutes(bezirk.getPickupEinAbLeadMinutes());
-        response.setRequireFairteilerVisitByThirdEinAb(bezirk.isRequireFairteilerVisitByThirdEinAb());
         response.setUseFoodsharingUserInfoApi(bezirk.isUseFoodsharingUserInfoApi());
         response.setFoodsharingMessagingEmail(messageConnectionStatus.email());
         response.setFoodsharingMessagingConfigured(messageConnectionStatus.configured());
         response.setUserInfoSourceConfigured(userInfoSourceConfigured);
-        response.setIgnoredCategories(bezirk.getIgnoredCategories().stream()
-                .map(category -> ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(category.name()))
-                .toList());
-        response.setDisabledCategories(toApiCategories(bezirk.getDisabledCategories()));
         response.setInfoAvailable(bezirk.hasInfo());
         response.setInfoStepEnabled(bezirk.isInfoStepEnabled());
         response.setInfoStepOnlyUnverified(bezirk.isInfoStepOnlyUnverified());
@@ -259,9 +296,8 @@ public class ApiModelMapper {
                     userResponse.setWaitingForUserUntil(view.waitingUntilByUser().get(user.getId()));
                     userResponse.setFairteilerMissing(view.fairteilerMissingUserIds().contains(user.getId()));
                     userResponse.setCommentMissing(view.commentMissingUserIds().contains(user.getId()));
-                    userResponse.setDuplicateCategories(view.duplicateCategoriesByUser().getOrDefault(user.getId(), Set.of()).stream()
-                            .map(category -> ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(category.name()))
-                            .toList());
+                    userResponse.setDuplicateCategories(CategoryApiMapper.toCategories(
+                            view.duplicateCategoriesByUser().getOrDefault(user.getId(), List.of())));
                     userResponse.setDuplicateTeachers(view.duplicateTeachersByUser().getOrDefault(user.getId(), List.of()));
                     return userResponse;
                 })
@@ -289,7 +325,7 @@ public class ApiModelMapper {
     public AdminBookingCancellationResponse toAdminBookingCancellationResponse(BookingCancellation cancellation) {
         AdminBookingCancellationResponse response = new AdminBookingCancellationResponse();
         response.setId(cancellation.getId());
-        response.setCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(cancellation.getCategory().name()));
+        response.setCategory(CategoryApiMapper.toCategory(cancellation.getCategory()));
         response.setStartDateTime(toOffsetDateTime(cancellation.getEinAbStartDateTime()));
         response.setLocation(cancellation.getLocation());
         response.setVisitFairteiler(cancellation.isVisitFairteiler());
@@ -316,7 +352,7 @@ public class ApiModelMapper {
         AvailableSlotResponse response = new AvailableSlotResponse();
         response.setSlotId(slot.getId());
         response.setBezirk(toBezirkResponse(slot.getEinAb().getBezirk()));
-        response.setCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(slot.getEinAb().getCategory().name()));
+        response.setCategory(CategoryApiMapper.toCategory(slot.getEinAb()));
         response.setStartDateTime(toOffsetDateTime(slot.getEinAb().getStartDateTime()));
         response.setLocation(slot.getEinAb().getPublicLocation());
         response.setPublicLocation(slot.getEinAb().getPublicLocation());
@@ -353,7 +389,7 @@ public class ApiModelMapper {
         response.setSlotId(slot.getId());
         response.setEinAbId(slot.getEinAb().getId());
         response.setBezirk(toBezirkResponse(slot.getEinAb().getBezirk()));
-        response.setCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(slot.getEinAb().getCategory().name()));
+        response.setCategory(CategoryApiMapper.toCategory(slot.getEinAb()));
         response.setStartDateTime(toOffsetDateTime(slot.getEinAb().getStartDateTime()));
         response.setLocation(slot.getEinAb().getLocation());
         response.setPublicLocation(slot.getEinAb().getPublicLocation());
@@ -405,7 +441,7 @@ public class ApiModelMapper {
         EinAbResponse response = new EinAbResponse();
         response.setId(einAb.getId());
         response.setBezirk(toBezirkResponse(einAb.getBezirk()));
-        response.setCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(einAb.getCategory().name()));
+        response.setCategory(CategoryApiMapper.toCategory(einAb));
         response.setStartDateTime(toOffsetDateTime(einAb.getStartDateTime()));
         response.setLocation(einAb.getLocation());
         response.setPublicLocation(einAb.getPublicLocation());
@@ -482,7 +518,9 @@ public class ApiModelMapper {
         if (comment.getSlot() != null && org.hibernate.Hibernate.isInitialized(comment.getSlot())
                 && org.hibernate.Hibernate.isInitialized(comment.getSlot().getEinAb())) {
             response.setEinAbStartDateTime(toOffsetDateTime(comment.getSlot().getEinAb().getStartDateTime()));
-            response.setEinAbCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.fromValue(comment.getSlot().getEinAb().getCategory().name()));
+            if (org.hibernate.Hibernate.isInitialized(comment.getSlot().getEinAb().getCategory())) {
+                response.setEinAbCategory(CategoryApiMapper.toCategory(comment.getSlot().getEinAb()));
+            }
         }
         return response;
     }
@@ -650,12 +688,18 @@ public class ApiModelMapper {
         response.setVerified(progress.user().isVerified());
         response.setStage(NewcomerStage.valueOf(progress.stage().name()));
         response.setNextStep(NewcomerNextStep.valueOf(progress.nextStep().name()));
-        response.setDoneCategories(progress.doneCategories().stream()
-                .map(category -> ch.it4user.foodsharing.openapi.model.EinAbCategory.valueOf(category.name()))
-                .toList());
-        response.setBookableCategories(progress.bookableCategories().stream()
-                .map(category -> ch.it4user.foodsharing.openapi.model.EinAbCategory.valueOf(category.name()))
-                .toList());
+        response.setDoneCategories(CategoryApiMapper.toCategories(progress.doneCategories()));
+        response.setBookableCategories(CategoryApiMapper.toCategories(progress.bookableCategories()));
+        response.setFairteilerVisitMode(FairteilerVisitMode.valueOf(progress.visitMode().name()));
+        response.setRequirements(progress.requirements().stream().map(line -> new NewcomerRequirement()
+                .kind(NewcomerRequirementKind.valueOf(line.all().kind().name()))
+                .group(line.all().group() == null ? null : CategoryApiMapper.toGroupName(line.all().group()))
+                .category(line.all().category() == null ? null : CategoryApiMapper.toCategory(line.all().category()))
+                .requiredCount(line.all().required())
+                .doneCount(line.done())
+                .bookedCount(line.all().fulfilled() - line.done())
+                .usedCategories(CategoryApiMapper.toCategories(line.all().fulfilledCategories()))
+                .openCategories(CategoryApiMapper.toCategories(line.all().openCategories()))).toList());
         return response;
     }
 
@@ -678,8 +722,7 @@ public class ApiModelMapper {
         response.setNeeds(funnel.needs().stream().map(need -> {
             NewcomerNeed item = new NewcomerNeed();
             item.setKind(NewcomerNeedKind.valueOf(need.kind().name()));
-            item.setCategory(need.category() == null ? null
-                    : ch.it4user.foodsharing.openapi.model.EinAbCategory.valueOf(need.category().name()));
+            item.setCategory(need.category() == null ? null : CategoryApiMapper.toCategory(need.category()));
             item.setNewcomers(need.newcomers());
             item.setWithoutPlace(need.withoutPlace());
             item.setUnblocks(need.unblocks());
@@ -708,7 +751,7 @@ public class ApiModelMapper {
         }).toList());
         response.setGaps(funnel.gaps().stream().map(gap -> {
             NewcomerGap item = new NewcomerGap();
-            item.setCategory(ch.it4user.foodsharing.openapi.model.EinAbCategory.valueOf(gap.category().name()));
+            item.setCategory(CategoryApiMapper.toCategory(gap.category()));
             item.setWithFairteiler(gap.withFairteiler());
             item.setStudents(gap.students());
             item.setOpenSlots(gap.openSlots());

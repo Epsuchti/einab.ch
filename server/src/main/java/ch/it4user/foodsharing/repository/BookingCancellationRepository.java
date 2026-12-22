@@ -11,9 +11,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BookingCancellationRepository extends JpaRepository<BookingCancellation, UUID> {
 
-    @EntityGraph(attributePaths = {"bookingUser"})
+    @EntityGraph(attributePaths = {"bookingUser", "category"})
     List<BookingCancellation> findAllByBookingUserInOrderByCancelledAtDesc(Collection<User> bookingUsers);
 
-    @EntityGraph(attributePaths = {"bookingUser"})
+    @EntityGraph(attributePaths = {"bookingUser", "category"})
     List<BookingCancellation> findAllByBookingUserInAndBezirkOrderByCancelledAtDesc(Collection<User> bookingUsers, Bezirk bezirk);
 }

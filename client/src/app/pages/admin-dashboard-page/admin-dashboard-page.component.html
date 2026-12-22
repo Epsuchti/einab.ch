@@ -251,11 +251,14 @@
                     </h4>
                   </header>
                   @if (einAbRows(user).length) {
+                    @let withVisit = showsVisitColumn(user);
                     <p-table [value]="einAbRows(user)" [paginator]="true" [alwaysShowPaginator]="false" [rows]="5" styleClass="admin-user-pickups-table">
                       <ng-template pTemplate="header">
                         <tr>
                           <th>{{ i18n.t('slots.category') }}</th>
-                          <th>{{ i18n.t('common.visitFairteiler') }}</th>
+                          @if (withVisit) {
+                            <th>{{ i18n.t('common.visitFairteiler') }}</th>
+                          }
                           <th>{{ i18n.t('slots.date') }}</th>
                           <th>{{ i18n.t('common.location') }}</th>
                           <th>{{ i18n.t('slots.teacher') }}</th>
@@ -269,6 +272,7 @@
                         @let comments = slotComments(user, booking.slotId);
                         <tr class="admin-user-slot-row" [class.admin-user-slot-row--with-notes]="reasons.length || comments.length">
                           <td>{{ i18n.categoryLabel(booking.category) }}</td>
+                          @if (withVisit) {
                           <td class="admin-user-slot-visit">
                             @if (canEditFairteilerVisit(booking)) {
                               <app-fairteiler-visit-toggle
@@ -277,7 +281,7 @@
                                 [busy]="!!fairteilerVisitSaving()[booking.slotId]"
                                 (toggled)="setFairteilerVisit(booking, $event)"
                               />
-                            } @else if (booking.visitFairteiler) {
+                            } @else if (booking.fairteilerVisited) {
                               <p-tag
                                 severity="info"
                                 icon="pi pi-check"
@@ -287,6 +291,7 @@
                               <span class="admin-user-slot-visit__none">-</span>
                             }
                           </td>
+                          }
                           <td class="nowrap">{{ booking.startDateTime | zurichDateTime }}</td>
                           <td>{{ booking.location ?? '-' }}</td>
                           <td class="nowrap">{{ booking.teacherName }}@if (booking.teacherFoodsharingId) { <app-copy-id-button [value]="booking.teacherFoodsharingId" /> }</td>
@@ -347,7 +352,7 @@
                         </tr>
                         @if (reasons.length || comments.length) {
                           <tr class="admin-user-slot-notes">
-                            <td colspan="7">
+                            <td [attr.colspan]="withVisit ? 7 : 6">
                               <div class="admin-user-slot-notes__body">
                                 @for (reason of reasons; track reason.id) {
                                   <p class="admin-not-counted-reason"><strong><i class="pi pi-ban" aria-hidden="true"></i> {{ i18n.t('admin.notCountedReasonLabel') }}</strong><span>{{ reason.comment }}</span></p>
@@ -362,6 +367,7 @@
                         } @else if (row.cancellation; as cancellation) {
                         <tr class="admin-user-slot-row admin-user-slot-row--with-notes admin-user-slot--self-cancelled">
                           <td>{{ i18n.categoryLabel(cancellation.category) }}</td>
+                          @if (withVisit) {
                           <td class="admin-user-slot-visit">
                             @if (cancellation.visitFairteiler) {
                               <p-tag severity="info" icon="pi pi-check" [value]="i18n.t('common.visitFairteiler')"></p-tag>
@@ -369,6 +375,7 @@
                               <span class="admin-user-slot-visit__none">-</span>
                             }
                           </td>
+                          }
                           <td class="nowrap">{{ cancellation.startDateTime | zurichDateTime }}</td>
                           <td>{{ cancellation.location ?? '-' }}</td>
                           <td class="nowrap">{{ cancellation.teacherName ?? '-' }}@if (cancellation.teacherFoodsharingId) { <app-copy-id-button [value]="cancellation.teacherFoodsharingId" /> }</td>
@@ -381,7 +388,7 @@
                           <td></td>
                         </tr>
                         <tr class="admin-user-slot-notes admin-user-slot--self-cancelled">
-                          <td colspan="7">
+                          <td [attr.colspan]="withVisit ? 7 : 6">
                             <div class="admin-user-slot-notes__body">
                               <p class="admin-user-cancellation__reason">{{ cancellation.reason }}</p>
                               <small class="admin-user-cancellation__meta">{{ i18n.t('admin.cancelledAt') }} {{ cancellation.cancelledAt | zurichDateTime }} · {{ cancellationLeadTime(cancellation) }}</small>
@@ -520,7 +527,7 @@
                         <article class="admin-user-slot-card">
                           <div class="admin-user-slot-card__header">
                             <strong>{{ i18n.categoryLabel(booking.category) }}</strong>
-                            @if (booking.visitFairteiler && !canEditFairteilerVisit(booking)) {
+                            @if (booking.fairteilerVisited && !canEditFairteilerVisit(booking)) {
                               <p-tag
                                 severity="info"
                                 icon="pi pi-check"
@@ -850,7 +857,7 @@
       <app-past-einab-form
         mode="admin"
         [bezirkSlug]="currentBezirkSlug()"
-        [categories]="categoryOptions()"
+        [categories]="categories()"
         [searchUsers]="searchMigrationUsers"
         [giverName]="currentAdminName()"
         [giverFoodsharingId]="currentAdminFoodsharingId()"
@@ -1021,79 +1028,7 @@
         </fieldset>
 
         <fieldset class="admin-settings-group">
-          <legend><i class="pi pi-tags" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.categories') }}</legend>
-          <div class="admin-settings-group__field">
-            <span class="admin-settings-group__label">{{ i18n.t('admin.enabledCategories') }}</span>
-            <div class="admin-category-settings__list" role="group" [attr.aria-label]="i18n.t('admin.enabledCategories')">
-              @for (option of allCategoryOptions; track option.value) {
-                <label class="admin-booking-settings__toggle">
-                  <p-checkbox
-                    [binary]="true"
-                    [ngModel]="!disabledCategories().includes(option.value)"
-                    (onChange)="toggleEnabledCategory(option.value, $event.checked)"
-                  >
-                  </p-checkbox>
-                  <span>{{ option.label }}</span>
-                </label>
-              }
-            </div>
-          </div>
-          <small>{{ i18n.t('admin.enabledCategoriesHint') }}</small>
-          <label>
-            {{ i18n.t('admin.ignoredCategories') }}
-            <p-multiselect
-              [options]="categoryOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="ignoredCategories()"
-              (ngModelChange)="ignoredCategories.set($event)"
-              [placeholder]="i18n.t('admin.selectCategories')"
-              appendTo="body"
-            >
-            </p-multiselect>
-          </label>
-        </fieldset>
-
-        <fieldset class="admin-settings-group">
           <legend><i class="pi pi-calendar" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.bookings') }}</legend>
-          <label class="admin-booking-settings__toggle">
-            <p-checkbox
-              [binary]="true"
-              [ngModel]="preventDuplicateTeacherBookings()"
-              (onChange)="preventDuplicateTeacherBookings.set($event.checked)"
-            >
-            </p-checkbox>
-            <span>{{ i18n.t('admin.preventDuplicateTeacherBookings') }}</span>
-          </label>
-          <label class="admin-booking-settings__toggle">
-            <p-checkbox
-              [binary]="true"
-              [ngModel]="preventDuplicateCategoryBookings()"
-              (onChange)="preventDuplicateCategoryBookings.set($event.checked)"
-            >
-            </p-checkbox>
-            <span>{{ i18n.t('admin.preventDuplicateCategoryBookings') }}</span>
-          </label>
-          <label class="admin-booking-settings__toggle">
-            <p-checkbox
-              [binary]="true"
-              [ngModel]="requireFairteilerVisitByThirdEinAb()"
-              (onChange)="requireFairteilerVisitByThirdEinAb.set($event.checked)"
-            >
-            </p-checkbox>
-            <span>{{ i18n.t('admin.requireFairteilerVisitByThirdEinAb') }}</span>
-          </label>
-          <label>
-            {{ i18n.t('admin.maxActiveBookingsPerUser') }}
-            <p-inputNumber
-              [ngModel]="maxActiveBookingsPerUser()"
-              (ngModelChange)="maxActiveBookingsPerUser.set($event)"
-              [useGrouping]="false"
-              [min]="1"
-            >
-            </p-inputNumber>
-          </label>
-          <small>{{ i18n.t('admin.maxActiveBookingsPerUserHint') }}</small>
           <label>
             {{ i18n.t('admin.pickupEinAbLeadMinutes') }}
             <p-inputNumber
@@ -1127,6 +1062,15 @@
           <button pButton type="button" icon="pi pi-save" [label]="i18n.t('admin.saveRules')" [loading]="settingsSaving()" (click)="saveBezirkSettings()"></button>
         </div>
       </div>
+      }
+    </p-card>
+    <h2 class="admin-section-title"><i class="pi pi-tags title-icon" aria-hidden="true"></i>{{ i18n.t('categorySettings.title') }}</h2>
+    <p-card class="page-card--flat" styleClass="admin-settings-card">
+      <!-- Loaded with the tab, so everyone else does not download the settings page. -->
+      @defer (on immediate) {
+        <app-category-settings [bezirkSlug]="bezirkContext.currentSlug()" />
+      } @placeholder {
+        <app-skeleton shape="block" height="12rem" />
       }
     </p-card>
     <h2 class="admin-section-title"><i class="pi pi-map-marker title-icon" aria-hidden="true"></i>{{ i18n.t('admin.bezirkInfo.title') }}</h2>

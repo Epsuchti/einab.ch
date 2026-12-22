@@ -2,9 +2,9 @@ package ch.it4user.foodsharing.service;
 
 import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.EinAb;
+import ch.it4user.foodsharing.domain.entity.EinAbCategory;
 import ch.it4user.foodsharing.domain.entity.Slot;
 import ch.it4user.foodsharing.domain.entity.User;
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
 import ch.it4user.foodsharing.openapi.model.AuthResponse;
@@ -68,6 +68,7 @@ public class DemoLoginService {
     private final BezirkRepository bezirkRepository;
     private final EinAbRepository einAbRepository;
     private final SlotRepository slotRepository;
+    private final BezirkCategoryService categoryService;
     private final TransactionTemplate transactionTemplate;
     private final Map<String, Deque<Instant>> createdAccountsByIp = new ConcurrentHashMap<>();
 
@@ -78,6 +79,7 @@ public class DemoLoginService {
                             BezirkRepository bezirkRepository,
                             EinAbRepository einAbRepository,
                             SlotRepository slotRepository,
+                            BezirkCategoryService categoryService,
                             TransactionTemplate transactionTemplate) {
         this.config = appProperties.getAuth().getDemoLogin();
         this.authService = authService;
@@ -85,6 +87,7 @@ public class DemoLoginService {
         this.bezirkRepository = bezirkRepository;
         this.einAbRepository = einAbRepository;
         this.slotRepository = slotRepository;
+        this.categoryService = categoryService;
         this.transactionTemplate = transactionTemplate;
         this.enabled = checkEnabled(config, environment, appProperties.getOutbound().isRestricted());
     }
@@ -231,14 +234,13 @@ public class DemoLoginService {
         return userRepository.save(user);
     }
 
-    private static EinAbCategory demoCategory(Bezirk bezirk) {
-        for (EinAbCategory candidate : List.of(EinAbCategory.SUPERMARKET, EinAbCategory.BAKERY, EinAbCategory.MARKET,
-                EinAbCategory.TAKEOUT, EinAbCategory.RESTAURANT)) {
-            if (!bezirk.getDisabledCategories().contains(candidate)) {
-                return candidate;
-            }
-        }
-        return null;
+    /** The first category that takes place in a store. */
+    private EinAbCategory demoCategory(Bezirk bezirk) {
+        CategoryRules rules = categoryService.rules(bezirk);
+        return rules.activeCategories().stream()
+                .filter(category -> !category.isOnline() && !rules.isVisitCategory(category))
+                .findFirst()
+                .orElse(null);
     }
 
     /**

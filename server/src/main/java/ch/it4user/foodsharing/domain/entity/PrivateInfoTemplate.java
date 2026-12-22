@@ -1,10 +1,7 @@
 package ch.it4user.foodsharing.domain.entity;
 
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -17,7 +14,7 @@ import lombok.Setter;
 
 /**
  * A teacher's saved "Infos für Teilnehmende". There is one template per store (keyed by the normalized store name).
- * Category templates (store name null, key "category:CATEGORY") are kept for online EinAbs, which have no store,
+ * Category templates (store name null, key "category:<category id>") are kept for online EinAbs, which have no store,
  * and as the fallback for stores that have no template of their own yet.
  */
 @Entity
@@ -36,8 +33,8 @@ public class PrivateInfoTemplate extends BaseEntity {
     private User teacher;
 
     /** For a store template, the category of the EinAb it was last saved from. */
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 32)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
     private EinAbCategory category;
 
     /** The store name as the teacher last typed it; null for a category template. */
@@ -67,6 +64,6 @@ public class PrivateInfoTemplate extends BaseEntity {
     }
 
     public static String categoryKeyFor(EinAbCategory category) {
-        return CATEGORY_KEY_PREFIX + category.name();
+        return CATEGORY_KEY_PREFIX + category.getId();
     }
 }

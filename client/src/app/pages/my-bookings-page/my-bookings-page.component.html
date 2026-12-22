@@ -130,10 +130,13 @@
                       <span class="booking-fact__value">{{ booking.publicLocation }}</span>
                     </div>
                   }
-                  <div class="booking-fact">
-                    <span class="booking-fact__label"><i class="pi pi-box" aria-hidden="true"></i>{{ i18n.t('common.visitFairteiler') }}</span>
-                    <span class="booking-fact__value">{{ booking.visitFairteiler ? i18n.t('common.yes') : i18n.t('common.no') }}</span>
-                  </div>
+                  @let hasVisit = booking.visitFairteiler || booking.category.fairteilerVisit;
+                  @if (hasVisit || bezirkContext.canRecordVisit(booking.bezirk.slug, booking.category)) {
+                    <div class="booking-fact">
+                      <span class="booking-fact__label"><i class="pi pi-box" aria-hidden="true"></i>{{ i18n.t('common.visitFairteiler') }}</span>
+                      <span class="booking-fact__value">{{ hasVisit ? i18n.t('common.yes') : i18n.t('common.no') }}</span>
+                    </div>
+                  }
                 </div>
 
                 @if (booking.privateInfo) {

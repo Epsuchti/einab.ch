@@ -19,9 +19,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +36,7 @@ public class BezirkService {
     private final UserRepository userRepository;
     private final EinAbRepository einAbRepository;
     private final SlotRepository slotRepository;
+    private final BezirkCategoryService categoryService;
 
     public BezirkService(BezirkRepository bezirkRepository,
                          FoodsharingStoreAutomationRepository storeAutomationRepository,
@@ -45,7 +44,9 @@ public class BezirkService {
                          FoodsharingClient foodsharingClient,
                          UserRepository userRepository,
                          EinAbRepository einAbRepository,
-                         SlotRepository slotRepository) {
+                         SlotRepository slotRepository,
+                         BezirkCategoryService categoryService) {
+        this.categoryService = categoryService;
         this.userRepository = userRepository;
         this.einAbRepository = einAbRepository;
         this.slotRepository = slotRepository;
@@ -61,26 +62,11 @@ public class BezirkService {
     }
 
     @Transactional(readOnly = true)
-    public List<Bezirk> findAllActiveWithDisabledCategories() {
-        return bezirkRepository.findWithDisabledCategoriesByActiveTrueOrderBySortOrderAscNameAsc();
-    }
-
-    /**
-     * Rejects categories the Bezirk has disabled. Existing EinAbs may keep such a category, so callers pass the
-     * current category to allow saving them unchanged.
-     */
-    public void requireEnabledCategory(Bezirk bezirk, EinAbCategory category, EinAbCategory currentCategory) {
-        if (category != currentCategory && bezirk.getDisabledCategories().contains(category)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.CATEGORY_DISABLED);
-        }
-    }
-
-    @Transactional(readOnly = true)
     public Bezirk requireActive(String slug) {
         if (slug == null || slug.isBlank()) {
             throw new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.BEZIRK_NOT_FOUND);
         }
-        return bezirkRepository.findWithIgnoredCategoriesBySlugAndActiveTrue(slug.trim().toLowerCase(Locale.ROOT))
+        return bezirkRepository.findBySlugAndActiveTrue(slug.trim().toLowerCase(Locale.ROOT))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.BEZIRK_NOT_FOUND));
     }
 
@@ -89,7 +75,7 @@ public class BezirkService {
         return bezirkRepository.findAllByOrderByActiveDescSortOrderAscNameAsc();
     }
 
-    /** New Bezirke start with the default booking rules and are listed after the existing ones. */
+    /** New Bezirke start with the standard categories and are listed after the existing ones. */
     @Transactional
     public Bezirk create(String name, String slug) {
         String normalizedName = name == null ? "" : name.trim();
@@ -113,7 +99,9 @@ public class BezirkService {
                 .map(last -> last.getSortOrder() + 1)
                 .orElse(0));
         bezirk.setActive(true);
-        return bezirkRepository.save(bezirk);
+        Bezirk saved = bezirkRepository.save(bezirk);
+        categoryService.createStandardCategories(saved);
+        return saved;
     }
 
     /** At most this many people and EinAbs are listed in the warning before disabling a Bezirk. */
@@ -182,13 +170,7 @@ public class BezirkService {
                                  Integer cleaningMinFreeSlots,
                                  Integer cleaningNewMemberReminderMonths,
                                  Integer shortNoticeDays,
-                                 Boolean preventDuplicateTeacherBookings,
-                                 Boolean preventDuplicateCategoryBookings,
-                                 Integer maxActiveBookingsPerUser,
                                  Integer pickupEinAbLeadMinutes,
-                                 Boolean requireFairteilerVisitByThirdEinAb,
-                                 Set<EinAbCategory> ignoredCategories,
-                                 Set<EinAbCategory> disabledCategories,
                                  Boolean useFoodsharingUserInfoApi,
                                  String foodsharingMessagingEmail,
                                  String foodsharingMessagingPassword,
@@ -222,10 +204,6 @@ public class BezirkService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Days before the pickup without rules must be between 0 and 30."));
         }
-        if (maxActiveBookingsPerUser != null && maxActiveBookingsPerUser < 1) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
-                    List.of("Maximum active bookings per user must be positive."));
-        }
         if (pickupEinAbLeadMinutes != null && (pickupEinAbLeadMinutes < 0 || pickupEinAbLeadMinutes > 120)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.VALIDATION_FAILED,
                     List.of("Minutes before the pickup must be between 0 and 120."));
@@ -256,29 +234,11 @@ public class BezirkService {
         if (shortNoticeDays != null) {
             bezirk.setShortNoticeDays(shortNoticeDays);
         }
-        if (preventDuplicateTeacherBookings != null) {
-            bezirk.setPreventDuplicateTeacherBookings(preventDuplicateTeacherBookings);
-        }
-        if (preventDuplicateCategoryBookings != null) {
-            bezirk.setPreventDuplicateCategoryBookings(preventDuplicateCategoryBookings);
-        }
-        if (maxActiveBookingsPerUser != null) {
-            bezirk.setMaxActiveBookingsPerUser(maxActiveBookingsPerUser);
-        }
         if (pickupEinAbLeadMinutes != null) {
             bezirk.setPickupEinAbLeadMinutes(pickupEinAbLeadMinutes);
         }
-        if (requireFairteilerVisitByThirdEinAb != null) {
-            bezirk.setRequireFairteilerVisitByThirdEinAb(requireFairteilerVisitByThirdEinAb);
-        }
         if (useFoodsharingUserInfoApi != null) {
             bezirk.setUseFoodsharingUserInfoApi(useFoodsharingUserInfoApi);
-        }
-        if (ignoredCategories != null) {
-            bezirk.setIgnoredCategories(ignoredCategories);
-        }
-        if (disabledCategories != null) {
-            bezirk.setDisabledCategories(disabledCategories);
         }
         if (infoMarkdown != null) {
             bezirk.setInfoMarkdown(infoMarkdown.isBlank() ? null : infoMarkdown);

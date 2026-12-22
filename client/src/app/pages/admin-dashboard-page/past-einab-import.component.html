@@ -82,7 +82,7 @@
               <h4>{{ i18n.t('import.mappings.categories') }}</h4>
               <ul>
                 @for (mapping of data.categoryMappings; track mapping.from) {
-                  <li>{{ mapping.from }} <i class="pi pi-arrow-right" aria-hidden="true"></i> {{ i18n.categoryLabel(mapping.to) }} ({{ mapping.count }})</li>
+                  <li>{{ mapping.from }} <i class="pi pi-arrow-right" aria-hidden="true"></i> {{ mapping.to }} ({{ mapping.count }})</li>
                 }
               </ul>
             }

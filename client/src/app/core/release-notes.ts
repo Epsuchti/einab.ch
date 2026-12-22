@@ -19,6 +19,36 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '103',
+    createdAt: '2026-12-22T16:20:00+01:00',
+    changes: {
+      de: [
+        'Jeder Bezirk hat jetzt eigene EinAb-Kategorien. Admins können in den Bezirk-Einstellungen Kategorien hinzufügen, umbenennen, verschieben, löschen und wiederherstellen.',
+        'Kategorien lassen sich in Gruppen zusammenfassen, zum Beispiel «3 EinAbs aus dieser Gruppe». Kategorien ohne Gruppe sind Pflicht für alle.',
+        'Pro Kategorie ist einstellbar, ob die gleiche EinAb-Geber:in erlaubt ist, ob sie mehrfach buchbar ist und ob sie online stattfindet.',
+        'Der Fairteiler-Besuch kann nicht verlangt, während einer EinAb oder als eigene Kategorie gemacht werden. Wird er separat gemacht, kommt er zu den anderen EinAbs dazu.',
+        'Neulinge sehen unter «Meine Buchungen» genau, was ihnen noch fehlt und woraus sie wählen können.',
+        'EinAbs in gelöschten Kategorien zählen weiter. Wer den Bezirk wechselt, beginnt mit den EinAbs von vorne.'
+      ],
+      en: [
+        'Every district now has its own EinAb categories. Admins can add, rename, move, delete and restore categories in the district settings.',
+        'Categories can be combined into groups, for example «3 EinAbs from this group». Categories without a group are mandatory for everyone.',
+        'For each category you can set whether the same EinAb giver is allowed, whether it can be booked repeatedly and whether it takes place online.',
+        'The Fairteiler visit can be not required, done during an EinAb or be a category of its own. A separate visit is added to the other EinAbs.',
+        'Under «My bookings» newcomers see exactly what they still need and what they can choose from.',
+        'EinAbs in deleted categories keep counting. Anyone who changes district starts again with the EinAbs.'
+      ],
+      gws: [
+        'Jede Bezirk het jetzt eigeni EinAb-Kategorie. Admins chönd i de Bezirk-Iistellige Kategorie dezuetue, umbenänne, verschiebe, lösche und wiederherstelle.',
+        'Kategorie cha me i Gruppe zämefasse, zum Biispil «3 EinAbs us dere Gruppe». Kategorie ohni Gruppe sind Pflicht für alli.',
+        'Pro Kategorie cha me iistelle, öb di gliich EinAb-Geber:in erlaubt isch, öb si mehrfach buechbar isch und öb si online stattfindet.',
+        'De Fairteiler-Bsuech cha nöd verlangt sii, während ere EinAb oder als eigeni Kategorie gmacht werde. Wird er separat gmacht, chunnt er zu de andere EinAbs dezue.',
+        'Neuling gsehnd bi «Mini Buechige» genau, was ihne no fehlt und us was si chönd wähle.',
+        'EinAbs i glöschte Kategorie zelled wiiter. Wer de Bezirk wächslet, fangt mit de EinAbs vo vorne aa.'
+      ]
+    }
+  },
+  {
     version: '102',
     createdAt: '2026-12-22T16:07:00+01:00',
     changes: {

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Observable, Subject, catchError, debounceTime, finalize, of, switchMap, tap } from 'rxjs';
 
 import { AdminService, EinAbCategory, TeacherAssignmentOption, TeacherEinAbResponse, TeacherService } from '../../api';
+import { BezirkContextService } from '../../core/bezirk-context.service';
 import { ErrorNotifierService } from '../../core/error-notifier.service';
 import { I18nService } from '../../core/i18n.service';
 import { scrollToFirstInvalidField } from '../../core/reveal-invalid-controls';
@@ -44,7 +45,7 @@ const MIN_SEARCH_LENGTH = 2;
 export class PastEinAbFormComponent {
   readonly mode = input.required<'admin' | 'teacher'>();
   readonly bezirkSlug = input.required<string>();
-  readonly categories = input.required<{ label: string; value: EinAbCategory }[]>();
+  readonly categories = input.required<EinAbCategory[]>();
   readonly searchUsers = input.required<PastEinAbUserSearch>();
   /** True while the list the search runs on is still loading (admin). */
   readonly usersLoading = input(false);
@@ -61,7 +62,9 @@ export class PastEinAbFormComponent {
   protected readonly person = signal<PastEinAbPerson | null>(null);
   protected readonly date = signal('');
   protected readonly time = signal('12:00');
-  protected readonly category = signal<EinAbCategory | null>(null);
+  protected readonly categoryId = signal<string | null>(null);
+  protected readonly category = computed(() => this.categories().find((category) => category.id === this.categoryId()) ?? null);
+  protected readonly categoryOptions = computed(() => this.categories().map((category) => ({ label: this.i18n.categoryLabel(category), value: category.id })));
   protected readonly businessName = signal('');
   protected readonly visitFairteiler = signal(false);
   protected readonly comment = signal('');
@@ -90,7 +93,9 @@ export class PastEinAbFormComponent {
   protected readonly dateValue = computed(() => parseDay(this.date()));
   protected readonly maxDateValue = parseDay(this.maxDate);
   protected readonly minDateValue = computed(() => parseDay(this.minDate()));
-  protected readonly isOnline = computed(() => this.category() === EinAbCategory.Online);
+  /** "Fairteiler-Besuch war dabei" is only asked where an EinAb of this category can include the visit. */
+  protected readonly canHaveVisit = computed(() => this.bezirkContext.visitDuringEinAb(this.bezirkSlug())
+    && !this.category()?.online && !this.category()?.fairteilerVisit);
   protected readonly start = computed(() => {
     const value = this.date() ? new Date(`${this.date()}T${this.time() || '12:00'}:00`) : null;
     return value && !Number.isNaN(value.getTime()) ? value : null;
@@ -122,6 +127,7 @@ export class PastEinAbFormComponent {
     return [this.person()?.name ?? this.i18n.t('pastEinAb.choosePerson'), when, where].join(' · ');
   });
 
+  private readonly bezirkContext = inject(BezirkContextService);
   private readonly adminApi = inject(AdminService);
   private readonly teacherApi = inject(TeacherService);
   private readonly messageService = inject(MessageService);
@@ -156,14 +162,6 @@ export class PastEinAbFormComponent {
         error: (error) => this.errorNotifier.notify(error)
       });
       onCleanup(() => subscription.unsubscribe());
-    });
-    // The category starts empty and must be chosen. A category the Bezirk has switched off is cleared again.
-    effect(() => {
-      const enabled = this.categories().map((option) => option.value);
-      const current = this.category();
-      if (current && enabled.length && !enabled.includes(current)) {
-        this.category.set(null);
-      }
     });
   }
 
@@ -215,10 +213,10 @@ export class PastEinAbFormComponent {
       bezirkSlug: this.bezirkSlug(),
       bookingUserId: person.id,
       createHistoricalEinAbRequest: {
-        category,
+        categoryId: category.id,
         startDateTime: start.toISOString(),
         businessName: this.businessName().trim(),
-        visitFairteiler: !this.isOnline() && this.visitFairteiler(),
+        visitFairteiler: this.canHaveVisit() && this.visitFairteiler(),
         comment: this.comment().trim()
       }
     };

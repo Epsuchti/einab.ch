@@ -2,8 +2,8 @@ package ch.it4user.foodsharing.repository;
 
 import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.EinAb;
+import ch.it4user.foodsharing.domain.entity.EinAbCategory;
 import ch.it4user.foodsharing.domain.entity.User;
-import ch.it4user.foodsharing.domain.enumtype.EinAbCategory;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
 import java.util.Collection;
 import java.util.List;
@@ -18,17 +18,17 @@ import org.springframework.data.repository.query.Param;
 
 public interface EinAbRepository extends JpaRepository<EinAb, UUID> {
 
-    @EntityGraph(attributePaths = {"bezirk", "teacher", "teacher.bezirk"})
+    @EntityGraph(attributePaths = {"bezirk", "category", "teacher", "teacher.bezirk"})
     java.util.Optional<EinAb> findWithTeacherById(UUID id);
 
-    @EntityGraph(attributePaths = {"bezirk", "teacher", "teacher.bezirk"})
+    @EntityGraph(attributePaths = {"bezirk", "category", "teacher", "teacher.bezirk"})
     java.util.Optional<EinAb> findWithTeacherByIdAndBezirk(UUID id, Bezirk bezirk);
 
     @Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-    @EntityGraph(attributePaths = {"bezirk", "teacher", "teacher.bezirk"})
+    @EntityGraph(attributePaths = {"bezirk", "category", "teacher", "teacher.bezirk"})
     java.util.Optional<EinAb> findWithTeacherForUpdateByIdAndBezirk(UUID id, Bezirk bezirk);
 
-    @EntityGraph(attributePaths = {"bezirk", "teacher", "teacher.bezirk"})
+    @EntityGraph(attributePaths = {"bezirk", "category", "teacher", "teacher.bezirk"})
     @Query("""
         select e from EinAb e
         where e.teacher = :teacher
@@ -44,7 +44,7 @@ public interface EinAbRepository extends JpaRepository<EinAb, UUID> {
             @Param("pastOnly") boolean pastOnly,
             Pageable pageable);
 
-    @EntityGraph(attributePaths = {"bezirk", "teacher"})
+    @EntityGraph(attributePaths = {"bezirk", "category", "teacher"})
     @Query("""
         select e from EinAb e
         where e.teacher = :teacher
@@ -77,10 +77,10 @@ public interface EinAbRepository extends JpaRepository<EinAb, UUID> {
                                                                  @Param("bezirk") Bezirk bezirk,
                                                                  @Param("from") java.time.Instant from);
 
-    @EntityGraph(attributePaths = {"bezirk", "teacher", "teacher.bezirk"})
+    @EntityGraph(attributePaths = {"bezirk", "category", "teacher", "teacher.bezirk"})
     Page<EinAb> findAllByBezirkOrderByStartDateTimeAsc(Bezirk bezirk, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"bezirk", "teacher", "teacher.bezirk"})
+    @EntityGraph(attributePaths = {"bezirk", "category", "teacher", "teacher.bezirk"})
     Page<EinAb> findAllByBezirkAndStartDateTimeGreaterThanEqualOrderByStartDateTimeAsc(Bezirk bezirk,
                                                                                       java.time.Instant startDateTime,
                                                                                       Pageable pageable);

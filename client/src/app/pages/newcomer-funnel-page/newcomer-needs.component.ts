@@ -77,7 +77,7 @@ export class NewcomerNeedsComponent {
     const map = new Map<NewcomerNeed, NewcomerNeed[]>();
     for (const combined of needs.filter((need) => need.kind === NewcomerNeedKind.Combined && need.unblocks > 0)) {
       map.set(combined, needs.filter((need) =>
-        (need.kind === NewcomerNeedKind.Category && need.category === combined.category) || need.kind === NewcomerNeedKind.Fairteiler));
+        (need.kind === NewcomerNeedKind.Category && need.category?.id === combined.category?.id) || need.kind === NewcomerNeedKind.Fairteiler));
     }
     return map;
   });
@@ -111,6 +111,7 @@ export class NewcomerNeedsComponent {
 
   protected readonly showTip = computed(() =>
     this.funnel().fairteilerRequired
+    && this.bezirkContext.visitDuringEinAb(this.bezirkContext.selectedBezirk()?.slug)
     && ![...this.unblockCards(), ...this.otherCards()].some((card) => card.need.kind !== NewcomerNeedKind.Category));
 
   protected readonly missingPlaces = computed(() => Math.max(0, this.funnel().einAbsStillNeeded - this.funnel().openSlots));
@@ -222,14 +223,14 @@ export class NewcomerNeedsComponent {
       case NewcomerNeedKind.Fairteiler:
         return { newEinAb: '', fairteiler: '1' };
       case NewcomerNeedKind.Combined:
-        return { newEinAb: need.category ?? '', fairteiler: '1' };
+        return { newEinAb: need.category?.id ?? '', fairteiler: '1' };
       default:
-        return { newEinAb: need.category ?? '' };
+        return { newEinAb: need.category?.id ?? '' };
     }
   }
 
   protected track(need: NewcomerNeed): string {
-    return need.kind + (need.category ?? '');
+    return need.kind + (need.category?.id ?? '');
   }
 
   private count(key: string, count: number): string {
