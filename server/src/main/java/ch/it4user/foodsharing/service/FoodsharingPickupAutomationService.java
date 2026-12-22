@@ -102,7 +102,6 @@ public class FoodsharingPickupAutomationService {
     private final FoodsharingGapStoreGroupMemberRepository gapStoreGroupMemberRepository;
     private final FoodsharingStoreAccessService storeAccessService;
     private final FoodsharingAvailability availability;
-    private final SwissPublicHolidayCalendar publicHolidayCalendar;
     private final FoodsharingRequestAutomationRepository requestAutomationRepository;
     private final FoodsharingRequestAutomationAuditRepository requestAutomationAuditRepository;
     private final FoodsharingOpenSlotAdvertisementAutomationRepository advertisementAutomationRepository;
@@ -130,7 +129,7 @@ public class FoodsharingPickupAutomationService {
     private final AtomicBoolean scheduledRunInProgress = new AtomicBoolean(false);
     private final AtomicBoolean scheduledRecoveryPending = new AtomicBoolean(false);
 
-    public FoodsharingPickupAutomationService(AppProperties appProperties, BezirkService bezirkService, CurrentActorService currentActorService, CryptoService cryptoService, FoodsharingPickupApiClient client, FoodsharingClient foodsharingClient, FoodsharingAdminConnectionRepository connectionRepository, FoodsharingStoreAutomationRepository automationRepository, FoodsharingStoreAutomationExcludedDateRepository excludedDateRepository, SwissPublicHolidayCalendar publicHolidayCalendar, FoodsharingRequestAutomationRepository requestAutomationRepository, FoodsharingRequestAutomationAuditRepository requestAutomationAuditRepository, FoodsharingOpenSlotAdvertisementAutomationRepository advertisementAutomationRepository, FoodsharingOpenSlotAdvertisementAuditRepository advertisementAuditRepository, FoodsharingPickupAutomationAuditRepository auditRepository, FoodsharingFuturePickupUsersCacheRepository futurePickupUsersCacheRepository, FoodsharingStoreMembersCacheRepository storeMembersCacheRepository, FoodsharingStorePickupsCacheRepository storePickupsCacheRepository, FoodsharingCleaningRuleExemptionRepository cleaningRuleExemptionRepository, FoodsharingMessageService messageService, MessageSource messageSource, ObjectMapper objectMapper, PlatformTransactionManager transactionManager, FoodsharingStoreInfoService storeInfoService, FoodsharingMetricArchiveService metricArchiveService, FoodsharingStoreAutomationLinkedStoreRepository linkedStoreRepository, FoodsharingStoreAutomationLinkedStoreMemberRepository linkedStoreMemberRepository, FoodsharingGapStoreGroupRepository gapStoreGroupRepository, FoodsharingGapStoreGroupMemberRepository gapStoreGroupMemberRepository, FoodsharingAvailability availability, FoodsharingStoreAccessService storeAccessService, ch.it4user.foodsharing.repository.FoodsharingStorePickupHistoryCacheRepository pickupHistoryCacheRepository, FoodsharingStoreAutomationLinkedStoreExemptionRepository linkedStoreExemptionRepository, OutboundMessageGuard outboundGuard) {
+    public FoodsharingPickupAutomationService(AppProperties appProperties, BezirkService bezirkService, CurrentActorService currentActorService, CryptoService cryptoService, FoodsharingPickupApiClient client, FoodsharingClient foodsharingClient, FoodsharingAdminConnectionRepository connectionRepository, FoodsharingStoreAutomationRepository automationRepository, FoodsharingStoreAutomationExcludedDateRepository excludedDateRepository, FoodsharingRequestAutomationRepository requestAutomationRepository, FoodsharingRequestAutomationAuditRepository requestAutomationAuditRepository, FoodsharingOpenSlotAdvertisementAutomationRepository advertisementAutomationRepository, FoodsharingOpenSlotAdvertisementAuditRepository advertisementAuditRepository, FoodsharingPickupAutomationAuditRepository auditRepository, FoodsharingFuturePickupUsersCacheRepository futurePickupUsersCacheRepository, FoodsharingStoreMembersCacheRepository storeMembersCacheRepository, FoodsharingStorePickupsCacheRepository storePickupsCacheRepository, FoodsharingCleaningRuleExemptionRepository cleaningRuleExemptionRepository, FoodsharingMessageService messageService, MessageSource messageSource, ObjectMapper objectMapper, PlatformTransactionManager transactionManager, FoodsharingStoreInfoService storeInfoService, FoodsharingMetricArchiveService metricArchiveService, FoodsharingStoreAutomationLinkedStoreRepository linkedStoreRepository, FoodsharingStoreAutomationLinkedStoreMemberRepository linkedStoreMemberRepository, FoodsharingGapStoreGroupRepository gapStoreGroupRepository, FoodsharingGapStoreGroupMemberRepository gapStoreGroupMemberRepository, FoodsharingAvailability availability, FoodsharingStoreAccessService storeAccessService, ch.it4user.foodsharing.repository.FoodsharingStorePickupHistoryCacheRepository pickupHistoryCacheRepository, FoodsharingStoreAutomationLinkedStoreExemptionRepository linkedStoreExemptionRepository, OutboundMessageGuard outboundGuard) {
         this.outboundGuard = outboundGuard;
         this.linkedStoreExemptionRepository = linkedStoreExemptionRepository;
         this.pickupHistoryCacheRepository = pickupHistoryCacheRepository;
@@ -142,7 +141,7 @@ public class FoodsharingPickupAutomationService {
         this.linkedStoreMemberRepository = linkedStoreMemberRepository;
         this.availability = availability;
         this.storeInfoService = storeInfoService;
-        this.appProperties = appProperties; this.bezirkService = bezirkService; this.currentActorService = currentActorService; this.cryptoService = cryptoService; this.client = client; this.foodsharingClient = foodsharingClient; this.connectionRepository = connectionRepository; this.automationRepository = automationRepository; this.excludedDateRepository = excludedDateRepository; this.publicHolidayCalendar = publicHolidayCalendar; this.requestAutomationRepository = requestAutomationRepository; this.requestAutomationAuditRepository = requestAutomationAuditRepository; this.advertisementAutomationRepository = advertisementAutomationRepository; this.advertisementAuditRepository = advertisementAuditRepository; this.auditRepository = auditRepository; this.futurePickupUsersCacheRepository = futurePickupUsersCacheRepository; this.storeMembersCacheRepository = storeMembersCacheRepository; this.storePickupsCacheRepository = storePickupsCacheRepository; this.cleaningRuleExemptionRepository = cleaningRuleExemptionRepository; this.messageService = messageService; this.messageSource = messageSource; this.objectMapper = objectMapper; this.scheduledPhaseTransaction = new TransactionTemplate(transactionManager); this.cacheTransaction = new TransactionTemplate(transactionManager); this.cacheTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW); this.storeTransaction = new TransactionTemplate(transactionManager); this.storeTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.appProperties = appProperties; this.bezirkService = bezirkService; this.currentActorService = currentActorService; this.cryptoService = cryptoService; this.client = client; this.foodsharingClient = foodsharingClient; this.connectionRepository = connectionRepository; this.automationRepository = automationRepository; this.excludedDateRepository = excludedDateRepository; this.requestAutomationRepository = requestAutomationRepository; this.requestAutomationAuditRepository = requestAutomationAuditRepository; this.advertisementAutomationRepository = advertisementAutomationRepository; this.advertisementAuditRepository = advertisementAuditRepository; this.auditRepository = auditRepository; this.futurePickupUsersCacheRepository = futurePickupUsersCacheRepository; this.storeMembersCacheRepository = storeMembersCacheRepository; this.storePickupsCacheRepository = storePickupsCacheRepository; this.cleaningRuleExemptionRepository = cleaningRuleExemptionRepository; this.messageService = messageService; this.messageSource = messageSource; this.objectMapper = objectMapper; this.scheduledPhaseTransaction = new TransactionTemplate(transactionManager); this.cacheTransaction = new TransactionTemplate(transactionManager); this.cacheTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW); this.storeTransaction = new TransactionTemplate(transactionManager); this.storeTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.telegramAdvertisementAuditTransaction = new TransactionTemplate(transactionManager);
         this.readOnlyTransaction = new TransactionTemplate(transactionManager);
         this.readOnlyTransaction.setReadOnly(true);
@@ -322,7 +321,6 @@ public class FoodsharingPickupAutomationService {
         }
         a.setCleaningRuleEnabled(request.cleaningRuleEnabled() && bezirk.getCleaningStoreId() != null);
         a.setExperienceRuleEnabled(request.experienceRuleEnabled());
-        a.setPublicHolidayRuleEnabled(request.publicHolidayRuleEnabled());
         List<LinkedStoreDraft> linkedStores = request.linkedStores() == null
                 ? null
                 : validateLinkedStores(c, a, storeId, request.linkedStores());
@@ -380,28 +378,23 @@ public class FoodsharingPickupAutomationService {
         FoodsharingAdminConnection connection = requireConnection();
         Bezirk bezirk = requireBezirk(bezirkSlug, connection.getAdminUser());
         boolean seeAll = canSeeAllAutomations();
-        List<ExcludedDateView> result = new ArrayList<>(excludedDateRepository.findAllByAutomationBezirkOrderByAutomationStoreNameAscExcludedDateAsc(bezirk).stream()
-                .filter(date -> seeAll || date.getAutomation().getAdminConnection().getId().equals(connection.getId()))
-                .map(date -> new ExcludedDateView(date.getId(), date.getAutomation().getStoreId(), date.getAutomation().getStoreName(), date.getExcludedDate(), null, true))
-                .toList());
         LocalDate today = LocalDate.now(SWISS_ZONE);
-        try {
-            Map<LocalDate, String> holidays = new HashMap<>();
-            holidays.putAll(publicHolidayCalendar.holidays(today.getYear()));
-            holidays.putAll(publicHolidayCalendar.holidays(today.plusYears(1).getYear()));
-            automationRepository.findAllByBezirk(bezirk).stream()
-                    .filter(FoodsharingStoreAutomation::isPublicHolidayRuleEnabled)
-                    .filter(automation -> automation.getAdminConnection().getId().equals(connection.getId()))
-                    .forEach(automation -> holidays.entrySet().stream()
-                            .filter(holiday -> !holiday.getKey().isBefore(today))
-                            .map(holiday -> new ExcludedDateView(null, automation.getStoreId(), automation.getStoreName(), holiday.getKey(), holiday.getValue(), false))
-                            .forEach(result::add));
-        } catch (SwissPublicHolidayCalendar.PublicHolidayCalendarUnavailableException exception) {
-            log.warn("Foodsharing public-holiday calendar unavailable while listing excluded dates", exception);
-        }
-        return result.stream()
+        return excludedDateRepository.findAllByAutomationBezirkOrderByAutomationStoreNameAscExcludedDateAsc(bezirk).stream()
+                .filter(date -> !date.getExcludedDate().isBefore(today))
+                .filter(date -> seeAll || date.getAutomation().getAdminConnection().getId().equals(connection.getId()))
+                .map(date -> new ExcludedDateView(date.getId(), date.getAutomation().getStoreId(), date.getAutomation().getStoreName(), date.getExcludedDate()))
                 .sorted(Comparator.comparing(ExcludedDateView::excludedDate).thenComparing(ExcludedDateView::storeName))
                 .toList();
+    }
+
+    /** Past dates no longer affect any pickup. */
+    @Scheduled(cron = "0 30 3 * * *", zone = "Europe/Zurich")
+    @Transactional
+    public void deletePastExcludedDates() {
+        int removed = excludedDateRepository.deleteByExcludedDateBefore(LocalDate.now(SWISS_ZONE));
+        if (removed > 0) {
+            log.info("Deleted {} past dates that required manual review.", removed);
+        }
     }
 
     @Transactional
@@ -419,7 +412,7 @@ public class FoodsharingPickupAutomationService {
         excludedDate.setAutomation(automation);
         excludedDate.setExcludedDate(request.excludedDate());
         FoodsharingStoreAutomationExcludedDate saved = excludedDateRepository.save(excludedDate);
-        return new ExcludedDateView(saved.getId(), automation.getStoreId(), automation.getStoreName(), saved.getExcludedDate(), null, true);
+        return new ExcludedDateView(saved.getId(), automation.getStoreId(), automation.getStoreName(), saved.getExcludedDate());
     }
 
     @Transactional
@@ -1607,13 +1600,13 @@ public class FoodsharingPickupAutomationService {
 
     @Transactional(readOnly = true)
     public List<CleaningRuleExemptionView> cleaningRuleExemptions() {
-        User user = currentActorService.requirePermission(UserPermission.CAN_USE_AUTOMATIONS);
+        User user = currentActorService.requireCleaningExemptionUser();
         return cleaningRuleExemptions(requireBezirk(user));
     }
 
     @Transactional(readOnly = true)
     public List<CleaningRuleExemptionView> cleaningRuleExemptions(String bezirkSlug) {
-        User user = currentActorService.requirePermission(UserPermission.CAN_USE_AUTOMATIONS);
+        User user = currentActorService.requireCleaningExemptionUser();
         return cleaningRuleExemptions(requireBezirk(bezirkSlug, user));
     }
 
@@ -1625,13 +1618,13 @@ public class FoodsharingPickupAutomationService {
 
     @Transactional
     public CleaningRuleExemptionView saveCleaningRuleExemption(CleaningRuleExemptionRequest request) {
-        User user = currentActorService.requirePermission(UserPermission.CAN_USE_AUTOMATIONS);
+        User user = currentActorService.requireCleaningExemptionUser();
         return saveCleaningRuleExemption(requireBezirk(user), request);
     }
 
     @Transactional
     public CleaningRuleExemptionView saveCleaningRuleExemption(String bezirkSlug, CleaningRuleExemptionRequest request) {
-        User user = currentActorService.requirePermission(UserPermission.CAN_USE_AUTOMATIONS);
+        User user = currentActorService.requireCleaningExemptionUser();
         return saveCleaningRuleExemption(requireBezirk(bezirkSlug, user), request);
     }
 
@@ -1648,13 +1641,13 @@ public class FoodsharingPickupAutomationService {
 
     @Transactional
     public void deleteCleaningRuleExemption(UUID exemptionId) {
-        User user = currentActorService.requirePermission(UserPermission.CAN_USE_AUTOMATIONS);
+        User user = currentActorService.requireCleaningExemptionUser();
         deleteCleaningRuleExemption(requireBezirk(user), exemptionId);
     }
 
     @Transactional
     public void deleteCleaningRuleExemption(String bezirkSlug, UUID exemptionId) {
-        User user = currentActorService.requirePermission(UserPermission.CAN_USE_AUTOMATIONS);
+        User user = currentActorService.requireCleaningExemptionUser();
         deleteCleaningRuleExemption(requireBezirk(bezirkSlug, user), exemptionId);
     }
 
@@ -1840,17 +1833,6 @@ public class FoodsharingPickupAutomationService {
         LocalDate pickupLocalDate = pickupDate.atZone(SWISS_ZONE).toLocalDate();
         if (excludedDateRepository.existsByAutomationAndExcludedDate(a, pickupLocalDate)) {
             return new FoodsharingPickupModels.Decision(false, true, List.of(userMessage("message.automation.manual-date-exclusion")), null);
-        }
-        if (a.isPublicHolidayRuleEnabled()) {
-            try {
-                java.util.Optional<String> holidayName = publicHolidayCalendar.holidayName(pickupLocalDate);
-                if (holidayName.isPresent()) {
-                    return new FoodsharingPickupModels.Decision(false, true, List.of(userMessage("message.automation.public-holiday", holidayName.get())), null);
-                }
-            } catch (SwissPublicHolidayCalendar.PublicHolidayCalendarUnavailableException exception) {
-                log.warn("Foodsharing public-holiday calendar unavailable for bezirk={} date={}; skipping automatic approval", a.getBezirk().getSlug(), pickupLocalDate, exception);
-                return new FoodsharingPickupModels.Decision(false, true, List.of(userMessage("message.automation.public-holiday-calendar-unavailable")), null);
-            }
         }
         int shortNoticeDays = a.getBezirk().getShortNoticeDays();
         if (rulesAreSkipped(pickupDate, now, shortNoticeDays)) {
@@ -3236,7 +3218,7 @@ public class FoodsharingPickupAutomationService {
 
     private StoreAutomationView view(long storeId, String storeName, FoodsharingStoreAutomation automation, FoodsharingAdminConnection currentConnection, StoreViewData data) {
         if (automation == null) {
-            return new StoreAutomationView(storeId, storeName, false, true, false, 0, false, false, false, true, null, null, List.of(), List.of(), List.of(), null, false, DEFAULT_MAXIMUM_PICKUP_COUNT, DEFAULT_PICKUP_COUNT_WINDOW_DAYS);
+            return new StoreAutomationView(storeId, storeName, false, true, false, 0, false, false, true, null, null, List.of(), List.of(), List.of(), null, false, DEFAULT_MAXIMUM_PICKUP_COUNT, DEFAULT_PICKUP_COUNT_WINDOW_DAYS);
         }
         User owner = automation.getAdminConnection().getAdminUser();
         UUID ownerConnectionId = automation.getAdminConnection().getId();
@@ -3252,7 +3234,6 @@ public class FoodsharingPickupAutomationService {
                 automation.getMinimumGapDays(),
                 automation.isCleaningRuleEnabled(),
                 automation.isExperienceRuleEnabled(),
-                automation.isPublicHolidayRuleEnabled(),
                 ownerConnectionId.equals(currentConnection.getId()),
                 owner == null ? null : owner.getName(),
                 owner == null ? null : owner.getEmail(),
@@ -3290,8 +3271,8 @@ public class FoodsharingPickupAutomationService {
     public record StoreOverviewView(List<StoreAutomationView> automations, List<ManagedStoreView> availableStores, String linkedStoreDefaultMessage, List<GapStoreGroupView> gapStoreGroups, List<Long> managedStoreIds) {}
     public record GapStoreGroupView(int minimumGapDays, List<LinkedStoreRef> stores) {}
     /** {@code linkedStores} null keeps the saved links unchanged; an empty list removes them. Each link holds a list of stores, one pickup in any of them satisfies it. {@code gapStores} are the other stores sharing {@code gapStoresMinimumDays}, with the same meaning of null and empty. */
-    public record StoreAutomationRequest(String storeName, boolean enabled, boolean dryRunEnabled, boolean gapRuleEnabled, int minimumGapDays, boolean cleaningRuleEnabled, boolean experienceRuleEnabled, boolean publicHolidayRuleEnabled, List<LinkedStoreRuleRequest> linkedStores, List<LinkedStoreRef> gapStores, Integer gapStoresMinimumDays, Boolean pickupCountRuleEnabled, Integer maximumPickupCount, Integer pickupCountWindowDays) {}
-    public record StoreAutomationView(long storeId, String storeName, boolean enabled, boolean dryRunEnabled, boolean gapRuleEnabled, int minimumGapDays, boolean cleaningRuleEnabled, boolean experienceRuleEnabled, boolean publicHolidayRuleEnabled, boolean editable, String ownerName, String ownerEmail, List<LinkedStoreRuleView> linkedStores, List<IncomingLinkedStoreRuleView> incomingLinkedStores, List<LinkedStoreRef> gapStores, Integer gapStoresMinimumDays, boolean pickupCountRuleEnabled, int maximumPickupCount, int pickupCountWindowDays) {}
+    public record StoreAutomationRequest(String storeName, boolean enabled, boolean dryRunEnabled, boolean gapRuleEnabled, int minimumGapDays, boolean cleaningRuleEnabled, boolean experienceRuleEnabled, List<LinkedStoreRuleRequest> linkedStores, List<LinkedStoreRef> gapStores, Integer gapStoresMinimumDays, Boolean pickupCountRuleEnabled, Integer maximumPickupCount, Integer pickupCountWindowDays) {}
+    public record StoreAutomationView(long storeId, String storeName, boolean enabled, boolean dryRunEnabled, boolean gapRuleEnabled, int minimumGapDays, boolean cleaningRuleEnabled, boolean experienceRuleEnabled, boolean editable, String ownerName, String ownerEmail, List<LinkedStoreRuleView> linkedStores, List<IncomingLinkedStoreRuleView> incomingLinkedStores, List<LinkedStoreRef> gapStores, Integer gapStoresMinimumDays, boolean pickupCountRuleEnabled, int maximumPickupCount, int pickupCountWindowDays) {}
     public record LinkedStoreRef(long storeId, String storeName) {}
     public record LinkedStoreRuleRequest(List<LinkedStoreRef> linkedStores, boolean bidirectional, String windowMode, int windowDaysBefore, int windowDaysAfter, int graceMinutes, String message, List<LinkedStoreExemption> exemptions) {}
     public record LinkedStoreExemption(String foodsharingId, String reason) {}
@@ -3299,7 +3280,7 @@ public class FoodsharingPickupAutomationService {
     /** A link saved on another store's automation that points at this store; a bidirectional one also applies to this store. */
     public record IncomingLinkedStoreRuleView(long sourceStoreId, String sourceStoreName, boolean bidirectional, String windowMode, int windowDaysBefore, int windowDaysAfter, int graceMinutes) {}
     public record ExcludedDateRequest(long storeId, LocalDate excludedDate) {}
-    public record ExcludedDateView(UUID id, long storeId, String storeName, LocalDate excludedDate, String eventName, boolean manual) {}
+    public record ExcludedDateView(UUID id, long storeId, String storeName, LocalDate excludedDate) {}
     public record AuditView(long storeId, String storeName, String foodsharingUserId, String foodsharingUserName, Instant pickupDate, boolean dryRun, String decision, String reasons, String userMessage, String error, Instant createdAt) {}
     public record StorePickupUserView(String foodsharingUserId, String name, int futurePickupCount, List<StorePickupView> futurePickups) {}
     public record StorePickupView(long storeId, String storeName, Instant pickupDate, boolean confirmed, List<String> validationErrors) {}

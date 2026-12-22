@@ -14,5 +14,6 @@ public interface FoodsharingStoreAutomationExcludedDateRepository extends JpaRep
     Optional<FoodsharingStoreAutomationExcludedDate> findByAutomationAndExcludedDate(FoodsharingStoreAutomation automation, LocalDate excludedDate);
     Optional<FoodsharingStoreAutomationExcludedDate> findByIdAndAutomationBezirk(UUID id, Bezirk bezirk);
     boolean existsByAutomationAndExcludedDate(FoodsharingStoreAutomation automation, LocalDate excludedDate);
+    int deleteByExcludedDateBefore(LocalDate date);
     void deleteAllByAutomation(FoodsharingStoreAutomation automation);
 }

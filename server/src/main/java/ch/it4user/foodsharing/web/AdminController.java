@@ -733,7 +733,6 @@ public class AdminController implements AdminApi {
                         request.getMinimumGapDays() == null ? 0 : request.getMinimumGapDays(),
                         Boolean.TRUE.equals(request.getCleaningRuleEnabled()),
                         Boolean.TRUE.equals(request.getExperienceRuleEnabled()),
-                        Boolean.TRUE.equals(request.getPublicHolidayRuleEnabled()),
                         request.getLinkedStores() == null ? null : request.getLinkedStores().stream()
                                 .map(link -> new FoodsharingPickupAutomationService.LinkedStoreRuleRequest(
                                         link.getLinkedStores() == null ? List.of() : link.getLinkedStores().stream()
@@ -916,7 +915,7 @@ public class AdminController implements AdminApi {
 
     @Override
     public ResponseEntity<List<FoodsharingCleaningRuleExemption>> getFoodsharingCleaningRuleExemptions(String bezirkSlug) {
-        currentActorService.requirePermission(UserPermission.CAN_USE_AUTOMATIONS);
+        currentActorService.requireCleaningExemptionUser();
         return ResponseEntity.ok(foodsharingPickupAutomationService.cleaningRuleExemptions(bezirkSlug).stream()
                 .map(this::toFoodsharingCleaningRuleExemption)
                 .toList());
@@ -926,7 +925,7 @@ public class AdminController implements AdminApi {
     public ResponseEntity<FoodsharingCleaningRuleExemption> saveFoodsharingCleaningRuleExemption(
             String bezirkSlug,
             FoodsharingCleaningRuleExemptionRequest request) {
-        currentActorService.requirePermission(UserPermission.CAN_USE_AUTOMATIONS);
+        currentActorService.requireCleaningExemptionUser();
         FoodsharingPickupAutomationService.CleaningRuleExemptionRequest serviceRequest =
                 new FoodsharingPickupAutomationService.CleaningRuleExemptionRequest(request.getFoodsharingId(), request.getReason());
         return ResponseEntity.ok(toFoodsharingCleaningRuleExemption(
@@ -935,7 +934,7 @@ public class AdminController implements AdminApi {
 
     @Override
     public ResponseEntity<Void> deleteFoodsharingCleaningRuleExemption(String bezirkSlug, UUID exemptionId) {
-        currentActorService.requirePermission(UserPermission.CAN_USE_AUTOMATIONS);
+        currentActorService.requireCleaningExemptionUser();
         foodsharingPickupAutomationService.deleteCleaningRuleExemption(bezirkSlug, exemptionId);
         return ResponseEntity.noContent().build();
     }
@@ -1092,7 +1091,6 @@ public class AdminController implements AdminApi {
         response.setPickupCountWindowDays(store.pickupCountWindowDays());
         response.setCleaningRuleEnabled(store.cleaningRuleEnabled());
         response.setExperienceRuleEnabled(store.experienceRuleEnabled());
-        response.setPublicHolidayRuleEnabled(store.publicHolidayRuleEnabled());
         response.setEditable(store.editable());
         response.setOwnerName(store.ownerName());
         response.setOwnerEmail(store.ownerEmail());
@@ -1344,8 +1342,6 @@ public class AdminController implements AdminApi {
         response.setStoreId(excludedDate.storeId());
         response.setStoreName(excludedDate.storeName());
         response.setExcludedDate(excludedDate.excludedDate());
-        response.setEventName(excludedDate.eventName());
-        response.setManual(excludedDate.manual());
         return response;
     }
 
