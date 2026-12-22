@@ -527,6 +527,12 @@
                                     <td>{{ i18n.t('automation.slotsDecisionGapRuleMessage') }}</td>
                                   </tr>
                                   <tr>
+                                    <td>{{ i18n.t('automation.slotsDecisionPickupCountRule') }}</td>
+                                    <td>{{ i18n.t('automation.slotsDecisionDecline') }}</td>
+                                    <td>{{ i18n.t('automation.codeHelp.decline') }}</td>
+                                    <td>{{ i18n.t('automation.slotsDecisionPickupCountRuleMessage') }}</td>
+                                  </tr>
+                                  <tr>
                                     <td>{{ i18n.t('automation.slotsDecisionExperienceRule') }}</td>
                                     <td>{{ i18n.t('automation.slotsDecisionDecline') }}</td>
                                     <td>{{ i18n.t('automation.codeHelp.decline') }}</td>
@@ -810,6 +816,55 @@
                                         </details>
                                       </div>
                                     }
+                                  </p-accordion-content>
+                                </p-accordion-panel>
+                                <p-accordion-panel [value]="'pickup-count'">
+                                  <p-accordion-header>
+                                    <span class="automation-rule-header">
+                                      <span>{{ i18n.t('adminAutomation.pickupCountRule') }}</span>
+                                      <ng-container
+                                        *ngTemplateOutlet="
+                                          ruleState;
+                                          context: { $implicit: !!store.pickupCountRuleEnabled }
+                                        "
+                                      ></ng-container>
+                                    </span>
+                                  </p-accordion-header>
+                                  <p-accordion-content>
+                                    <p class="automation-rule__hint">
+                                      {{ i18n.t('adminAutomation.pickupCountHint') }}
+                                    </p>
+                                    <div class="automation-rule__fields">
+                                      <label class="automation-store__toggle">
+                                        <p-checkbox
+                                          [binary]="true"
+                                          [(ngModel)]="store.pickupCountRuleEnabled"
+                                          [disabled]="!store.editable"
+                                        ></p-checkbox>
+                                        {{ i18n.t('adminAutomation.ruleActive') }}
+                                      </label>
+                                      <label class="automation-field">
+                                        <span class="automation-field__label">{{
+                                          i18n.t('adminAutomation.maximumPickupCount')
+                                        }}</span>
+                                        <p-inputNumber
+                                          [(ngModel)]="store.maximumPickupCount"
+                                          [min]="1"
+                                          [disabled]="!store.editable || !store.pickupCountRuleEnabled"
+                                        ></p-inputNumber>
+                                      </label>
+                                      <label class="automation-field">
+                                        <span class="automation-field__label">{{
+                                          i18n.t('adminAutomation.pickupCountWindowDays')
+                                        }}</span>
+                                        <p-inputNumber
+                                          [(ngModel)]="store.pickupCountWindowDays"
+                                          [min]="1"
+                                          [max]="90"
+                                          [disabled]="!store.editable || !store.pickupCountRuleEnabled"
+                                        ></p-inputNumber>
+                                      </label>
+                                    </div>
                                   </p-accordion-content>
                                 </p-accordion-panel>
                                 <p-accordion-panel [value]="'cleaning'">
