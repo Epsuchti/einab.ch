@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 080-store-portal-info-text
+      author: claude
+      changes:
+        # Additional information (Markdown) shown at the top of the company portal; null when there is none.
+        - addColumn:
+            tableName: store_portals
+            columns:
+              - column: {name: info_text, type: VARCHAR(32600)}

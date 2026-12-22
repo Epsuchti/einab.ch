@@ -27,6 +27,7 @@ import {
 import { resolveApiError } from '../../core/api-error';
 import { BezirkContextService } from '../../core/bezirk-context.service';
 import { I18nService } from '../../core/i18n.service';
+import { MarkdownViewComponent } from '../../core/markdown-view.component';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
 import { ZurichDateTimePipe } from '../../core/zurich-date-time.pipe';
 import { zurichDate, zurichTime, zurichToIso, zurichWeekday } from './zurich-time';
@@ -66,7 +67,7 @@ interface WeeklyRow {
 @Component({
   selector: 'app-store-portal-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ButtonModule, CardModule, DialogModule, InputTextModule, TextareaModule, ZurichDateTimePipe, SkeletonComponent, SkeletonRegionDirective],
+  imports: [CommonModule, FormsModule, RouterLink, ButtonModule, CardModule, DialogModule, InputTextModule, TextareaModule, MarkdownViewComponent, ZurichDateTimePipe, SkeletonComponent, SkeletonRegionDirective],
   templateUrl: './store-portal-page.component.html',
   styleUrl: './store-portal-page.component.scss'
 })
@@ -115,6 +116,11 @@ export class StorePortalPageComponent implements OnInit {
   protected readonly notification = signal<StorePortalOwnerNotification | null>(null);
   protected readonly emailSubscriptions = signal<StorePortalEmailSubscription[]>([]);
   protected readonly settingsBusy = signal(false);
+  /** Edited, not yet saved information text; null when unchanged, so a refresh never overwrites what is being typed. */
+  protected readonly infoDraft = signal<string | null>(null);
+  protected readonly infoText = computed(() => this.infoDraft() ?? this.portal()?.infoText ?? '');
+  protected readonly infoDirty = computed(() => this.infoText().trim() !== (this.portal()?.infoText ?? ''));
+  protected readonly infoPreview = signal(false);
 
   // Email notifications of the store staff (chat on the link).
   protected readonly staffEmail = signal('');
@@ -531,6 +537,8 @@ export class StorePortalPageComponent implements OnInit {
         return 'pi-lock';
       case 'WEEKLY_PLAN_HIDDEN':
         return 'pi-eye-slash';
+      case 'INFO_TEXT_CHANGED':
+        return 'pi-pencil';
       case 'WEEKLY_PLAN_SHOWN':
         return 'pi-eye';
       case 'FOODSHARING_PICKUP_REOPENED':
@@ -616,6 +624,18 @@ export class StorePortalPageComponent implements OnInit {
         }
         this.showError(error);
       }
+    });
+  }
+
+  saveInfoText(): void {
+    const portalId = this.portalId();
+    if (!portalId || !this.infoDirty()) {
+      return;
+    }
+    const infoText = this.infoText().trim();
+    this.run(this.api.saveStorePortalInfoText({ portalId, storePortalInfoTextRequest: { infoText } }), () => {
+      this.infoDraft.set(null);
+      this.toast('storePortal.settings.saved');
     });
   }
 
