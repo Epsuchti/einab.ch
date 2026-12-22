@@ -1,0 +1,45 @@
+databaseChangeLog:
+  - changeSet:
+      id: 079-bezirk-cheat-sheet
+      author: claude
+      changes:
+        # The Bezirk's own cheat sheet ("Spickzettel") for EinAb-Geber:innen on the help page: Markdown per language
+        # and an optional PDF. Without a row (or with an empty one) the app's standard sheet is shown.
+        # VARCHAR(1000000) like the Bezirk info page (see 056): effectively unlimited, on H2 and PostgreSQL.
+        - createTable:
+            tableName: bezirk_cheat_sheets
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: bezirk_id, type: UUID, constraints: {nullable: false, unique: true, uniqueConstraintName: uk_bezirk_cheat_sheets_bezirk, foreignKeyName: fk_bezirk_cheat_sheets_bezirk, references: bezirke(id)}}
+              - column: {name: markdown, type: VARCHAR(1000000)}
+              - column: {name: markdown_en, type: VARCHAR(1000000)}
+              - column: {name: markdown_gws, type: VARCHAR(1000000)}
+              - column: {name: pdf_file_name, type: VARCHAR(200)}
+              - column: {name: pdf_size_bytes, type: INT}
+        # The bytes live in their own table, so reading the text never loads the file.
+        - createTable:
+            tableName: bezirk_cheat_sheet_pdfs
+            columns:
+              - column: {name: id, type: UUID, constraints: {primaryKey: true, nullable: false}}
+              - column: {name: version, type: BIGINT, defaultValueNumeric: 0, constraints: {nullable: false}}
+              - column: {name: created_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: updated_at, type: TIMESTAMP WITH TIME ZONE, constraints: {nullable: false}}
+              - column: {name: bezirk_id, type: UUID, constraints: {nullable: false, unique: true, uniqueConstraintName: uk_bezirk_cheat_sheet_pdfs_bezirk, foreignKeyName: fk_bezirk_cheat_sheet_pdfs_bezirk, references: bezirke(id)}}
+  # BYTEA on PostgreSQL, VARBINARY on H2 (both map to byte[], see 070). The server accepts at most 10 MB.
+  - changeSet:
+      id: 079-bezirk-cheat-sheet-pdf-data-postgresql
+      author: claude
+      dbms: postgresql
+      changes:
+        - sql:
+            sql: ALTER TABLE bezirk_cheat_sheet_pdfs ADD COLUMN data BYTEA NOT NULL
+  - changeSet:
+      id: 079-bezirk-cheat-sheet-pdf-data-h2
+      author: claude
+      dbms: h2
+      changes:
+        - sql:
+            sql: ALTER TABLE bezirk_cheat_sheet_pdfs ADD COLUMN data VARBINARY(10485760) NOT NULL
