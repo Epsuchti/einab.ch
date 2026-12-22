@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 078-bezirk-short-notice-days
+      author: claude
+      changes:
+        # From this many calendar days before a pickup the slot automation rules are skipped (previously always 2).
+        - addColumn:
+            tableName: bezirke
+            columns:
+              - column: {name: short_notice_days, type: INT, defaultValueNumeric: 2, constraints: {nullable: false}}

@@ -220,6 +220,8 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
   protected readonly excludedDates = signal<FoodsharingStoreAutomationExcludedDate[]>([]);
   protected readonly cleaningStoreConfigured = signal<boolean | null>(null);
   protected readonly userInfoSourceConfigured = signal<boolean | null>(null);
+  /** From this many days before a pickup the rules are skipped (Bezirk setting). */
+  private readonly shortNoticeDays = signal(2);
   protected readonly foodsharingEmail = signal('');
   protected readonly cleaningExemptionFoodsharingId = signal('');
   protected readonly cleaningExemptionReason = signal('');
@@ -1097,6 +1099,14 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     return [...names].join(', ');
   }
 
+  /** Text with {from} filled in: from when before a pickup the rules are skipped in this Bezirk. */
+  shortNoticeText(key: string): string {
+    const days = this.shortNoticeDays();
+    const from = this.i18n.t(days === 0 ? 'adminAutomation.shortNoticeFromSameDay'
+      : days === 1 ? 'adminAutomation.shortNoticeFromDayOne' : 'adminAutomation.shortNoticeFromDayOther').replace('{count}', String(days));
+    return this.i18n.t(key).replace('{from}', from);
+  }
+
   /** Which days around an example pickup two weeks from now the rule blocks, counted like calendarGapDays on the server. */
   gapPreviews(store: FoodsharingStoreAutomation): { title: string; days: { offset: number; label: string; state: string; blocked: boolean }[]; note: string; message: string }[] {
     return [
@@ -1126,7 +1136,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     return {
       title: this.i18n.t('adminAutomation.gapPreviewTitle').replace('{date}', shortDate(dateAt(0))).replace('{store}', exampleStore),
       days,
-      note: this.i18n.t(others.length ? 'adminAutomation.gapPreviewNoteStores' : 'adminAutomation.gapPreviewNoteStore')
+      note: this.shortNoticeText(others.length ? 'adminAutomation.gapPreviewNoteStores' : 'adminAutomation.gapPreviewNoteStore')
         .replace('{date}', shortDate(dateAt(gap + 1))),
       message: others.length
         ? this.i18n.t('adminAutomation.gapPreviewMessageStores')
@@ -1379,6 +1389,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
       next: (bezirk) => {
         this.cleaningStoreConfigured.set(bezirk.cleaningStoreId != null);
         this.userInfoSourceConfigured.set(bezirk.userInfoSourceConfigured);
+        this.shortNoticeDays.set(bezirk.shortNoticeDays);
       },
       error: (error) => {
         this.cleaningStoreConfigured.set(null);

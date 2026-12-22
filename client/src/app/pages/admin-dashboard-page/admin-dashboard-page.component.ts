@@ -194,6 +194,7 @@ export class AdminDashboardPageComponent implements OnInit {
   protected readonly cleaningPeriodMonths = signal<number | null>(12);
   protected readonly cleaningMinFreeSlots = signal<number | null>(4);
   protected readonly cleaningNewMemberReminderMonths = signal<number | null>(6);
+  protected readonly shortNoticeDays = signal<number | null>(2);
   protected readonly preventDuplicateTeacherBookings = signal(true);
   protected readonly preventDuplicateCategoryBookings = signal(true);
   protected readonly maxActiveBookingsPerUser = signal(3);
@@ -756,6 +757,7 @@ export class AdminDashboardPageComponent implements OnInit {
         cleaningPeriodMonths: this.cleaningPeriodMonths()!,
         cleaningMinFreeSlots: this.cleaningMinFreeSlots()!,
         cleaningNewMemberReminderMonths: this.cleaningNewMemberReminderMonths()!,
+        shortNoticeDays: this.shortNoticeDays() ?? 2,
         preventDuplicateTeacherBookings: this.preventDuplicateTeacherBookings(),
         preventDuplicateCategoryBookings: this.preventDuplicateCategoryBookings(),
         maxActiveBookingsPerUser: this.maxActiveBookingsPerUser(),
@@ -792,6 +794,7 @@ export class AdminDashboardPageComponent implements OnInit {
         this.cleaningPeriodMonths.set(response.cleaningPeriodMonths ?? 12);
         this.cleaningMinFreeSlots.set(response.cleaningMinFreeSlots ?? 4);
         this.cleaningNewMemberReminderMonths.set(response.cleaningNewMemberReminderMonths ?? 6);
+        this.shortNoticeDays.set(response.shortNoticeDays ?? 2);
         this.preventDuplicateTeacherBookings.set(response.preventDuplicateTeacherBookings ?? true);
         this.preventDuplicateCategoryBookings.set(response.preventDuplicateCategoryBookings ?? true);
         this.maxActiveBookingsPerUser.set(response.maxActiveBookingsPerUser ?? 3);
@@ -1549,6 +1552,7 @@ export class AdminDashboardPageComponent implements OnInit {
         this.cleaningPeriodMonths.set(response.cleaningPeriodMonths ?? 12);
         this.cleaningMinFreeSlots.set(response.cleaningMinFreeSlots ?? 4);
         this.cleaningNewMemberReminderMonths.set(response.cleaningNewMemberReminderMonths ?? 6);
+        this.shortNoticeDays.set(response.shortNoticeDays ?? 2);
         this.preventDuplicateTeacherBookings.set(response.preventDuplicateTeacherBookings ?? true);
         this.preventDuplicateCategoryBookings.set(response.preventDuplicateCategoryBookings ?? true);
         this.maxActiveBookingsPerUser.set(response.maxActiveBookingsPerUser ?? 3);

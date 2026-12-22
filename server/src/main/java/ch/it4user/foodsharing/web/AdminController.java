@@ -428,6 +428,7 @@ public class AdminController implements AdminApi {
                         updateBezirkRequest.getCleaningPeriodMonths(),
                         updateBezirkRequest.getCleaningMinFreeSlots(),
                         updateBezirkRequest.getCleaningNewMemberReminderMonths(),
+                        updateBezirkRequest.getShortNoticeDays(),
                         updateBezirkRequest.getPreventDuplicateTeacherBookings(),
                         updateBezirkRequest.getPreventDuplicateCategoryBookings(),
                         updateBezirkRequest.getMaxActiveBookingsPerUser(),

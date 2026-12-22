@@ -952,6 +952,23 @@
         </fieldset>
 
         <fieldset class="admin-settings-group">
+          <legend><i class="pi pi-bolt" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.slotAutomation') }}</legend>
+          <label>
+            {{ i18n.t('admin.shortNoticeDays') }}
+            <p-inputNumber
+              [ngModel]="shortNoticeDays()"
+              (ngModelChange)="shortNoticeDays.set($event)"
+              [useGrouping]="false"
+              [min]="0"
+              [max]="30"
+              [suffix]="' ' + i18n.t('admin.shortNoticeDaysUnit')"
+            >
+            </p-inputNumber>
+          </label>
+          <small>{{ i18n.t('admin.shortNoticeDaysHint') }}</small>
+        </fieldset>
+
+        <fieldset class="admin-settings-group">
           <legend><i class="pi pi-tags" aria-hidden="true"></i>{{ i18n.t('admin.settingsGroup.categories') }}</legend>
           <div class="admin-settings-group__field">
             <span class="admin-settings-group__label">{{ i18n.t('admin.enabledCategories') }}</span>
