@@ -19,6 +19,39 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '102',
+    createdAt: '2026-12-22T16:07:00+01:00',
+    changes: {
+      de: [
+        'Der Spickzettel auf der Hilfeseite gehört jetzt zu deinem Bezirk: Admins können in den Bezirk-Einstellungen einen eigenen Text schreiben und ein PDF hochladen. Sichtbar ist er nur für EinAb-Geber:innen.',
+        'Im Firmenportal können die Verantwortlichen zusätzliche Informationen für den Betrieb schreiben. Sie stehen zuoberst im Portal.',
+        'Slot-Automation: Pro Betrieb lässt sich festlegen, wie viele Abholungen eine Person in einem Zeitraum höchstens haben darf.',
+        'Slot-Automation: Jeder Bezirk bestimmt selbst, ab wie vielen Tagen vor einer Abholung Anmeldungen ohne Regeln bestätigt werden. Bisher waren es immer zwei.',
+        'Die Schweizer Feiertage werden in der Slot-Automation nicht mehr automatisch berücksichtigt. Trage Feiertage, die du selbst prüfen willst, als manuelle Daten ein.',
+        'Ausnahmen von der Putzregel findest du neu in den Bezirk-Einstellungen unter «Fairteiler-Reinigung».',
+        'Viele Seiten laden schneller, vor allem «Meine EinAbs», «Abholungen» und die Admin-Seiten.'
+      ],
+      en: [
+        'The cheat sheet on the help page now belongs to your district: admins can write their own text and upload a PDF in the district settings. Only EinAb givers can see it.',
+        'In the company portal, the people responsible can write additional information for the store. It is shown at the top of the portal.',
+        'Slot automation: for each store you can set how many pickups a person may have within a period.',
+        'Slot automation: each district decides from how many days before a pickup sign-ups are confirmed without rules. Until now it was always two.',
+        'Slot automation no longer takes Swiss public holidays into account automatically. Add holidays you want to check yourself as manual dates.',
+        'Exemptions from the cleaning rule are now in the district settings under «Fairteiler cleaning».',
+        'Many pages load faster, especially «My EinAbs», «Pickups» and the admin pages.'
+      ],
+      gws: [
+        'De Spickzettel uf de Hilfssiite ghört jetzt zu dim Bezirk: Admins chönd i de Bezirk-Iistellige en eigene Text schriibe und es PDF ufelade. Gseh tüend en nume d EinAb-Geber:inne.',
+        'Im Firmeportal chönd d Verantwortliche zuesätzlichi Informatione für de Betrieb schriibe. Si stönd zoberscht im Portal.',
+        'Slot-Automation: Pro Betrieb cha me festlegge, wie vill Abholige e Person innerhalb vomene Ziitruum höchstens ha dörf.',
+        'Slot-Automation: Jede Bezirk bestimmt sälber, ab wie vill Täg vor ere Abholig Aamäldige ohni Regle bestätigt werded. Bis jetzt sinds immer zwei gsi.',
+        'D Schwiizer Fiirtig werded i de Slot-Automation nümm automatisch berücksichtigt. Träg Fiirtig, wo du sälber prüefe wotsch, als manuelli Date ii.',
+        'Usnahme vo de Putzregle findsch neu i de Bezirk-Iistellige under «Fairteiler putze».',
+        'Vill Siite laded schnäller, vor allem «Mini EinAbs», «Abholige» und d Admin-Siite.'
+      ]
+    }
+  },
+  {
     version: '101',
     createdAt: '2026-12-21T13:36:00+01:00',
     changes: {
