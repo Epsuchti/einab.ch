@@ -68,6 +68,14 @@ public class CurrentActorService {
         return requirePermission(UserPermission.CAN_USE_AUTOMATIONS);
     }
 
+    /** Exemptions are part of the Bezirk settings, but also belong to the automations. */
+    public User requireCleaningExemptionUser() {
+        return currentUser(requireFoodsharingId())
+                .filter(user -> hasPermission(user, UserPermission.CAN_MANAGE_USERS)
+                        || hasPermission(user, UserPermission.CAN_USE_AUTOMATIONS))
+                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, ApiErrorCode.ACCESS_DENIED));
+    }
+
     public User requirePermission(UserPermission permission) {
         return currentUser(requireFoodsharingId())
                 .filter(user -> hasPermission(user, permission))

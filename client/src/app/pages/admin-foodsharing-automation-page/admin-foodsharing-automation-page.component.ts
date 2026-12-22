@@ -8,7 +8,6 @@ import {
   AutomationRunSummary,
   FoodsharingAutomationAudit,
   FoodsharingExtraAutomationAudit,
-  FoodsharingCleaningRuleExemption,
   FoodsharingStoreAutomationExcludedDate,
   FoodsharingConnectionStatus,
   FoodsharingFuturePickupUser,
@@ -216,13 +215,10 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     (rule) => [`SLOT_SKIP_RULE.${rule}`, `metrics.rule.${rule}`] as [string, string]), true));
   protected readonly refreshingFoodsharingFuturePickupUsers = signal(false);
   protected readonly onlyUsersWithSlotVerificationErrors = signal(false);
-  protected readonly cleaningRuleExemptions = signal<FoodsharingCleaningRuleExemption[]>([]);
   protected readonly excludedDates = signal<FoodsharingStoreAutomationExcludedDate[]>([]);
   protected readonly cleaningStoreConfigured = signal<boolean | null>(null);
   protected readonly userInfoSourceConfigured = signal<boolean | null>(null);
   protected readonly foodsharingEmail = signal('');
-  protected readonly cleaningExemptionFoodsharingId = signal('');
-  protected readonly cleaningExemptionReason = signal('');
   protected readonly excludedDateStoreId = signal<number | null>(null);
   protected readonly excludedDate = signal<Date | null>(null);
   protected readonly slotRunResult = signal<FoodsharingRunResult | null>(null);
@@ -381,7 +377,6 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
     this.availableStores.set([]);
     this.managedStores.set([]);
     this.excludedDates.set([]);
-    this.cleaningRuleExemptions.set([]);
     this.foodsharingAudit.set([]);
     this.requestAutomationAudit.set([]);
     this.advertisementAutomationAudit.set([]);
@@ -914,8 +909,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
         gapStores: gapGroup?.stores.filter((entry) => entry.storeId !== store.storeId) ?? [],
         gapStoresMinimumDays: gapGroup?.minimumGapDays,
         cleaningRuleEnabled: false,
-        experienceRuleEnabled: false,
-        publicHolidayRuleEnabled: false
+        experienceRuleEnabled: false
       }
     }).subscribe({
       next: () => {
@@ -928,7 +922,7 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
   }
 
   activeSlotRuleLabel(store: FoodsharingStoreAutomation): string {
-    const count = [store.gapRuleEnabled || Boolean(store.gapStores?.length), store.cleaningRuleEnabled, store.experienceRuleEnabled, store.publicHolidayRuleEnabled, this.linkedStoreCount(store) > 0]
+    const count = [store.gapRuleEnabled || Boolean(store.gapStores?.length), store.cleaningRuleEnabled, store.experienceRuleEnabled, this.linkedStoreCount(store) > 0]
       .filter(Boolean).length;
     return this.i18n.t(count === 1 ? 'adminAutomation.activeRulesOne' : 'adminAutomation.activeRulesOther').replace('{count}', String(count));
   }
@@ -1282,30 +1276,6 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
   }
 
 
-  saveCleaningRuleExemption(): void {
-    this.adminApi.saveFoodsharingCleaningRuleExemption({
-      bezirkSlug: this.bezirkContext.currentSlug(),
-      foodsharingCleaningRuleExemptionRequest: {
-        foodsharingId: this.cleaningExemptionFoodsharingId(),
-        reason: this.cleaningExemptionReason()
-      }
-    }).subscribe({
-      next: () => {
-        this.cleaningExemptionFoodsharingId.set('');
-        this.cleaningExemptionReason.set('');
-        this.loadCleaningRuleExemptions();
-      },
-      error: (error) => this.toastError(resolveApiError(error, this.i18n))
-    });
-  }
-
-  deleteCleaningRuleExemption(exemption: FoodsharingCleaningRuleExemption): void {
-    this.adminApi.deleteFoodsharingCleaningRuleExemption({ bezirkSlug: this.bezirkContext.currentSlug(), exemptionId: exemption.id }).subscribe({
-      next: () => this.loadCleaningRuleExemptions(),
-      error: (error) => this.toastError(resolveApiError(error, this.i18n))
-    });
-  }
-
   saveExcludedDate(): void {
     const storeId = this.excludedDateStoreId();
     const selectedDate = this.excludedDate();
@@ -1326,9 +1296,6 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
   }
 
   deleteExcludedDate(excludedDate: FoodsharingStoreAutomationExcludedDate): void {
-    if (!excludedDate.id) {
-      return;
-    }
     const excludedDateId = excludedDate.id;
     this.adminApi.deleteFoodsharingStoreAutomationExcludedDate({
       bezirkSlug: this.bezirkContext.currentSlug(),
@@ -1399,7 +1366,6 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
         break;
       case 'slots':
         this.loadStoreAutomation();
-        this.loadCleaningRuleExemptions();
         this.loadExcludedDates();
         this.loadFoodsharingAuditIfActive();
         break;
@@ -1576,7 +1542,6 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
             gapStoresMinimumDays: gapGroup?.minimumGapDays,
             cleaningRuleEnabled: false,
             experienceRuleEnabled: false,
-            publicHolidayRuleEnabled: false,
             editable: true,
             incomingLinkedStores: []
           });
@@ -1707,7 +1672,6 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
       minimumGapDays: 0,
       cleaningRuleEnabled: false,
       experienceRuleEnabled: false,
-      publicHolidayRuleEnabled: false,
       editable: false,
       incomingLinkedStores: []
     } as FoodsharingStoreAutomation & Record<string, unknown>;
@@ -1769,17 +1733,6 @@ export class AdminFoodsharingAutomationPageComponent implements OnInit {
         this.telegramChatOptions.set([]);
         this.errorNotifier.notify(error);
       }
-    });
-  }
-
-  private loadCleaningRuleExemptions(): void {
-    if (!this.sessionService.hasPermission(UserPermission.CanUseAutomations)) {
-      this.cleaningRuleExemptions.set([]);
-      return;
-    }
-    this.adminApi.getFoodsharingCleaningRuleExemptions({ bezirkSlug: this.bezirkContext.currentSlug() }).pipe(this.loadTracker.track(), takeUntil(this.bezirkChanged)).subscribe({
-      next: (exemptions) => this.cleaningRuleExemptions.set(exemptions),
-      error: (error) => this.errorNotifier.notify(error)
     });
   }
 

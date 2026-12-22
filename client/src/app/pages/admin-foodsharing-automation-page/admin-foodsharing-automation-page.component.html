@@ -828,6 +828,7 @@
                                     <p class="automation-rule__hint">
                                       {{ i18n.t('adminAutomation.rulesCleaningHistory') }}
                                       {{ i18n.t('adminAutomation.rulesCleaningFuture') }}
+                                      {{ i18n.t('adminAutomation.rulesCleaningExemptionSettings') }}
                                     </p>
                                     @if (cleaningStoreConfigured() === false) {
                                       <p class="automation-rule__hint">
@@ -874,32 +875,6 @@
                                       <p-checkbox
                                         [binary]="true"
                                         [(ngModel)]="store.experienceRuleEnabled"
-                                        [disabled]="!store.editable"
-                                      ></p-checkbox>
-                                      {{ i18n.t('adminAutomation.ruleActive') }}
-                                    </label>
-                                  </p-accordion-content>
-                                </p-accordion-panel>
-                                <p-accordion-panel [value]="'holiday'">
-                                  <p-accordion-header>
-                                    <span class="automation-rule-header">
-                                      <span>{{ i18n.t('adminAutomation.publicHolidayRule') }}</span>
-                                      <ng-container
-                                        *ngTemplateOutlet="
-                                          ruleState;
-                                          context: { $implicit: store.publicHolidayRuleEnabled }
-                                        "
-                                      ></ng-container>
-                                    </span>
-                                  </p-accordion-header>
-                                  <p-accordion-content>
-                                    <p class="automation-rule__hint">
-                                      {{ i18n.t('adminAutomation.publicHolidayRuleHint') }}
-                                    </p>
-                                    <label class="automation-store__toggle">
-                                      <p-checkbox
-                                        [binary]="true"
-                                        [(ngModel)]="store.publicHolidayRuleEnabled"
                                         [disabled]="!store.editable"
                                       ></p-checkbox>
                                       {{ i18n.t('adminAutomation.ruleActive') }}
@@ -1213,24 +1188,19 @@
                     </p-accordion>
                     <p-accordion
                       [multiple]="false"
-                      class="automation-cleaning-exceptions-accordion"
+                      class="automation-excluded-dates-accordion"
                     >
-                      <p-accordion-panel [value]="'cleaning-exceptions'">
+                      <p-accordion-panel [value]="'excluded-dates'">
                         <p-accordion-header>
                           <strong>{{
-                            i18n.t('adminAutomation.cleaningRuleExceptionsAndDates')
+                            i18n.t('adminAutomation.excludedDates')
                           }}</strong>
                         </p-accordion-header>
                         <p-accordion-content>
                           <section class="automation-exemption-card">
-                            <div>
-                              <h3 class="automation-section-title">
-                                {{ i18n.t('adminAutomation.excludedDates') }}
-                              </h3>
-                              <p class="automation-exemption-card__note">
-                                {{ i18n.t('adminAutomation.excludedDatesHint') }}
-                              </p>
-                            </div>
+                            <p class="automation-exemption-card__note">
+                              {{ i18n.t('adminAutomation.excludedDatesHint') }}
+                            </p>
                             <div class="automation-exemption-form">
                               <div class="automation-exemption-form__block">
                                 <p-select
@@ -1270,7 +1240,6 @@
                               ><tr>
                                 <th>{{ i18n.t('adminAutomation.store') }}</th>
                                 <th>{{ i18n.t('common.date') }}</th>
-                                <th>{{ i18n.t('adminAutomation.event') }}</th>
                                 <th>{{ i18n.t('common.actions') }}</th>
                               </tr></ng-template
                             >
@@ -1284,16 +1253,11 @@
                                     excludedDate.excludedDate | date: 'dd.MM.yyyy' : 'Europe/Zurich'
                                   }}
                                 </td>
-                                <td [attr.data-label]="i18n.t('adminAutomation.event')">
-                                  {{
-                                    excludedDate.eventName || i18n.t('adminAutomation.manualEvent')
-                                  }}
-                                </td>
                                 <td
                                   class="automation-responsive-table__actions"
                                   [attr.data-label]="i18n.t('common.actions')"
                                 >
-                                  @if (excludedDate.manual && isEditableStore(excludedDate.storeId)) {
+                                  @if (isEditableStore(excludedDate.storeId)) {
                                     <button
                                       pButton
                                       type="button"
@@ -1303,90 +1267,6 @@
                                       (click)="deleteExcludedDate(excludedDate)"
                                     ></button>
                                   }
-                                </td>
-                              </tr>
-                            </ng-template>
-                          </p-table>
-                          <section class="automation-exemption-card">
-                            <div>
-                              <h3 class="automation-section-title">
-                                {{ i18n.t('adminAutomation.cleaningRuleExemptions') }}
-                              </h3>
-                              <p class="automation-exemption-card__note">
-                                {{ i18n.t('adminAutomation.rulesCleaningExemption') }}
-                              </p>
-                            </div>
-                            <div class="automation-exemption-form">
-                              <div class="automation-exemption-form__block">
-                                <label class="automation-field">
-                                  <span class="automation-field__label">{{
-                                    i18n.t('common.foodsharingId')
-                                  }}</span>
-                                  <input
-                                    pInputText
-                                    [ngModel]="cleaningExemptionFoodsharingId()"
-                                    (ngModelChange)="cleaningExemptionFoodsharingId.set($event)"
-                                    [placeholder]="i18n.t('common.foodsharingId')"
-                                  />
-                                </label>
-                              </div>
-                              <div class="automation-exemption-form__block">
-                                <label class="automation-field">
-                                  <span class="automation-field__label">{{
-                                    i18n.t('adminAutomation.exemptionReason')
-                                  }}</span>
-                                  <input
-                                    pInputText
-                                    [ngModel]="cleaningExemptionReason()"
-                                    (ngModelChange)="cleaningExemptionReason.set($event)"
-                                    [placeholder]="
-                                      i18n.t('adminAutomation.exemptionReasonPlaceholder')
-                                    "
-                                  />
-                                </label>
-                              </div>
-                              <div class="automation-exemption-form__actions">
-                                <button
-                                  pButton
-                                  type="button"
-                                  [label]="i18n.t('common.save')"
-                                  (click)="saveCleaningRuleExemption()"
-                                ></button>
-                              </div>
-                            </div>
-                          </section>
-                          <p-table
-                            class="automation-responsive-table"
-                            [value]="cleaningRuleExemptions()"
-                          >
-                            <ng-template pTemplate="header"
-                              ><tr>
-                                <th>{{ i18n.t('common.foodsharingId') }}</th>
-                                <th>{{ i18n.t('adminAutomation.exemptionReason') }}</th>
-                                <th>{{ i18n.t('common.actions') }}</th>
-                              </tr></ng-template
-                            >
-                            <ng-template pTemplate="body" let-exemption>
-                              <tr>
-                                <td [attr.data-label]="i18n.t('common.foodsharingId')">
-                                  {{ exemption.foodsharingId }}
-                                  <app-copy-id-button [value]="exemption.foodsharingId" />
-                                </td>
-                                <td [attr.data-label]="i18n.t('adminAutomation.exemptionReason')">
-                                  {{ exemption.reason }}
-                                </td>
-                                <td
-                                  class="automation-responsive-table__actions"
-                                  [attr.data-label]="i18n.t('common.actions')"
-                                >
-                                  <button
-                                    pButton
-                                    type="button"
-                                    size="small"
-                                    severity="danger"
-                                    [label]="i18n.t('common.delete')"
-                                    (click)="deleteCleaningRuleExemption(exemption)"
-                                  ></button>
                                 </td>
                               </tr>
                             </ng-template>

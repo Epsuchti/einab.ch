@@ -6762,7 +6762,7 @@ components:
           type: boolean
     FoodsharingStoreAutomationRequest:
       type: object
-      required: [enabled, dryRunEnabled, gapRuleEnabled, minimumGapDays, cleaningRuleEnabled, experienceRuleEnabled, publicHolidayRuleEnabled]
+      required: [enabled, dryRunEnabled, gapRuleEnabled, minimumGapDays, cleaningRuleEnabled, experienceRuleEnabled]
       properties:
         storeName:
           type: string
@@ -6779,8 +6779,6 @@ components:
         cleaningRuleEnabled:
           type: boolean
         experienceRuleEnabled:
-          type: boolean
-        publicHolidayRuleEnabled:
           type: boolean
         linkedStores:
           type: array
@@ -7105,19 +7103,13 @@ components:
       allOf:
         - $ref: '#/components/schemas/FoodsharingStoreAutomationExcludedDateRequest'
         - type: object
-          required: [storeName, manual]
+          required: [id, storeName]
           properties:
             id:
               type: string
               format: uuid
-              nullable: true
             storeName:
               type: string
-            eventName:
-              type: string
-              nullable: true
-            manual:
-              type: boolean
     FoodsharingAutomationAudit:
       type: object
       required: [storeId, storeName, foodsharingUserId, pickupDate, dryRun, decision, reasons, createdAt]
