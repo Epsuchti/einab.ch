@@ -66,7 +66,7 @@ public class BezirkCheatSheetService {
     public BezirkCheatSheet uploadPdf(String bezirkSlug, String fileName, byte[] data) {
         if (data == null || data.length < PDF_HEADER.length || data.length > BezirkCheatSheetPdf.MAX_BYTES
                 || !Arrays.equals(data, 0, PDF_HEADER.length, PDF_HEADER, 0, PDF_HEADER.length)) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.CHEAT_SHEET_PDF_INVALID, List.of("data"));
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.CHEAT_SHEET_PDF_INVALID);
         }
         Bezirk bezirk = bezirkService.requireActive(bezirkSlug);
         BezirkCheatSheetPdf pdf = pdfRepository.findByBezirk(bezirk).orElseGet(BezirkCheatSheetPdf::new);

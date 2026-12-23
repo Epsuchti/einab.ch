@@ -28,6 +28,8 @@ import java.util.stream.Collectors;
  *   <li>A group needs a fixed number of EinAbs; more cannot be booked. A category counts once, or as often as wanted
  *       when it is repeatable. EinAbs in deleted categories still count for their group.</li>
  *   <li>A category without a group is mandatory once, except the one that is the Fairteiler visit.</li>
+ *   <li>A voluntary category counts for nothing and can always be booked.</li>
+ *   <li>Free places in a deleted category can still be booked while its group needs EinAbs; new ones are not planned.</li>
  *   <li>Only EinAbs of this Bezirk count: someone who changes the Bezirk starts from zero.</li>
  * </ul>
  */
@@ -65,6 +67,21 @@ public final class CategoryRules {
         return categories.values().stream().filter(category -> !category.isDeleted()).toList();
     }
 
+    /** The categories newcomers make progress with. */
+    public List<EinAbCategory> countingCategories() {
+        return activeCategories().stream().filter(category -> !category.isVoluntary()).toList();
+    }
+
+    /** Categories whose free places can be booked: active ones, and deleted ones that still count for their group. */
+    public List<EinAbCategory> categoriesWithPlaces() {
+        return categories.values().stream().filter(this::placesUsable).toList();
+    }
+
+    private boolean placesUsable(EinAbCategory category) {
+        return !category.isDeleted() || category.isVoluntary()
+                || (category.getGroupId() != null && groups.containsKey(category.getGroupId()));
+    }
+
     public List<EinAbCategoryGroup> groups() {
         return List.copyOf(groups.values());
     }
@@ -82,7 +99,7 @@ public final class CategoryRules {
     /** Active categories every newcomer does once, without the visit category. */
     public List<EinAbCategory> mandatoryCategories() {
         return activeCategories().stream()
-                .filter(category -> category.getGroupId() == null)
+                .filter(category -> category.getGroupId() == null && !category.isVoluntary())
                 .filter(category -> !isVisitCategory(category))
                 .toList();
     }
@@ -152,7 +169,11 @@ public final class CategoryRules {
     public final class State {
 
         private final List<Slot> bookings;
+        /** Bookings that count, so without voluntary categories. */
+        private final List<Slot> counting;
         private final Map<UUID, Integer> counts;
+        /** The part of {@link #counts} that counts although the category counts only once. */
+        private final Map<UUID, Integer> countsAgain;
         private final Set<UUID> teacherIds;
         private final Set<UUID> einAbIds;
         private final boolean visitByCategory;
@@ -161,8 +182,12 @@ public final class CategoryRules {
         private State(List<Slot> bookings) {
             this.bookings = bookings;
             this.counts = new HashMap<>();
-            bookings.forEach(slot -> counts.merge(slot.getEinAb().getCategory().getId(), 1, Integer::sum));
-            this.teacherIds = bookings.stream().map(CategoryRules::teacherOf).map(User::getId).collect(Collectors.toSet());
+            this.countsAgain = new HashMap<>();
+            this.counting = bookings.stream().filter(slot -> !current(slot.getEinAb().getCategory()).isVoluntary()).toList();
+            counting.forEach(slot -> counts.merge(slot.getEinAb().getCategory().getId(), 1, Integer::sum));
+            counting.stream().filter(Slot::isCountsAgain)
+                    .forEach(slot -> countsAgain.merge(slot.getEinAb().getCategory().getId(), 1, Integer::sum));
+            this.teacherIds = counting.stream().map(CategoryRules::teacherOf).map(User::getId).collect(Collectors.toSet());
             this.einAbIds = bookings.stream().map(slot -> slot.getEinAb().getId()).collect(Collectors.toSet());
             this.visitByCategory = counts.keySet().stream()
                     .map(categories::get)
@@ -170,8 +195,9 @@ public final class CategoryRules {
             this.visitDuringEinAb = bookings.stream().anyMatch(Slot::visitsFairteiler);
         }
 
+        /** Without the EinAbs in voluntary categories. */
         public List<Slot> bookings() {
-            return bookings;
+            return counting;
         }
 
         public Set<UUID> einAbIds() {
@@ -205,7 +231,7 @@ public final class CategoryRules {
         }
 
         private int fulfilled(EinAbCategoryGroup group) {
-            return CategoryRules.this.fulfilled(group, counts);
+            return CategoryRules.this.fulfilled(group, counts, countsAgain);
         }
 
         /** Places left in the groups and mandatory categories, without a separate Fairteiler visit. */
@@ -251,14 +277,17 @@ public final class CategoryRules {
 
         /** Whether the category's EinAb-Geber:in rule forbids another EinAb with this person. */
         public boolean blockedByTeacher(EinAbCategory category, User teacher) {
-            return !current(category).isSameTeacherAllowed() && hadTeacher(teacher);
+            return !current(category).isSameTeacherAllowed() && !current(category).isVoluntary() && hadTeacher(teacher);
         }
 
         /** Null when the EinAb fits the rules; the required experience is checked by the callers. */
         public Refusal refusal(EinAb einAb, User teacher) {
             EinAbCategory category = current(einAb.getCategory());
-            if (category.isDeleted()) {
+            if (!placesUsable(category)) {
                 return Refusal.CATEGORY_DELETED;
+            }
+            if (category.isVoluntary()) {
+                return null;
             }
             if (isVisitCategory(category) && visitDone()) {
                 return Refusal.VISIT_ALREADY_PLANNED;
@@ -266,7 +295,7 @@ public final class CategoryRules {
             if (blockedByTeacher(category, teacher)) {
                 return Refusal.SAME_TEACHER;
             }
-            if (!hasPlace(category, counts)) {
+            if (!hasPlace(category, counts, countsAgain)) {
                 return category.getGroupId() != null && groups.containsKey(category.getGroupId())
                         && fulfilled(groups.get(category.getGroupId())) >= groups.get(category.getGroupId()).getRequiredCount()
                         ? Refusal.GROUP_COMPLETE
@@ -281,16 +310,31 @@ public final class CategoryRules {
          */
         public boolean hasExperienceFor(EinAb einAb) {
             Integer minimum = einAb.getMinimumPickupCount();
-            return minimum == null || bookings.stream()
+            return minimum == null || current(einAb.getCategory()).isVoluntary() || counting.stream()
                     .filter(slot -> slot.getEinAb().getStartDateTime().isBefore(einAb.getStartDateTime()))
                     .count() >= minimum;
         }
 
-        /** Categories the person may still book, whoever gives the EinAb. */
+        /** Active categories that bring the person further and that they may still book, whoever gives the EinAb. */
         public Set<EinAbCategory> bookableCategories() {
             return activeCategories().stream()
                     .filter(category -> !(isVisitCategory(category) && visitDone()))
-                    .filter(category -> hasPlace(category, counts))
+                    .filter(category -> hasPlace(category, counts, countsAgain))
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+        }
+
+        /** Categories whose free places the person can book: also voluntary ones and places planned in deleted ones. */
+        public Set<EinAbCategory> categoriesWithBookablePlaces() {
+            return categoriesWithPlaces().stream()
+                    .filter(category -> !(isVisitCategory(category) && visitDone()))
+                    .filter(category -> category.isVoluntary() || hasPlace(category, counts, countsAgain))
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+        }
+
+        /** The part of {@link #categoriesWithBookablePlaces()} that also works with an EinAb without a Fairteiler visit. */
+        public Set<EinAbCategory> categoriesWithBookablePlacesWithoutVisit() {
+            return categoriesWithBookablePlaces().stream()
+                    .filter(category -> category.isVoluntary() || !needsVisitIn(category))
                     .collect(Collectors.toCollection(LinkedHashSet::new));
         }
 
@@ -317,7 +361,7 @@ public final class CategoryRules {
         private boolean visitPossibleDuringEinAb(Map<UUID, Integer> counts) {
             return activeCategories().stream()
                     .filter(category -> !category.isOnline() && !isVisitCategory(category))
-                    .anyMatch(category -> hasPlace(category, counts));
+                    .anyMatch(category -> hasPlace(category, counts, countsAgain));
         }
 
         /** What the person needs, line by line; finished EinAbs of deleted categories without a group come last. */
@@ -345,24 +389,29 @@ public final class CategoryRules {
         }
     }
 
-    private int fulfilled(EinAbCategoryGroup group, Map<UUID, Integer> counts) {
+    private int fulfilled(EinAbCategoryGroup group, Map<UUID, Integer> counts, Map<UUID, Integer> countsAgain) {
         int sum = categories.values().stream()
                 .filter(category -> group.getId().equals(category.getGroupId()))
                 .mapToInt(category -> {
                     int count = counts.getOrDefault(category.getId(), 0);
-                    return category.isRepeatable() ? count : Math.min(count, 1);
+                    int again = countsAgain.getOrDefault(category.getId(), 0);
+                    return category.isRepeatable() ? count : Math.min(count - again, 1) + again;
                 })
                 .sum();
         return Math.min(sum, group.getRequiredCount());
     }
 
-    private boolean hasPlace(EinAbCategory category, Map<UUID, Integer> counts) {
+    /** Whether one more EinAb in this category would count; never for a voluntary one. */
+    private boolean hasPlace(EinAbCategory category, Map<UUID, Integer> counts, Map<UUID, Integer> countsAgain) {
+        if (category.isVoluntary()) {
+            return false;
+        }
         boolean used = counts.containsKey(category.getId());
         EinAbCategoryGroup group = category.getGroupId() == null ? null : groups.get(category.getGroupId());
         if (group == null) {
             return !used;
         }
-        return fulfilled(group, counts) < group.getRequiredCount() && (category.isRepeatable() || !used);
+        return fulfilled(group, counts, countsAgain) < group.getRequiredCount() && (category.isRepeatable() || !used);
     }
 
     /** The category with its current settings; the one of a booking may come from an older load. */
@@ -379,6 +428,7 @@ public final class CategoryRules {
         Map<UUID, Long> perCategory = counting(bookings).stream()
                 .collect(Collectors.groupingBy(slot -> slot.getEinAb().getCategory().getId(), Collectors.counting()));
         return categories.values().stream()
+                .filter(category -> !category.isVoluntary())
                 .filter(category -> !category.isRepeatable() || category.getGroupId() == null)
                 .filter(category -> perCategory.getOrDefault(category.getId(), 0L) > 1)
                 .toList();
@@ -390,6 +440,7 @@ public final class CategoryRules {
      */
     public List<String> duplicateTeachers(Collection<Slot> bookings) {
         Map<User, Long> perTeacher = counting(bookings).stream()
+                .filter(slot -> !current(slot.getEinAb().getCategory()).isVoluntary())
                 .filter(slot -> !current(slot.getEinAb().getCategory()).isSameTeacherAllowed())
                 .collect(Collectors.groupingBy(CategoryRules::teacherOf, LinkedHashMap::new, Collectors.counting()));
         return perTeacher.entrySet().stream()

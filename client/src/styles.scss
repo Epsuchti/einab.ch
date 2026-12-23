@@ -600,6 +600,11 @@ details > summary:hover {
   color: var(--app-text);
 }
 
+/* PrimeNG animates the panel as a grid; its column must not grow with wide content and get cut off on phones. */
+p-accordion-content > .p-motion {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* Tabs inside a panel sit on the panel's shade instead of a white sheet. */
 .p-accordioncontent-content {
   --p-tabs-tablist-background: transparent;
@@ -1649,6 +1654,10 @@ a.foodsharing-id-help-link {
   border: 1px solid var(--app-border);
   border-radius: 0.65rem;
   background: var(--app-surface-muted);
+}
+
+.segmented__item > .pi:first-child {
+  margin-right: 0.4rem;
 }
 
 .segmented__item {

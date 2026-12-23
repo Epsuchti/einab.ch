@@ -299,3 +299,8 @@
     width: 100%;
   }
 }
+
+/* The buttons above already have a gap. */
+.help-form__categories .segmented__item > .pi:first-child {
+  margin-right: 0;
+}

@@ -140,6 +140,18 @@
             </div>
           </div>
 
+          @if (voluntary().length) {
+            <div class="cs-box" data-testid="voluntary">
+              <div class="cs-box__head">
+                <h4>{{ text('voluntary') }}</h4>
+                <p class="cs-hint">{{ text('voluntaryHint') }}</p>
+              </div>
+              @for (category of voluntary(); track category.key) {
+                <ng-container *ngTemplateOutlet="categoryRow; context: { $implicit: category }"></ng-container>
+              }
+            </div>
+          }
+
           @if (deleted().length) {
             <div class="cs-box cs-box--deleted" data-testid="deleted">
               <div class="cs-box__head">
@@ -278,8 +290,12 @@
   <div class="cs-category" [attr.data-testid]="'category-' + category.name">
     <div class="cs-category__row">
       <span class="cs-category__name">{{ name }}@if (isNew(category)) { <span class="cs-tag cs-tag--soft">{{ text('new') }}</span> }</span>
-      <button type="button" class="cs-switch cs-switch--teacher" role="switch" [attr.aria-checked]="category.sameTeacherAllowed" [attr.aria-label]="name + ': ' + text('sameTeacher')" (click)="patchCategory(category.key, { sameTeacherAllowed: !category.sameTeacherAllowed })"><i aria-hidden="true"></i>{{ text('sameTeacher') }}</button>
-      @if (category.groupKey) {
+      @if (category.groupKey === voluntaryKey) {
+        <span class="cs-switch--teacher cs-switch--gap"></span>
+      } @else {
+        <button type="button" class="cs-switch cs-switch--teacher" role="switch" [attr.aria-checked]="category.sameTeacherAllowed" [attr.aria-label]="name + ': ' + text('sameTeacher')" (click)="patchCategory(category.key, { sameTeacherAllowed: !category.sameTeacherAllowed })"><i aria-hidden="true"></i>{{ text('sameTeacher') }}</button>
+      }
+      @if (category.groupKey && category.groupKey !== voluntaryKey) {
         <button type="button" class="cs-switch cs-switch--repeatable" role="switch" [attr.aria-checked]="category.repeatable" [attr.aria-label]="name + ': ' + text('repeatable')" (click)="patchCategory(category.key, { repeatable: !category.repeatable })"><i aria-hidden="true"></i>{{ text('repeatable') }}</button>
       } @else {
         <span class="cs-switch--repeatable cs-switch--gap"></span>
@@ -352,6 +368,7 @@
       @for (group of draft()?.groups ?? []; track group.key) {
         <button type="button" class="cs-option" [disabled]="disabled" [attr.aria-pressed]="!disabled && form().groupKey === group.key" (click)="setForm({ groupKey: group.key })">{{ i18n.categoryLabel(group) }}</button>
       }
+      <button type="button" class="cs-option" [disabled]="disabled" [attr.aria-pressed]="!disabled && form().groupKey === voluntaryKey" (click)="setForm({ groupKey: voluntaryKey })">{{ text('voluntary') }}</button>
     </div>
     <small class="cs-hint">{{ note }}</small>
   </div>

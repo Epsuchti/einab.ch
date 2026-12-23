@@ -216,6 +216,7 @@ public class AccountDeletionService {
             slot.setStatus(SlotStatus.AVAILABLE);
             slot.setBookingUser(null);
             slot.setFairteilerVisited(null);
+            slot.setCountsAgain(false);
             slot.setBookedAt(null);
             slot.setDoneAt(null);
         }

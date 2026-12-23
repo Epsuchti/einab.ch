@@ -85,6 +85,8 @@ public class StorePortalSyncService {
     private static final Duration ROUTINE_CHECK = Duration.ofDays(1);
     private static final Duration INTERVAL_CHECK = Duration.ofDays(1);
     /** Earliest new reading of the booking window when pickups Foodsharing showed are gone. */
+    /** All pickups gone at once may be an empty answer from Foodsharing: only believed when it lasts this long. */
+    private static final Duration ALL_VANISHED_HOLD = Duration.ofHours(3);
     private static final Duration INTERVAL_RECHECK = Duration.ofMinutes(10);
     /** Foodsharing store log: the slots of a pickup were set (also adding, cancelling or opening it again). */
     static final int LOG_SLOT_COUNT_CHANGED = 22;
@@ -254,7 +256,7 @@ public class StorePortalSyncService {
                 allShownVanished(pickups, onFoodsharing, releasedUntil, now),
                 pauseWeekly ? weeklyTimes(weeklyPlanSeenBefore) : Set.of());
         if (vanishCheck.allVanished()) {
-            log.warn("Store portal {}: all pickups Foodsharing showed within the booking window are gone; none is marked as deleted", portal.getId());
+            log.warn("Store portal {}: all pickups Foodsharing showed within the booking window are gone; they are only marked as deleted if this lasts", portal.getId());
         }
         int failed = 0;
         for (StorePortalPickup pickup : pickups) {
@@ -389,9 +391,13 @@ public class StorePortalSyncService {
             // Foodsharing showed it and deleted it there: it is not opened again, but shown in red for the store to settle.
             if (pickup.getFoodsharingDifference() != StorePortalFoodsharingDifference.REMOVED_ON_FOODSHARING) {
                 // Marked only when the next sync still misses it with a freshly read booking window, and not when every
-                // pickup vanished at once (an empty answer from Foodsharing): until then it is held, not opened again.
+                // pickup vanished at once (an empty answer from Foodsharing), unless that stays so for ALL_VANISHED_HOLD.
+                // Until then it is held, not opened again.
                 boolean seenBefore = pickup.getSyncStatus() == StorePortalSyncStatus.PENDING && VANISHED_MESSAGE.equals(pickup.getSyncMessage());
-                if (!seenBefore || !vanishCheck.windowFresh() || vanishCheck.allVanished()) {
+                if (!seenBefore || pickup.getFoodsharingDifferenceAt() == null) pickup.setFoodsharingDifferenceAt(now);
+                boolean heldLongEnough = !vanishCheck.allVanished()
+                        || !pickup.getFoodsharingDifferenceAt().isAfter(now.minus(ALL_VANISHED_HOLD));
+                if (!seenBefore || !vanishCheck.windowFresh() || !heldLongEnough) {
                     pickup.setBookedSlots(0);
                     pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
                     pickup.setSyncMessage(VANISHED_MESSAGE);

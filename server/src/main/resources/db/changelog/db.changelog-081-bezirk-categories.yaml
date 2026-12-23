@@ -66,6 +66,19 @@ databaseChangeLog:
               - column: {name: category_id, type: UUID}
 
   - changeSet:
+      id: 081-1b-voluntary-categories
+      author: claude
+      changes:
+        - addColumn:
+            tableName: einab_categories
+            columns:
+              - column: {name: voluntary, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+        - addColumn:
+            tableName: slots
+            columns:
+              - column: {name: counts_again, type: BOOLEAN, defaultValueBoolean: false, constraints: {nullable: false}}
+
+  - changeSet:
       id: 081-2-bezirk-category-data
       author: claude
       changes:
@@ -96,6 +109,39 @@ databaseChangeLog:
             sql: >-
               UPDATE private_info_templates SET store_key = CONCAT('category:', CAST(category_id AS VARCHAR(36)))
               WHERE store_name IS NULL
+
+  # Nobody loses progress: see CreateBezirkEinAbCategories for the cleanings. A second EinAb in a category that now
+  # counts only once was possible before (entered afterwards or imported) and keeps counting.
+  - changeSet:
+      id: 081-2b-keep-progress
+      author: claude
+      preConditions:
+        - onFail: MARK_RAN
+        - columnExists: {tableName: einabs, columnName: category}
+      changes:
+        - sql:
+            sql: >-
+              UPDATE einabs SET
+              category_id = (SELECT c.id FROM einab_categories c
+              WHERE c.bezirk_id = einabs.bezirk_id AND c.standard_code = 'FAIRTEILER_CLEANING_EARLIER')
+              WHERE category = 'FAIRTEILER_CLEANING' AND EXISTS (SELECT 1 FROM einab_categories c
+              WHERE c.bezirk_id = einabs.bezirk_id AND c.standard_code = 'FAIRTEILER_CLEANING_EARLIER')
+        # A cleaning is a Fairteiler visit now, so the earlier ones are too, unless someone recorded otherwise.
+        - sql:
+            sql: >-
+              UPDATE slots SET fairteiler_visited = TRUE
+              WHERE fairteiler_visited IS NULL AND status IN ('BOOKED', 'DONE')
+              AND einab_id IN (SELECT e.id FROM einabs e JOIN einab_categories c ON c.id = e.category_id
+              WHERE c.standard_code = 'FAIRTEILER_CLEANING_EARLIER')
+        - sql:
+            sql: >-
+              UPDATE slots SET counts_again = TRUE WHERE id IN (
+              SELECT ranked.id FROM (SELECT s.id AS id, ROW_NUMBER() OVER (
+              PARTITION BY s.booking_user_id, e.category_id ORDER BY e.start_date_time, s.id) AS position_in_category
+              FROM slots s JOIN einabs e ON e.id = s.einab_id JOIN einab_categories c ON c.id = e.category_id
+              WHERE s.status IN ('BOOKED', 'DONE') AND s.booking_user_id IS NOT NULL
+              AND c.repeatable = FALSE AND c.voluntary = FALSE) ranked
+              WHERE ranked.position_in_category > 1)
 
   - changeSet:
       id: 081-3-bezirk-category-cleanup

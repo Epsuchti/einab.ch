@@ -576,7 +576,13 @@ public class StorePortalService {
             pickup.setNote(StorePortalSyncService.emptyToNull(reason));
             pickup.setManuallyChanged(true);
             // Deleted on Foodsharing: changing it opens it again there, like "Open again".
-            if (pickup.getFoodsharingDifference() == StorePortalFoodsharingDifference.REMOVED_ON_FOODSHARING) pickup.setFoodsharingDate(null);
+            if (pickup.getFoodsharingDifference() == StorePortalFoodsharingDifference.REMOVED_ON_FOODSHARING
+                    // Missing there and still being checked: the same, so the change is sent instead of marked as deleted.
+                    // With a new time the sync still needs the old date, to cancel the pickup should it show up again.
+                    || (oldDate.equals(pickupDate) && StorePortalSyncService.VANISHED_MESSAGE.equals(pickup.getSyncMessage()))) {
+                pickup.setFoodsharingDate(null);
+            }
+            pickup.setSyncMessage(null);
             StorePortalSyncService.clearDifference(pickup);
             pickup.setSyncStatus(StorePortalSyncStatus.PENDING);
             activityLog.entry(portal, by.actor(), StorePortalAction.PICKUP_CHANGED).actorName(by.name())
