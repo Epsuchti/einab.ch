@@ -26,6 +26,8 @@ import {
   toDraft,
   toRequest,
   totalEinAbs,
+  VOLUNTARY,
+  isVoluntary,
   usesCategory,
   visitCategory
 } from './category-settings.model';
@@ -112,11 +114,13 @@ export class CategorySettingsComponent implements OnDestroy {
   });
   protected readonly visit = computed(() => this.read(visitCategory, null));
   protected readonly mandatory = computed(() => this.read(mandatoryCategories, []));
+  protected readonly voluntary = computed(() => this.read(activeCategories, []).filter(isVoluntary));
+  protected readonly voluntaryKey = VOLUNTARY;
   protected readonly deleted = computed(() => this.draft()?.categories.filter((category) => category.deleted) ?? []);
   protected readonly total = computed(() => this.read(totalEinAbs, 0));
   protected readonly visitUsesCategory = computed(() => this.read((draft) => usesCategory(draft.mode), false));
   protected readonly visitChoices = computed(() => this.read(activeCategories, []).filter((category) => !category.groupKey && !category.online));
-  protected readonly hasGroupedCategories = computed(() => this.read(activeCategories, []).some((category) => category.groupKey));
+  protected readonly hasGroupedCategories = computed(() => this.read(activeCategories, []).some((category) => category.groupKey && !isVoluntary(category)));
 
   protected readonly problems = computed(() => this.read((draft) => this.findProblems(draft), []));
   protected readonly canSave = computed(() => this.dirty() && !this.problems().length && !this.saving() && !this.outdated());
@@ -355,16 +359,22 @@ export class CategorySettingsComponent implements OnDestroy {
     }
     const target = this.form().groupKey;
     if (target === category.groupKey) {
-      return this.text(target ? 'staysInGroup' : 'staysMandatory');
+      return this.text(target === VOLUNTARY ? 'voluntaryHint' : target ? 'staysInGroup' : 'staysMandatory');
     }
     const draft = this.draft()!;
     const name = this.i18n.categoryLabel(category);
     const total = this.einAbs(totalEinAbs({
       ...draft, categories: draft.categories.map((entry) => entry.key === category.key ? { ...entry, groupKey: target } : entry)
     }));
+    if (target === VOLUNTARY) {
+      return this.text('becomesVoluntary', { name, total });
+    }
     if (target) {
       return (category.groupKey ? '' : this.text('noLongerMandatory', { name }) + ' ')
         + this.text('movesToGroup', { group: this.groupName(target), total });
+    }
+    if (isVoluntary(category)) {
+      return this.text('newMandatory', { total });
     }
     return this.text('becomesMandatory', {
       name,
@@ -377,9 +387,17 @@ export class CategorySettingsComponent implements OnDestroy {
   protected deleteNotes(category: CategoryDraft): string[] {
     const draft = this.draft()!;
     const notes = [this.text(category.inUse ? 'deleteInUse' : 'deleteUnused')];
+    if (category.inUse && !category.groupKey) {
+      notes.push(this.text('deletePlacesGone'));
+    }
     if (this.isVisit(category)) {
       notes.push(this.text('deleteVisit'));
+    } else if (isVoluntary(category)) {
+      notes.push(this.text('deletePlacesStay'));
     } else if (category.groupKey) {
+      if (category.inUse) {
+        notes.push(this.text('deletePlacesStayGroup'));
+      }
       const group = draft.groups.find((entry) => entry.key === category.groupKey)!;
       const rest = membersOf(draft, group.key).filter((entry) => entry.key !== category.key);
       notes.push(this.text('deleteFromGroup', { group: this.i18n.categoryLabel(group), rest: this.categoryCount(rest.length) })
@@ -392,6 +410,9 @@ export class CategorySettingsComponent implements OnDestroy {
 
   protected restoreNote(category: CategoryDraft): string {
     const draft = this.draft()!;
+    if (isVoluntary(category)) {
+      return this.text('restoreVoluntary');
+    }
     if (category.groupKey) {
       return this.text('restoreToGroup', { group: this.groupName(category.groupKey) });
     }
@@ -404,6 +425,9 @@ export class CategorySettingsComponent implements OnDestroy {
 
   protected newCategoryNote(): string {
     const target = this.form().groupKey;
+    if (target === VOLUNTARY) {
+      return this.text('voluntaryHint');
+    }
     return target
       ? this.text('newInGroup', { group: this.groupName(target) })
       : this.text('newMandatory', { total: this.einAbs(this.total() + 1) });
@@ -469,6 +493,9 @@ export class CategorySettingsComponent implements OnDestroy {
   }
 
   protected origin(category: CategoryDraft): string {
+    if (isVoluntary(category)) {
+      return this.text('voluntary');
+    }
     return category.groupKey ? this.text('fromGroup', { group: this.groupName(category.groupKey) }) : this.text('mandatory');
   }
 
@@ -543,7 +570,7 @@ export class CategorySettingsComponent implements OnDestroy {
         problems.push(this.text('problemUnreachable', { group: name, count: this.einAbs(group.requiredCount), categories: this.categoryCount(members.length) }));
       }
     }
-    const active = activeCategories(draft);
+    const active = activeCategories(draft).filter((category) => !isVoluntary(category));
     if (draft.mode === FairteilerVisitMode.DuringEinab && active.length && active.every((category) => category.online)) {
       problems.push(this.text('problemAllOnline'));
     }
@@ -578,9 +605,12 @@ export class CategorySettingsComponent implements OnDestroy {
   }
 
   private describeBookingRules(draft: SettingsDraft): string[] {
-    const active = activeCategories(draft);
+    const offered = activeCategories(draft);
+    const voluntary = offered.filter(isVoluntary);
+    const voluntaryRules = voluntary.length ? [this.text('ruleVoluntary', { categories: this.names(voluntary) })] : [];
+    const active = offered.filter((category) => !isVoluntary(category));
     if (!active.length) {
-      return [];
+      return voluntaryRules;
     }
     const same = active.filter((category) => category.sameTeacherAllowed);
     const rules = [same.length === active.length
@@ -591,11 +621,11 @@ export class CategorySettingsComponent implements OnDestroy {
       const repeatable = grouped.filter((category) => category.repeatable);
       rules.push(repeatable.length ? this.plural('ruleRepeatable', repeatable.length, { categories: this.names(repeatable) }) : this.text('ruleOnce'));
     }
-    const online = active.filter((category) => category.online);
+    const online = offered.filter((category) => category.online);
     if (online.length) {
       rules.push(this.text('ruleOnline', { categories: this.names(online) }));
     }
-    return rules;
+    return [...rules, ...voluntaryRules];
   }
 
   // --- Texts ---

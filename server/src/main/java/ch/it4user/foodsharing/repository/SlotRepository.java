@@ -73,6 +73,7 @@ public interface SlotRepository extends JpaRepository<Slot, UUID> {
           and (
             :bookingUser is null
             or s.einAb.category.sameTeacherAllowed = true
+            or s.einAb.category.voluntary = true
             or not exists (
               select bookedSlot.id from Slot bookedSlot
               where bookedSlot.bookingUser = :bookingUser
@@ -82,12 +83,14 @@ public interface SlotRepository extends JpaRepository<Slot, UUID> {
                 )
                 and bookedSlot.einAb.bezirk = :bezirk
                 and bookedSlot.teacher = s.teacher
+                and bookedSlot.einAb.category.voluntary = false
             )
           )
           and (
             :bookingUser is null
             or s.einAb.minimumPickupCount is null
             or s.einAb.minimumPickupCount <= 0
+            or s.einAb.category.voluntary = true
             or (
               select count(experienceSlot) from Slot experienceSlot
               where experienceSlot.bookingUser = :bookingUser
@@ -97,6 +100,7 @@ public interface SlotRepository extends JpaRepository<Slot, UUID> {
                 )
                 and experienceSlot.einAb.bezirk = :bezirk
                 and experienceSlot.einAb.startDateTime < s.einAb.startDateTime
+                and experienceSlot.einAb.category.voluntary = false
             ) >= s.einAb.minimumPickupCount
           )
           and (

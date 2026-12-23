@@ -71,8 +71,8 @@ public class PublicService {
         CategoryRules.State state = bookingUser == null
                 ? null
                 : rules.state(slotRepository.findAllCountingBookings(bookingUser, bezirk));
-        Collection<EinAbCategory> bookable = state == null ? rules.activeCategories() : state.bookableCategories();
-        Collection<EinAbCategory> withoutVisit = state == null ? bookable : state.bookableWithoutVisit();
+        Collection<EinAbCategory> bookable = state == null ? rules.categoriesWithPlaces() : state.categoriesWithBookablePlaces();
+        Collection<EinAbCategory> withoutVisit = state == null ? bookable : state.categoriesWithBookablePlacesWithoutVisit();
         return slotRepository.findAvailableSlots(
                 bezirk,
                 normalizeSearch(search),

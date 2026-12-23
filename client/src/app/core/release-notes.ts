@@ -19,6 +19,36 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '104',
+    createdAt: '2026-12-23T07:37:00+01:00',
+    changes: {
+      de: [
+        'Kategorien können jetzt «Freiwillig, zählt nicht» sein: Neulinge können sie immer buchen, sie zählen aber nicht zu den nötigen EinAbs. Kategorien, die bisher ohne Buchungsprüfung waren, sind automatisch so eingestellt.',
+        'Mit den neuen Kategorien verliert niemand Fortschritt: Bereits gemachte oder gebuchte Fairteiler-Reinigungen und doppelte Kategorien zählen weiter wie bisher.',
+        'Schon geplante freie Plätze in gelöschten Kategorien bleiben buchbar, solange jemand noch EinAbs aus der Gruppe braucht.',
+        'Firmenportal: Werden auf Foodsharing alle Abholungen gelöscht, zeigt das Portal das nach einigen Stunden an. Änderungen an einer Abholung, die gerade geprüft wird, gehen nicht mehr verloren.',
+        'Auf dem Handy werden die Slot-Automation und die Reiter im Firmenportal nicht mehr abgeschnitten.',
+        'Wer beim Spickzettel eine ungültige PDF-Datei hochlädt, sieht jetzt eine verständliche Meldung.'
+      ],
+      en: [
+        'Categories can now be «Voluntary, does not count»: newcomers can always book them, but they do not count towards the EinAbs needed. Categories that had no booking checks before are set this way automatically.',
+        'Nobody loses progress with the new categories: Fairteiler cleanings already done or booked and repeated categories keep counting as before.',
+        'Free places already planned in deleted categories can still be booked by anyone who needs more EinAbs from the group.',
+        'Company portal: if all pickups are deleted on Foodsharing, the portal shows this after a few hours. Changes to a pickup that is being checked are no longer lost.',
+        'On phones, the slot automation page and the tabs in the company portal are no longer cut off.',
+        'Uploading an invalid PDF file for the cheat sheet now shows a clear message.'
+      ],
+      gws: [
+        'Kategorie chönd jetzt «Freiwillig, zellt nöd» sii: Neuling chönd si immer bueche, si zelled aber nöd zu de nötige EinAbs. Kategorie, wo bisher ohni Buechigsprüefig gsi sind, sind automatisch so iigstellt.',
+        'Mit de neue Kategorie verlüürt niemert Fortschritt: Fairteiler-Putz, wo scho gmacht oder buecht isch, und doppleti Kategorie zelled wiiter wie bisher.',
+        'Scho planti freii Plätz i glöschte Kategorie bliibed buechbar, solang öpper no EinAbs us de Gruppe bruucht.',
+        'Firmeportal: Werded uf Foodsharing alli Abholige glöscht, zeigt s Portal das nach es paar Stund aa. Änderige a nere Abholig, wo grad prüeft wird, gönd nüme verlore.',
+        'Uf em Handy werded d Slot-Automation und d Reiter im Firmeportal nüme abgschnitte.',
+        'Wer bim Spickzettel e ungültigi PDF-Datei ufeladet, gseht jetzt e verständlichi Mäldig.'
+      ]
+    }
+  },
+  {
     version: '103',
     createdAt: '2026-12-22T16:20:00+01:00',
     changes: {

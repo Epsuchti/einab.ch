@@ -763,11 +763,15 @@
     justify-self: end;
   }
 
+  .portal-tabs {
+    gap: 0;
+  }
+
+  /* As wide as its label, so the longest one ("Einstellungen") is not cut off. */
   .portal-tabs button {
-    flex: 1 1 0;
+    flex: 1 0 auto;
     flex-direction: column;
     gap: 0.2rem;
-    min-width: 0;
     padding: 0.45rem 0.25rem;
     font-size: 0.75rem;
   }

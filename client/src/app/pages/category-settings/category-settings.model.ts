@@ -1,9 +1,12 @@
 import { CategorySettings, FairteilerVisitMode } from '../../api';
 
+/** {@link CategoryDraft.groupKey} of a category that is offered but counts for nothing. */
+export const VOLUNTARY = 'voluntary';
+
 export interface CategoryDraft {
   /** Id of a saved category, or a temporary key for a new one. */
   key: string;
-  /** Without a group the category is mandatory once for every newcomer. */
+  /** Without a group the category is mandatory once for every newcomer; see also {@link VOLUNTARY}. */
   groupKey: string | null;
   name: string;
   nameEn: string | null;
@@ -57,7 +60,7 @@ export function toDraft(settings: CategorySettings): SettingsDraft {
     })),
     categories: settings.categories.map((category) => ({
       key: category.key,
-      groupKey: category.groupKey ?? null,
+      groupKey: category.voluntary ? VOLUNTARY : category.groupKey ?? null,
       name: category.name,
       nameEn: category.nameEn ?? null,
       nameGws: category.nameGws ?? null,
@@ -76,12 +79,20 @@ export function toRequest(draft: SettingsDraft, revision: string): CategorySetti
     fairteilerVisitMode: draft.mode,
     fairteilerVisitCategoryKey: usesCategory(draft.mode) ? draft.visitKey : null,
     groups: draft.groups,
-    categories: draft.categories.map(({ inUse: _inUse, ...category }) => category)
+    categories: draft.categories.map(({ inUse: _inUse, ...category }) => ({
+      ...category,
+      groupKey: isVoluntary(category) ? null : category.groupKey,
+      voluntary: isVoluntary(category)
+    }))
   };
 }
 
 export function usesCategory(mode: FairteilerVisitMode): boolean {
   return mode === FairteilerVisitMode.OwnCategory || mode === FairteilerVisitMode.Either;
+}
+
+export function isVoluntary(category: Pick<CategoryDraft, 'groupKey'>): boolean {
+  return category.groupKey === VOLUNTARY;
 }
 
 export function activeCategories(draft: SettingsDraft): CategoryDraft[] {

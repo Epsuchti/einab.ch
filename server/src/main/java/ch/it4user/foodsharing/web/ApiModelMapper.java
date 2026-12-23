@@ -131,6 +131,7 @@ public class ApiModelMapper {
                         .nameGws(category.getNameGws())
                         .sameTeacherAllowed(category.isSameTeacherAllowed())
                         .repeatable(category.isRepeatable())
+                        .voluntary(category.isVoluntary())
                         .online(category.isOnline())
                         .deleted(category.isDeleted())
                         .inUse(settings.usedCategoryIds().contains(category.getId()))).toList());
@@ -148,6 +149,7 @@ public class ApiModelMapper {
                 settings.getCategories().stream().map(category -> new BezirkCategoryService.CategoryInput(
                         category.getKey(), category.getGroupKey(), category.getName(), category.getNameEn(),
                         category.getNameGws(), category.getSameTeacherAllowed(), category.getRepeatable(),
+                        Boolean.TRUE.equals(category.getVoluntary()),
                         category.getOnline(), category.getDeleted())).toList());
     }
 

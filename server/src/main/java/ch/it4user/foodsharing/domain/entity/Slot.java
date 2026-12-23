@@ -54,6 +54,13 @@ public class Slot extends BaseEntity {
     @Column(name = "fairteiler_visited")
     private Boolean fairteilerVisited;
 
+    /**
+     * Booked before every Bezirk had its own categories: counts although the person already has an EinAb in the same
+     * category that counts only once, so nobody lost progress with that change.
+     */
+    @Column(name = "counts_again", nullable = false)
+    private boolean countsAgain;
+
     /** Whether the booked person visits (or visited) the Fairteiler: the recorded value, else the EinAb's plan. */
     public boolean visitsFairteiler() {
         return fairteilerVisited != null ? fairteilerVisited : einAb.isVisitFairteiler();

@@ -251,10 +251,13 @@ public class NewcomerProgressService {
         boolean fairteilerRequired = rules.visitRequired();
         List<FunnelStep> steps = buildSteps(progresses, target, fairteilerRequired, withNames, now);
 
-        Set<EinAbCategory> activeCategories = Set.copyOf(rules.activeCategories());
+        // Places in voluntary categories bring nobody further.
+        Set<EinAbCategory> usefulCategories = rules.categoriesWithPlaces().stream()
+                .filter(category -> !category.isVoluntary())
+                .collect(Collectors.toSet());
         List<Slot> openSlots = slotRepository.findAllByEinAbBezirkAndEinAbStartDateTimeBetween(bezirk, now, now.plus(GAP_HORIZON)).stream()
                 .filter(slot -> slot.getStatus() == SlotStatus.AVAILABLE)
-                .filter(slot -> activeCategories.contains(slot.getEinAb().getCategory()))
+                .filter(slot -> usefulCategories.contains(slot.getEinAb().getCategory()))
                 .toList();
         List<Progress> inTraining = progresses.stream().filter(Progress::inTraining).toList();
         List<Progress> needingEinAbs = inTraining.stream().filter(progress -> progress.remainingToBook() > 0).toList();
@@ -314,7 +317,7 @@ public class NewcomerProgressService {
     /** The main reason a newcomer who can book no open place is stuck; see {@link #canBook}. */
     private static BlockReason blockReason(Progress progress, List<Slot> openSlots) {
         List<Slot> candidates = openSlots.stream()
-                .filter(slot -> progress.bookableCategories().contains(slot.getEinAb().getCategory()))
+                .filter(slot -> progress.state().categoriesWithBookablePlaces().contains(slot.getEinAb().getCategory()))
                 .filter(slot -> !progress.state().einAbIds().contains(slot.getEinAb().getId()))
                 .filter(slot -> !progress.restrictedToFairteiler() || slot.getEinAb().isVisitFairteiler())
                 .toList();
@@ -353,7 +356,7 @@ public class NewcomerProgressService {
         Map<Need, Set<UUID>> stuckByNeed = new HashMap<>();
         List<Need> needs = new ArrayList<>();
         // Categories the viewer already has upcoming EinAbs in are not recommended to them again.
-        List<EinAbCategory> candidates = rules.activeCategories().stream()
+        List<EinAbCategory> candidates = rules.countingCategories().stream()
                 .filter(category -> !viewerCategories.contains(category))
                 .toList();
         for (EinAbCategory category : candidates) {

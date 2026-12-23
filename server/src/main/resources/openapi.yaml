@@ -6308,6 +6308,10 @@ components:
         repeatable:
           type: boolean
           description: Counts more than once for its group. Without a group it has no effect.
+        voluntary:
+          type: boolean
+          default: false
+          description: Offered, but counts for nothing and can always be booked. Has no group.
         online:
           type: boolean
         deleted:

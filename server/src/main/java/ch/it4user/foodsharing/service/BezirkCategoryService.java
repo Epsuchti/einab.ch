@@ -110,9 +110,10 @@ public class BezirkCategoryService {
     public record GroupInput(String key, String name, String nameEn, String nameGws, int requiredCount) {
     }
 
-    /** {@code key} is the id of an existing category, or any other text for a new one; no group means mandatory. */
+    /** {@code key} is the id of an existing category, or any other text for a new one; no group means mandatory, unless voluntary. */
     public record CategoryInput(String key, String groupKey, String name, String nameEn, String nameGws,
-                                boolean sameTeacherAllowed, boolean repeatable, boolean online, boolean deleted) {
+                                boolean sameTeacherAllowed, boolean repeatable, boolean voluntary, boolean online,
+                                boolean deleted) {
     }
 
     /** The whole settings page. Categories left out are removed: completely when unused, else marked as deleted. */
@@ -177,6 +178,7 @@ public class BezirkCategoryService {
             category.setGroupId(item.groupKey() == null ? null : groupIds.get(item.groupKey()));
             category.setSameTeacherAllowed(item.sameTeacherAllowed());
             category.setRepeatable(item.repeatable());
+            category.setVoluntary(item.voluntary());
             category.setOnline(item.online());
             category.setSortOrder(index);
             if (item.deleted()) {
@@ -249,6 +251,9 @@ public class BezirkCategoryService {
             if (!category.deleted() && category.groupKey() != null && !groupKeys.contains(category.groupKey())) {
                 throw invalid("A category belongs to an unknown group.");
             }
+            if (category.voluntary() && category.groupKey() != null) {
+                throw invalid("A voluntary category has no group.");
+            }
         }
         // Used categories left out of the request stay as deleted ones, so their names are taken as well.
         for (EinAbCategory category : before.categories()) {
@@ -272,13 +277,14 @@ public class BezirkCategoryService {
         if (input.visitMode().usesCategory()) {
             boolean valid = active.stream()
                     .filter(category -> category.key().equals(input.visitCategoryKey()))
-                    .anyMatch(category -> category.groupKey() == null && !category.online());
+                    .anyMatch(category -> category.groupKey() == null && !category.voluntary() && !category.online());
             if (!valid) {
-                throw invalid("Choose the category that counts as the Fairteiler visit. It has no group and is not online.");
+                throw invalid("Choose the category that counts as the Fairteiler visit. It has no group, is not voluntary and not online.");
             }
         }
-        if (input.visitMode() == FairteilerVisitMode.DURING_EINAB && !active.isEmpty()
-                && active.stream().allMatch(CategoryInput::online)) {
+        List<CategoryInput> counting = active.stream().filter(category -> !category.voluntary()).toList();
+        if (input.visitMode() == FairteilerVisitMode.DURING_EINAB && !counting.isEmpty()
+                && counting.stream().allMatch(CategoryInput::online)) {
             throw invalid("All categories are online, so no EinAb can include the Fairteiler visit.");
         }
     }

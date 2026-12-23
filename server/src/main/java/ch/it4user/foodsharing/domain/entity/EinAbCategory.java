@@ -52,6 +52,13 @@ public class EinAbCategory extends BaseEntity {
     @Column(nullable = false)
     private boolean repeatable;
 
+    /**
+     * Offered, but counts for nothing: not towards what a newcomer needs, the required experience or the EinAb-Geber:in
+     * rule, and it can always be booked. Has no group. A Fairteiler visit during such an EinAb still counts as one.
+     */
+    @Column(nullable = false)
+    private boolean voluntary;
+
     /** Link instead of an address, unlimited places, no Fairteiler visit. */
     @Column(nullable = false)
     private boolean online;

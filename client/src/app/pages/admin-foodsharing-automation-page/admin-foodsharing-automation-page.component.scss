@@ -49,6 +49,8 @@
 
 .automation-group {
   display: grid;
+  /* Wide content such as the decision table must not push the page past the edge of a phone. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   padding: 1.25rem;
   border: 1px solid #dbe4e8;
@@ -980,7 +982,7 @@
 
 .gap-preview__days {
   display: grid;
-  grid-template-columns: repeat(11, minmax(3.5rem, 1fr));
+  grid-template-columns: repeat(11, minmax(4.75rem, 1fr));
   gap: 0.25rem;
 }
 
@@ -1808,6 +1810,11 @@
   .automation-help__decision-table td {
     display: block;
     width: 100%;
+  }
+
+  /* Shown as cards here, so without the width the table needs. */
+  .automation-help__decision-table {
+    min-width: 0;
   }
 
   .automation-help__decision-table thead {

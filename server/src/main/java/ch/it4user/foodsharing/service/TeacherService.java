@@ -559,6 +559,7 @@ public class TeacherService {
         slot.setStatus(SlotStatus.AVAILABLE);
         slot.setBookingUser(null);
         slot.setFairteilerVisited(null);
+        slot.setCountsAgain(false);
         slot.setBookedAt(null);
         slot.setDoneAt(null);
         return slot;
@@ -627,6 +628,7 @@ public class TeacherService {
             slot.setStatus(SlotStatus.AVAILABLE);
             slot.setBookingUser(null);
             slot.setFairteilerVisited(null);
+            slot.setCountsAgain(false);
             slot.setBookedAt(null);
             slot.setDoneAt(null);
         } else {
