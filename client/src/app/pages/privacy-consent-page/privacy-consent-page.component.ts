@@ -14,6 +14,7 @@ import { MarkdownViewComponent } from '../../core/markdown-view.component';
 import { I18nService } from '../../core/i18n.service';
 import { isValidPhoneNumber } from '../../core/phone-number';
 import { SessionService } from '../../core/session.service';
+import { VisitStatisticsService } from '../../core/visit-statistics.service';
 import { safeReturnUrl } from '../../core/return-url';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
 
@@ -35,6 +36,7 @@ export class PrivacyConsentPageComponent {
   protected readonly bezirkInfo = signal<string | null>(null);
   protected readonly bezirkName = signal('');
   private readonly authFacade = inject(AuthFacadeService);
+  private readonly statistics = inject(VisitStatisticsService);
   private readonly authApi = inject(AuthService);
   private readonly bezirkContext = inject(BezirkContextService);
   private readonly userApi = inject(UserService);
@@ -64,6 +66,12 @@ export class PrivacyConsentPageComponent {
     } else if (!this.consentRequired) {
       this.showInfoStep();
     }
+    effect(() => {
+      const step = this.step();
+      if (this.steps.length) {
+        untracked(() => this.statistics.count('onboarding', 'step_shown', step));
+      }
+    });
     // The Bezirk info is written per app language: switching the language on the info step loads that text.
     effect(() => {
       this.i18n.language();
@@ -80,6 +88,7 @@ export class PrivacyConsentPageComponent {
     if (!this.accepted() || this.saving()) return;
     if (this.phoneRequired) {
       this.error.set('');
+      this.statistics.count('onboarding', 'step_done', 'consent');
       this.step.set('phone');
     } else {
       this.accept();
@@ -100,6 +109,7 @@ export class PrivacyConsentPageComponent {
     this.authApi.acknowledgeBezirkInfo().subscribe({
       next: (info) => {
         this.sessionService.applySessionInfo(info);
+        this.statistics.count('onboarding', 'step_done', 'info');
         this.done();
       },
       error: (error) => { this.saving.set(false); this.error.set(resolveApiError(error, this.i18n)); }
@@ -124,8 +134,10 @@ export class PrivacyConsentPageComponent {
   }
 
   private acceptConsent(): void {
-    this.authFacade.acceptPrivacyConsent('2026-10-25').subscribe({
+    this.authFacade.acceptPrivacyConsent('2026-12-25').subscribe({
       next: (response) => {
+        // With a phone step the consent is saved together with the number.
+        this.statistics.count('onboarding', 'step_done', this.phoneRequired ? 'phone' : 'consent');
         if (response.bezirkInfoRequired) {
           this.saving.set(false);
           this.showInfoStep();
@@ -159,6 +171,7 @@ export class PrivacyConsentPageComponent {
   }
 
   private done(): void {
+    this.statistics.count('onboarding', 'finished');
     void this.router.navigateByUrl(this.returnUrl ?? this.sessionService.primaryRoute());
   }
 }

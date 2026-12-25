@@ -56,7 +56,7 @@ ANMELDUNG OHNE NEUES PASSWORT
 Du meldest dich mit deiner Foodsharing-ID an und erhältst einen Anmelde-Link als Nachricht auf foodsharing.network. Dein foodsharing-Passwort sehen wir nie.
 
 DATENSCHUTZ
-Kein Tracking, keine Werbung, keine Analysedienste. Gespeichert wird nur, was es für die EinAbs braucht. Dein Konto kannst du jederzeit in der App löschen.
+Keine Werbung, keine Weitergabe deiner Daten für Werbung. In deinem Konto wird nur gespeichert, was es für die EinAbs braucht. Besuche zählen wir auf unserem eigenen Server, ohne deinen Namen oder deine Foodsharing-ID; das kannst du ausschalten. Dein Konto kannst du jederzeit in der App löschen.
 
 EinAb ist ein ehrenamtliches Hilfsmittel von Foodsaver:innen für foodsharing-Bezirke in der Schweiz. Es wird nicht von foodsharing e.V. oder foodsharing.network betrieben.
 ```
@@ -98,7 +98,7 @@ NO NEW PASSWORD
 Sign in with your Foodsharing ID and get a sign-in link as a message on foodsharing.network. We never see your foodsharing password.
 
 PRIVACY
-No tracking, no ads, no analytics. Only what is needed for EinAbs is stored. You can delete your account in the app at any time.
+No ads, and your data are never passed on for advertising. Your account only stores what is needed for EinAbs. We count visits on our own server, without your name or Foodsharing ID; you can turn this off. You can delete your account in the app at any time.
 
 EinAb is a volunteer tool made by foodsavers for foodsharing districts in Switzerland. It is not run by foodsharing e.V. or foodsharing.network.
 ```
@@ -145,19 +145,26 @@ Collected data types (all: *collected*, *not shared*, *required* unless noted, p
 | Personal info → Email address | *optional*, only for e-mail notifications and EinAb-Gebende |
 | App activity → Other actions | bookings and their status |
 | App activity → Other user-generated content | *optional*, survey answers; notes the EinAb-Gebende write |
+| App activity → App interactions | *optional* (can be turned off), visit statistics on our own server, purpose *Analytics* |
+| App info and performance → Diagnostics | *optional* (can be turned off), loading times and error codes, purpose *Analytics* |
 | Device or other IDs | push token (only when push is allowed), purpose *App functionality* |
 
-Not collected: location, financial info, health, photos, contacts, browsing history, diagnostics, ads ID.
+Not collected: location, financial info, health, photos, contacts, browsing history, ads ID.
 
 ## Apple: App Privacy
 
-Tracking: **No**. Data types, all **linked to the user**, **not used for tracking**, purpose **App Functionality**:
+Tracking: **No**. Data types **linked to the user**, **not used for tracking**, purpose **App Functionality**:
 
 - Contact Info → Name, Phone Number, Email Address
 - Identifiers → User ID (Foodsharing ID)
 - User Content → Other User Content (bookings, survey answers, notes)
 
-Not collected: location, health, financial, contacts, browsing/search history, usage data, diagnostics,
+Data types **not linked to the user**, **not used for tracking**, purpose **Analytics** (visit statistics on our own server):
+
+- Usage Data → Product Interaction
+- Diagnostics → Performance Data, Other Diagnostic Data (error codes)
+
+Not collected: location, health, financial, contacts, browsing/search history,
 purchases, sensitive info. (Push tokens are not a separate Apple privacy category.)
 
 ## Screenshots

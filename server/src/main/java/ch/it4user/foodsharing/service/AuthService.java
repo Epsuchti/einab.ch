@@ -28,7 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
-    public static final String PRIVACY_POLICY_VERSION = "2026-10-25";
+    /**
+     * Policy versions whose acceptance is still valid, the current one included. A new version that needs no new
+     * consent is added here; one that does replaces the older entries, so everybody is asked again.
+     */
+    private static final Set<String> VALID_PRIVACY_POLICY_VERSIONS = Set.of("2026-10-25", "2026-12-25");
 
     private final LoginTokenRepository loginTokenRepository;
     private final AuthSessionRepository authSessionRepository;
@@ -132,9 +136,13 @@ public class AuthService {
         return response;
     }
 
+    static boolean isValidPrivacyPolicyVersion(String version) {
+        return version != null && VALID_PRIVACY_POLICY_VERSIONS.contains(version);
+    }
+
     @Transactional
     public AuthResponse acceptPrivacyConsent(String foodsharingId, String version) {
-        if (!PRIVACY_POLICY_VERSION.equals(version)) {
+        if (!isValidPrivacyPolicyVersion(version)) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.VALIDATION_FAILED);
         }
         User user = userRepository.findByFoodsharingIdIgnoreCase(foodsharingId)

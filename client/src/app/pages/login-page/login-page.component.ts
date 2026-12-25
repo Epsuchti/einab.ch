@@ -15,6 +15,7 @@ import { isSurveyPageUrl, safeReturnUrl } from '../../core/return-url';
 import { AuthResponse, DemoAccountRequestRoleEnum } from '../../api';
 import { Observable } from 'rxjs';
 import { SessionService } from '../../core/session.service';
+import { VisitStatisticsService } from '../../core/visit-statistics.service';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -48,6 +49,7 @@ export class LoginPageComponent {
 
   private readonly authFacade = inject(AuthFacadeService);
   private readonly messageService = inject(MessageService);
+  private readonly statistics = inject(VisitStatisticsService);
   private readonly returnUrl = safeReturnUrl(inject(ActivatedRoute).snapshot.queryParamMap.get('returnUrl'));
   private readonly router = inject(Router);
   private readonly sessionService = inject(SessionService);
@@ -116,6 +118,7 @@ export class LoginPageComponent {
         const id = this.form.getRawValue().foodsharingId.trim();
         this.recentIds.remember(id);
         this.sentTo.set(id);
+        this.statistics.count('login', 'link_requested');
       },
       error: (error) => this.messageService.add({
         severity: 'error',

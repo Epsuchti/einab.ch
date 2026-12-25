@@ -18,6 +18,7 @@ import { MarkdownViewComponent } from '../../core/markdown-view.component';
 import { isNativeApp } from '../../core/native-app';
 import { NavigationHistoryService } from '../../core/navigation-history.service';
 import { SessionService } from '../../core/session.service';
+import { VisitStatisticsService } from '../../core/visit-statistics.service';
 
 /**
  * Help page (footer "Hilfe"): the guide for EinAb-Geber:innen (explainer video and cheat sheet, only for them) and the
@@ -35,6 +36,7 @@ export class HelpPageComponent {
   readonly i18n = inject(I18nService);
   protected readonly bezirkContext = inject(BezirkContextService);
   protected readonly sessionService = inject(SessionService);
+  protected readonly statistics = inject(VisitStatisticsService);
   private readonly supportApi = inject(SupportService);
   private readonly history = inject(NavigationHistoryService);
 
@@ -119,9 +121,20 @@ export class HelpPageComponent {
     });
   }
 
+  private videoCounted = false;
+
+  /** Continuing after a pause also fires "play"; count the video once per visit to the page. */
+  protected onVideoPlay(): void {
+    if (!this.videoCounted) {
+      this.videoCounted = true;
+      this.statistics.count('help', 'video_played');
+    }
+  }
+
   protected openPdf(): void {
     const bezirkSlug = this.sheetBezirkSlug();
     if (bezirkSlug) {
+      this.statistics.count('help', 'cheat_sheet_opened');
       this.pdfLoading.set(true);
       openBlobInNewTab(this.cheatSheetApi.getCheatSheetPdf({ bezirkSlug }).pipe(finalize(() => this.pdfLoading.set(false))),
         (error) => this.errorNotifier.notify(error));
@@ -131,6 +144,7 @@ export class HelpPageComponent {
   protected downloadPdf(fileName: string): void {
     const bezirkSlug = this.sheetBezirkSlug();
     if (bezirkSlug) {
+      this.statistics.count('help', 'cheat_sheet_opened');
       this.pdfLoading.set(true);
       this.cheatSheetApi.getCheatSheetPdf({ bezirkSlug }).pipe(finalize(() => this.pdfLoading.set(false))).subscribe({
         next: (blob) => downloadBlob(blob, fileName),
@@ -161,6 +175,7 @@ export class HelpPageComponent {
     }).pipe(finalize(() => this.sending.set(false))).subscribe({
       next: () => {
         this.sent.set(true);
+        this.statistics.count('help', 'support_sent', this.category());
         this.message.set('');
       },
       error: (error) => this.error.set(resolveApiError(error, this.i18n))

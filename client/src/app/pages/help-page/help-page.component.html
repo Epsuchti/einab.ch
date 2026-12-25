@@ -37,6 +37,7 @@
         width="1280"
         height="720"
         [poster]="posterUrl"
+        (play)="onVideoPlay()"
         [attr.aria-label]="i18n.t('teacherGuide.videoTitle')">
         <source [src]="videoUrl" type="video/mp4" />
         <p>{{ i18n.t('teacherGuide.videoUnsupported') }} <a [href]="videoUrl">{{ i18n.t('teacherGuide.videoDownload') }}</a></p>
@@ -84,8 +85,8 @@
             <div class="help-sheet__actions">
               <button pButton type="button" class="help-sheet__zoom-button" icon="pi pi-search-plus" [label]="i18n.t('teacherGuide.sheetZoom')" [severity]="showPdfLinks ? 'secondary' : undefined" [outlined]="showPdfLinks" (click)="sheetZoomVisible.set(true)"></button>
               @if (showPdfLinks) {
-                <a pButton icon="pi pi-external-link" [href]="pdfUrl" target="_blank" rel="noopener" [label]="i18n.t('teacherGuide.openPdf')"></a>
-                <a pButton severity="secondary" [outlined]="true" icon="pi pi-download" [href]="pdfUrl" download="EinAb-Spickzettel.pdf" [label]="i18n.t('teacherGuide.downloadPdf')"></a>
+                <a pButton icon="pi pi-external-link" [href]="pdfUrl" target="_blank" rel="noopener" (click)="statistics.count('help', 'cheat_sheet_opened')" [label]="i18n.t('teacherGuide.openPdf')"></a>
+                <a pButton severity="secondary" [outlined]="true" icon="pi pi-download" [href]="pdfUrl" download="EinAb-Spickzettel.pdf" (click)="statistics.count('help', 'cheat_sheet_opened')" [label]="i18n.t('teacherGuide.downloadPdf')"></a>
               }
             </div>
           </div>

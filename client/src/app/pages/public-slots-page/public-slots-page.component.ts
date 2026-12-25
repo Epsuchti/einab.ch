@@ -35,6 +35,7 @@ import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { SkeletonComponent, SkeletonRegionDirective } from '../../core/skeleton';
+import { EaseRating, VisitStatisticsService } from '../../core/visit-statistics.service';
 
 interface SlotGroup {
   key: string;
@@ -142,6 +143,14 @@ export class PublicSlotsPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly sessionService = inject(SessionService);
   private readonly messageService = inject(MessageService);
+  protected readonly statistics = inject(VisitStatisticsService);
+  /** "How easy was that?" in the booking confirmation; the thank-you replaces the smileys. */
+  protected readonly easeRated = signal(false);
+  protected readonly easeOptions: { value: EaseRating; emoji: string; label: string }[] = [
+    { value: 1, emoji: '🙁', label: 'book.ease.hard' },
+    { value: 2, emoji: '😐', label: 'book.ease.okay' },
+    { value: 3, emoji: '🙂', label: 'book.ease.easy' }
+  ];
 
   constructor() {
     this.searchChanges.pipe(debounceTime(300), takeUntilDestroyed()).subscribe(() => this.reloadFromFirstPage());
@@ -194,6 +203,9 @@ export class PublicSlotsPageComponent implements OnInit {
           }
           this.slots.set(response.slots);
           this.slotsPage.set(response);
+          if (!response.slots.length && this.canBookEinAbs()) {
+            this.statistics.count('booking', 'list_empty', this.hasFilters() ? 'filtered' : 'all');
+          }
           this.openPendingSlot();
         },
         error: (error) => {
@@ -266,11 +278,25 @@ export class PublicSlotsPageComponent implements OnInit {
     this.slotDetailsVisible = true;
   }
 
+  /** The user picked the EinAb from the list (not reopened after the login). */
+  protected chooseSlot(slot: AvailableSlotResponse, freeCount: number): void {
+    if (this.canBookEinAbs()) {
+      this.statistics.count('booking', 'details_opened');
+    }
+    this.openSlotDetails(slot, freeCount);
+  }
+
+  protected rateEase(rating: EaseRating): void {
+    this.easeRated.set(true);
+    this.statistics.rateBooking(rating);
+  }
+
   performBooking(): void {
     if (!this.selectedSlot || !this.isAuthenticated() || this.bookingLoading()) {
       return;
     }
     this.bookingLoading.set(true);
+    this.statistics.count('booking', 'submitted');
     const bookSlotRequest: BookSlotRequest = {
       language: this.i18n.apiLanguage()
     };
@@ -281,7 +307,9 @@ export class PublicSlotsPageComponent implements OnInit {
     }).pipe(finalize(() => this.bookingLoading.set(false)))
       .subscribe({
         next: (booking) => {
+          this.easeRated.set(false);
           this.bookedDetail.set(booking);
+          this.statistics.count('booking', 'booked');
           this.loadSlots();
         },
         error: (error) => this.toastError(resolveApiError(error, this.i18n))

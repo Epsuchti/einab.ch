@@ -1,16 +1,21 @@
 <section class="page-shell page-shell--narrow page-stack">
   <p-card class="page-card--flat">
     <ng-template pTemplate="title"><i class="pi pi-shield title-icon" aria-hidden="true"></i>{{ i18n.t('privacyPolicy.title') }}</ng-template>
+    <div class="privacy-statistics">
+      <label class="privacy-statistics__label" for="visit-statistics">{{ i18n.t('privacy.statistics.title') }}</label>
+      <p-toggleswitch inputId="visit-statistics" [ngModel]="statistics.enabled() && !statistics.doNotTrack" (ngModelChange)="statistics.setEnabled($event)" [disabled]="statistics.doNotTrack"></p-toggleswitch>
+      <p class="privacy-statistics__hint">{{ statistics.doNotTrack ? i18n.t('privacy.statistics.doNotTrack') : i18n.t('privacy.statistics.hint') }}</p>
+    </div>
     @if (i18n.language() === 'en') {
       <article class="privacy-policy" lang="en">
-        <p class="privacy-policy__version">Version 2026-10-25</p>
+        <p class="privacy-policy__version">Version 2026-12-25</p>
         <aside class="privacy-policy__summary">
           <h2>In short</h2>
           <ul>
             <li>You sign in with a link sent as a foodsharing message. We never see your foodsharing password.</li>
-            <li>We only store what is needed to organise EinAbs: first name, Foodsharing ID, phone number, bookings and notes.</li>
+            <li>In your account we only store what is needed to organise EinAbs: first name, Foodsharing ID, phone number, bookings and notes.</li>
             <li>Only the EinAb guides of your appointment and the ambassadors of your district see these data.</li>
-            <li>No tracking, no advertising cookies, no analytics.</li>
+            <li>No advertising, no cookies. We count visits with Matomo on our own server, without your name or Foodsharing ID. You can turn this off.</li>
             <li>Data are deleted at the latest 24 months after your last booking or sign-in. You can delete your account yourself at any time.</li>
           </ul>
         </aside>
@@ -20,7 +25,7 @@
         <p>Einab.ch is a volunteer tool that foodsharing districts in Switzerland use to organise introductory pickups (EinAbs). It is <strong>not</strong> run by foodsharing e.V. or foodsharing.network. Their own <a href="https://wiki.foodsharing.network/wiki/Datenschutzerkl%C3%A4rung" target="_blank" rel="noopener">privacy policy</a> applies to their platform.</p>
 
         <h2>2. What we process and why</h2>
-        <p>We only process the data we need to organise EinAbs.</p>
+        <p>We process the data we need to organise EinAbs, and visit statistics to improve einab.ch.</p>
         <div class="privacy-policy__table-wrap">
           <table>
             <thead><tr><th>Data</th><th>Source</th><th>Purpose</th></tr></thead>
@@ -37,11 +42,13 @@
               <tr><td data-label="Data">Push token of your phone, phone type (Android/iOS), last use (only in the EinAb app)</td><td data-label="Source">automatic, only if you allow push notifications</td><td data-label="Purpose">sending you our messages also as push notifications</td></tr>
               <tr><td data-label="Data">Past EinAbs (date, store) a district imported from its earlier lists</td><td data-label="Source">the district</td><td data-label="Purpose">keeping your earlier progress</td></tr>
               <tr><td data-label="Data">E-mail address of store staff in a company portal (with language and the time of confirmation)</td><td data-label="Source">the store staff, optional and confirmed by e-mail</td><td data-label="Purpose">telling them about new chat messages from the Foodsharing contacts in the company portal</td></tr>
+              <tr><td data-label="Data">Visit statistics: type of page opened, actions (e.g. booking completed, sign-in link opened, onboarding step done, help used), your optional answer to "How easy was that?" after a booking, district (not for people with a role in the district), device type and operating system, website or app, browser, language, loading time, error codes, shortened IP address</td><td data-label="Source">automatic, unless you turn it off</td><td data-label="Purpose">understanding how einab.ch is used, finding problems and improving the app</td></tr>
             </tbody>
           </table>
         </div>
         <p>For <strong>EinAb guides</strong> additionally: e-mail address, details of their own EinAbs (place, store, meeting point, private info for participants), the private info they save as a template per store (for online EinAbs per EinAb category) for their future EinAbs, together with the store name, and a personal calendar link.</p>
-        <p>We set <strong>no</strong> cookies and use no tracking, advertising or analytics services, and no third-party scripts or fonts. Your browser only keeps what the app needs to work, in its local storage, and none of it is sent to third parties: your sign-in token with your first name and role, your language, the district you last opened, and the Foodsharing IDs you recently used to request a sign-in link on this device (at most 10; you can remove them on the sign-in page). If you postpone entering your phone number, the browser remembers that until you close the tab. Signing out removes the sign-in token; clearing this site's data in your browser removes everything. On a shared device, remove your Foodsharing ID from the list after use. The server keeps technical logs (e.g. time and type of a request) to detect errors and abuse.</p>
+        <p><strong>Visit statistics:</strong> we use the open-source software Matomo on our own server. The data are not passed on to anyone and not used for advertising. The statistics contain no names, Foodsharing IDs, phone numbers, search texts or full page addresses, and are not linked to your account. To recognise which page views belong to the same visit, Matomo calculates a check value from your shortened IP address and browser details, which is valid for at most 24 hours. You can turn the statistics off at any time with the "Visit statistics" switch on this page; this applies to the browser or app you are using. If your browser sends "Do Not Track", we record nothing.</p>
+        <p>We set <strong>no</strong> cookies and use no advertising services and no third-party scripts or fonts. Your browser only keeps what the app needs to work, in its local storage, and none of it is sent to third parties: your sign-in token with your first name and role, your language, whether you turned off visit statistics, the district you last opened, and the Foodsharing IDs you recently used to request a sign-in link on this device (at most 10; you can remove them on the sign-in page). If you postpone entering your phone number, the browser remembers that until you close the tab. Signing out removes the sign-in token; clearing this site's data in your browser removes everything. On a shared device, remove your Foodsharing ID from the list after use. The server keeps technical logs (e.g. time and type of a request) to detect errors and abuse.</p>
 
         <h2>3. Sign-in</h2>
         <p>You enter your Foodsharing ID and receive a sign-in link as a foodsharing.network message. <strong>We never see or store your foodsharing password.</strong> The link is valid for 30 minutes, the sign-in afterwards for up to 365 days or until you sign out. Sign-in links and sessions are stored only as a check value (hash).</p>
@@ -68,7 +75,7 @@
         <p>The <strong>EinAb app</strong> (Google Play, App Store) shows this website; it collects no other data than the website, apart from the push token above. Push notifications can be turned off in your profile or in your phone's settings at any time.</p>
 
         <h2>6. Legal basis</h2>
-        <p>We follow the Swiss Federal Act on Data Protection (FADP) and, where applicable, the GDPR. We process your data to provide the EinAb service you want to use (Art. 6(1)(b) GDPR), in the district's legitimate interest in organised onboarding of new foodsavers (Art. 6(1)(f)), and for notifications and surveys with your consent (Art. 6(1)(a)), which you can withdraw at any time.</p>
+        <p>We follow the Swiss Federal Act on Data Protection (FADP) and, where applicable, the GDPR. We process your data to provide the EinAb service you want to use (Art. 6(1)(b) GDPR), in the district's legitimate interest in organised onboarding of new foodsavers and our legitimate interest in improving einab.ch with visit statistics (Art. 6(1)(f)), and for notifications and surveys with your consent (Art. 6(1)(a)), which you can withdraw at any time.</p>
 
         <h2>7. How long we keep data</h2>
         <div class="privacy-policy__table-wrap">
@@ -79,6 +86,7 @@
               <tr><td data-label="Data">Sign-in sessions</td><td data-label="Retention">up to 365 days</td></tr>
               <tr><td data-label="Data">Account deletion links</td><td data-label="Retention">24 hours</td></tr>
               <tr><td data-label="Data">Push token</td><td data-label="Retention">until you turn push off or sign out, at most 180 days after the app was last used</td></tr>
+              <tr><td data-label="Data">Visit statistics</td><td data-label="Retention">single visits 90 days, then only summarised numbers</td></tr>
               <tr><td data-label="Data">Automation logs</td><td data-label="Retention">7 days, then only anonymous daily counts</td></tr>
               <tr><td data-label="Data">Notification subscription</td><td data-label="Retention">until you unsubscribe</td></tr>
               <tr><td data-label="Data">E-mail address in a company portal</td><td data-label="Retention">until unsubscribed, the address is removed or the portal link is renewed; unconfirmed addresses 7 days</td></tr>
@@ -95,7 +103,7 @@
           <li>ask what data we hold about you and get a copy,</li>
           <li>have wrong data corrected (you can change your phone number in your profile yourself),</li>
           <li>delete your account and your data yourself: in your profile under "Delete account", or without signing in at <a href="/konto-loeschen">einab.ch/konto-loeschen</a> (confirmed with a link sent as foodsharing message),</li>
-          <li>object to processing and withdraw consent (you can unsubscribe from notifications with the link in every message).</li>
+          <li>object to processing and withdraw consent (you can turn off visit statistics with the switch on this page, and unsubscribe from notifications with the link in every message).</li>
         </ul>
         <p>Write to <a href="mailto:info&#64;it4user.ch">info&#64;it4user.ch</a>. We reply within 30 days. You can also complain to the Swiss Federal Data Protection and Information Commissioner (FDPIC, <a href="https://www.edoeb.admin.ch" target="_blank" rel="noopener">www.edoeb.admin.ch</a>) or, if you live in the EU, to the data protection authority of your country.</p>
 
@@ -103,18 +111,18 @@
         <p>The connection is encrypted (HTTPS). Sign-in links and sessions are stored only as hashes, credentials for foodsharing connections encrypted. Only people with the matching role can access data. If a data breach with high risk still happens, we inform those affected and the FDPIC.</p>
 
         <h2>10. Changes</h2>
-        <p>If this policy changes materially, we show you the new version at your next sign-in and ask you to confirm it.</p>
+        <p>If this policy changes materially, we tell you in the app. We only ask you to confirm it again where we need your consent. The current version is always on this page.</p>
       </article>
     } @else {
       <article class="privacy-policy" lang="de">
-        <p class="privacy-policy__version">Version 2026-10-25</p>
+        <p class="privacy-policy__version">Version 2026-12-25</p>
         <aside class="privacy-policy__summary">
           <h2>Kurz zusammengefasst</h2>
           <ul>
             <li>Du meldest dich mit einem Link an, den du als Foodsharing-Nachricht erhältst. Dein Foodsharing-Passwort sehen wir nie.</li>
-            <li>Wir speichern nur, was es für die EinAbs braucht: Vorname, Foodsharing-ID, Telefonnummer, Buchungen und Notizen.</li>
+            <li>In deinem Konto speichern wir nur, was es für die EinAbs braucht: Vorname, Foodsharing-ID, Telefonnummer, Buchungen und Notizen.</li>
             <li>Diese Daten sehen nur die EinAb-Geber:innen deines Termins und die Botschafter:innen deines Bezirks.</li>
-            <li>Kein Tracking, keine Werbe-Cookies, keine Analysedienste.</li>
+            <li>Keine Werbung, keine Cookies. Wir zählen Besuche mit Matomo auf unserem eigenen Server, ohne deinen Namen oder deine Foodsharing-ID. Du kannst das ausschalten.</li>
             <li>Gelöscht wird spätestens 24 Monate nach deiner letzten Buchung oder Anmeldung. Dein Konto kannst du jederzeit selbst löschen.</li>
           </ul>
         </aside>
@@ -124,7 +132,7 @@
         <p>Einab.ch ist ein ehrenamtliches Hilfsmittel, mit dem foodsharing-Bezirke in der Schweiz Einführungsabholungen (EinAbs) organisieren. Einab.ch wird <strong>nicht</strong> von foodsharing e.V. oder foodsharing.network betrieben. Für deren Plattform gilt ihre eigene <a href="https://wiki.foodsharing.network/wiki/Datenschutzerkl%C3%A4rung" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p>
 
         <h2>2. Welche Daten wir bearbeiten und wozu</h2>
-        <p>Wir bearbeiten nur die Daten, die wir für die Organisation der EinAbs brauchen.</p>
+        <p>Wir bearbeiten die Daten, die wir für die Organisation der EinAbs brauchen, und eine Besuchsstatistik, um einab.ch zu verbessern.</p>
         <div class="privacy-policy__table-wrap">
           <table>
             <thead><tr><th>Daten</th><th>Woher</th><th>Wozu</th></tr></thead>
@@ -141,11 +149,13 @@
               <tr><td data-label="Daten">Push-Token deines Telefons, Telefontyp (Android/iOS), letzte Nutzung (nur in der EinAb-App)</td><td data-label="Woher">automatisch, nur wenn du Push-Mitteilungen erlaubst</td><td data-label="Wozu">dir unsere Nachrichten auch als Push-Mitteilung schicken</td></tr>
               <tr><td data-label="Daten">Frühere EinAbs (Datum, Betrieb), die ein Bezirk aus seinen bisherigen Listen übernommen hat</td><td data-label="Woher">vom Bezirk</td><td data-label="Wozu">damit dein bisheriger Fortschritt nicht verloren geht</td></tr>
               <tr><td data-label="Daten">E-Mail-Adresse von Mitarbeitenden eines Betriebs im Firmenportal (mit Sprache und Zeitpunkt der Bestätigung)</td><td data-label="Woher">von den Mitarbeitenden, freiwillig und per E-Mail bestätigt</td><td data-label="Wozu">sie über neue Chat-Nachrichten der Foodsharing-Verantwortlichen im Firmenportal informieren</td></tr>
+              <tr><td data-label="Daten">Besuchsstatistik: Art der geöffneten Seite, Aktionen (z. B. Buchung abgeschlossen, Anmelde-Link geöffnet, Schritt der Einführung erledigt, Hilfe genutzt), deine freiwillige Antwort auf «Wie einfach war das?» nach einer Buchung, Bezirk (nicht bei Personen mit einer Aufgabe im Bezirk), Gerätetyp und Betriebssystem, Website oder App, Browser, Sprache, Ladezeit, Fehlercodes, gekürzte IP-Adresse</td><td data-label="Woher">automatisch, ausser du schaltest es aus</td><td data-label="Wozu">verstehen, wie einab.ch genutzt wird, Probleme finden und die App verbessern</td></tr>
             </tbody>
           </table>
         </div>
         <p>Für <strong>EinAb-Gebende</strong> zusätzlich: E-Mail-Adresse, Angaben zu den eigenen EinAbs (Ort, Betrieb, Treffpunkt, private Infos für Teilnehmende), die privaten Infos, die sie pro Betrieb (bei Online-EinAbs pro EinAb-Kategorie) mit dem Betriebsnamen als Vorlage für künftige EinAbs speichern, und ein persönlicher Kalender-Link.</p>
-        <p>Wir setzen <strong>keine</strong> Cookies und verwenden keine Tracking-, Werbe- oder Analysedienste und keine Skripte oder Schriften von Dritten. Dein Browser speichert nur, was die App zum Funktionieren braucht, im Local Storage, und nichts davon geht an Dritte: dein Anmelde-Token mit Vorname und Rolle, deine Sprache, den zuletzt geöffneten Bezirk und die Foodsharing-IDs, mit denen du auf diesem Gerät zuletzt einen Anmelde-Link angefordert hast (höchstens 10; du kannst sie auf der Anmeldeseite entfernen). Wenn du die Eingabe deiner Telefonnummer verschiebst, merkt sich der Browser das, bis du den Tab schliesst. Beim Abmelden wird das Anmelde-Token gelöscht; wenn du die Website-Daten im Browser löschst, ist alles weg. Auf einem geteilten Gerät entferne deine Foodsharing-ID nach der Nutzung aus der Liste. Der Server führt technische Protokolle (z. B. Zeitpunkt und Art einer Anfrage), um Fehler und Missbrauch zu erkennen.</p>
+        <p><strong>Besuchsstatistik:</strong> Wir verwenden die Open-Source-Software Matomo auf unserem eigenen Server. Die Daten geben wir nicht weiter und nutzen sie nicht für Werbung. Die Statistik enthält keine Namen, Foodsharing-IDs, Telefonnummern, Suchtexte oder vollständigen Seitenadressen und ist nicht mit deinem Konto verknüpft. Um zu erkennen, welche Seitenaufrufe zum selben Besuch gehören, berechnet Matomo aus deiner gekürzten IP-Adresse und Angaben zum Browser einen Prüfwert, der höchstens 24 Stunden gilt. Du kannst die Statistik jederzeit mit dem Schalter «Besuchsstatistik» auf dieser Seite ausschalten; das gilt für den Browser oder die App, die du gerade verwendest. Wenn dein Browser «Do Not Track» sendet, erfassen wir nichts.</p>
+        <p>Wir setzen <strong>keine</strong> Cookies und verwenden keine Werbedienste und keine Skripte oder Schriften von Dritten. Dein Browser speichert nur, was die App zum Funktionieren braucht, im Local Storage, und nichts davon geht an Dritte: dein Anmelde-Token mit Vorname und Rolle, deine Sprache, ob du die Besuchsstatistik ausgeschaltet hast, den zuletzt geöffneten Bezirk und die Foodsharing-IDs, mit denen du auf diesem Gerät zuletzt einen Anmelde-Link angefordert hast (höchstens 10; du kannst sie auf der Anmeldeseite entfernen). Wenn du die Eingabe deiner Telefonnummer verschiebst, merkt sich der Browser das, bis du den Tab schliesst. Beim Abmelden wird das Anmelde-Token gelöscht; wenn du die Website-Daten im Browser löschst, ist alles weg. Auf einem geteilten Gerät entferne deine Foodsharing-ID nach der Nutzung aus der Liste. Der Server führt technische Protokolle (z. B. Zeitpunkt und Art einer Anfrage), um Fehler und Missbrauch zu erkennen.</p>
 
         <h2>3. Anmeldung</h2>
         <p>Du gibst deine Foodsharing-ID ein. Wir schicken dir über foodsharing.network eine Nachricht mit einem Anmelde-Link. <strong>Dein foodsharing-Passwort sehen und speichern wir nicht.</strong> Der Link ist 30 Minuten gültig, die Anmeldung danach bis zu 365 Tage oder bis du dich abmeldest. Anmelde-Links und Sitzungen speichern wir nur als Prüfwert (Hash).</p>
@@ -172,7 +182,7 @@
         <p>Die <strong>EinAb-App</strong> (Google Play, App Store) zeigt diese Website an. Ausser dem oben genannten Push-Token erhebt sie keine weiteren Daten als die Website. Push-Mitteilungen kannst du jederzeit im Profil oder in den Einstellungen deines Telefons ausschalten.</p>
 
         <h2>6. Rechtsgrundlagen</h2>
-        <p>Wir halten uns an das Schweizer Datenschutzgesetz (DSG) und, soweit anwendbar, an die DSGVO. Wir bearbeiten deine Daten, um den EinAb-Dienst zu erbringen, den du nutzen möchtest (Art. 6 Abs. 1 lit. b DSGVO), aus dem berechtigten Interesse des Bezirks an einer geordneten Einarbeitung neuer Foodsaver (lit. f), und bei Benachrichtigungen und Umfragen mit deiner Einwilligung (lit. a), die du jederzeit widerrufen kannst.</p>
+        <p>Wir halten uns an das Schweizer Datenschutzgesetz (DSG) und, soweit anwendbar, an die DSGVO. Wir bearbeiten deine Daten, um den EinAb-Dienst zu erbringen, den du nutzen möchtest (Art. 6 Abs. 1 lit. b DSGVO), aus dem berechtigten Interesse des Bezirks an einer geordneten Einarbeitung neuer Foodsaver und unserem berechtigten Interesse, einab.ch mit einer Besuchsstatistik zu verbessern (lit. f), und bei Benachrichtigungen und Umfragen mit deiner Einwilligung (lit. a), die du jederzeit widerrufen kannst.</p>
 
         <h2>7. Wie lange wir Daten speichern</h2>
         <div class="privacy-policy__table-wrap">
@@ -183,6 +193,7 @@
               <tr><td data-label="Daten">Anmelde-Sitzungen</td><td data-label="Dauer">höchstens 365 Tage</td></tr>
               <tr><td data-label="Daten">Links zum Löschen des Kontos</td><td data-label="Dauer">24 Stunden</td></tr>
               <tr><td data-label="Daten">Push-Token</td><td data-label="Dauer">bis du Push ausschaltest oder dich abmeldest, höchstens 180 Tage nach der letzten Nutzung der App</td></tr>
+              <tr><td data-label="Daten">Besuchsstatistik</td><td data-label="Dauer">einzelne Besuche 90 Tage, danach nur zusammengefasste Zahlen</td></tr>
               <tr><td data-label="Daten">Protokolle der Automatisierungen</td><td data-label="Dauer">7 Tage, danach nur anonyme Tageszahlen</td></tr>
               <tr><td data-label="Daten">Benachrichtigungs-Abo</td><td data-label="Dauer">bis du dich abmeldest</td></tr>
               <tr><td data-label="Daten">E-Mail-Adresse im Firmenportal</td><td data-label="Dauer">bis zur Abmeldung, bis die Adresse entfernt oder der Link des Portals erneuert wird; unbestätigte Adressen 7 Tage</td></tr>
@@ -199,7 +210,7 @@
           <li>Auskunft verlangen, welche Daten wir über dich haben, und eine Kopie erhalten,</li>
           <li>falsche Daten berichtigen lassen (deine Telefonnummer kannst du im Profil selbst ändern),</li>
           <li>dein Konto und deine Daten selbst löschen: im Profil unter «Konto löschen» oder ohne Anmeldung auf <a href="/konto-loeschen">einab.ch/konto-loeschen</a> (bestätigt mit einem Link, den du als foodsharing-Nachricht erhältst),</li>
-          <li>einer Bearbeitung widersprechen und Einwilligungen widerrufen (Benachrichtigungen kannst du über den Link in jeder Nachricht abbestellen).</li>
+          <li>einer Bearbeitung widersprechen und Einwilligungen widerrufen (die Besuchsstatistik kannst du mit dem Schalter auf dieser Seite ausschalten, Benachrichtigungen kannst du über den Link in jeder Nachricht abbestellen).</li>
         </ul>
         <p>Schreib dazu an <a href="mailto:info&#64;it4user.ch">info&#64;it4user.ch</a>. Wir antworten innerhalb von 30 Tagen. Du kannst dich auch beim Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB, <a href="https://www.edoeb.admin.ch" target="_blank" rel="noopener">www.edoeb.admin.ch</a>) oder, wenn du in der EU wohnst, bei der Datenschutzbehörde deines Landes beschweren.</p>
 
@@ -207,7 +218,7 @@
         <p>Die Verbindung ist verschlüsselt (HTTPS). Anmelde-Links und Sitzungen speichern wir nur als Hash, Zugangsdaten für foodsharing-Verbindungen verschlüsselt. Zugriff auf Daten haben nur Personen mit der passenden Rolle. Wenn es trotzdem zu einer Datenpanne mit hohem Risiko kommt, informieren wir die Betroffenen und den EDÖB.</p>
 
         <h2>10. Änderungen</h2>
-        <p>Wenn sich diese Erklärung wesentlich ändert, zeigen wir dir die neue Version bei der nächsten Anmeldung und bitten dich, sie zu bestätigen.</p>
+        <p>Wenn sich diese Erklärung wesentlich ändert, informieren wir dich in der App. Erneut bestätigen musst du sie nur, wenn wir dafür deine Einwilligung brauchen. Die aktuelle Version findest du immer auf dieser Seite.</p>
       </article>
     }
   </p-card>

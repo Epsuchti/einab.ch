@@ -1,0 +1,37 @@
+# Matomo for the visit statistics of einab.ch. Setup and required privacy settings: README.md.
+# Matomo does not support PostgreSQL, so it gets its own MariaDB.
+services:
+  matomo-db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    command: --max-allowed-packet=64MB
+    environment:
+      MARIADB_DATABASE: matomo
+      MARIADB_USER: matomo
+      MARIADB_PASSWORD: ${MATOMO_DB_PASSWORD:?set it in .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - matomo-db:/var/lib/mysql
+
+  matomo:
+    image: matomo:6-apache
+    restart: unless-stopped
+    depends_on:
+      - matomo-db
+    environment:
+      MATOMO_DATABASE_HOST: matomo-db
+      MATOMO_DATABASE_ADAPTER: mysql
+      MATOMO_DATABASE_TABLES_PREFIX: matomo_
+      MATOMO_DATABASE_USERNAME: matomo
+      MATOMO_DATABASE_PASSWORD: ${MATOMO_DB_PASSWORD:?set it in .env}
+      MATOMO_DATABASE_DBNAME: matomo
+    volumes:
+      - matomo:/var/www/html
+    # Only reachable through the HTTPS reverse proxy on this server.
+    ports:
+      - "127.0.0.1:8090:80"
+
+volumes:
+  matomo-db:
+  matomo:

@@ -20,6 +20,7 @@ import { I18nService } from './core/i18n.service';
 import { loadingInterceptor } from './core/loading.interceptor';
 import { isNativeApp } from './core/native-app';
 import { PushNotificationService } from './core/push-notification.service';
+import { VisitStatisticsService } from './core/visit-statistics.service';
 import { routes } from './app.routes';
 import { environment } from '../environments/environment';
 
@@ -81,6 +82,7 @@ export const appConfig: ApplicationConfig = {
       inject(AuthFacadeService).startSessionRefresh();
       inject(AppUpdateService).start();
       inject(PushNotificationService).start();
+      inject(VisitStatisticsService).start();
       return i18n.initialize();
     })
   ]

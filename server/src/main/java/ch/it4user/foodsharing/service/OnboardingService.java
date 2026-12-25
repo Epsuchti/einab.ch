@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 public class OnboardingService {
 
     public boolean isPrivacyConsentRequired(User user) {
-        return !AuthService.PRIVACY_POLICY_VERSION.equals(user.getPrivacyConsentVersion());
+        return !AuthService.isValidPrivacyPolicyVersion(user.getPrivacyConsentVersion());
     }
 
     /** The active home Bezirk shows its info page as onboarding step and the user has not read it for this Bezirk. */

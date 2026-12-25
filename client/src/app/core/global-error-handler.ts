@@ -4,6 +4,7 @@ import { ErrorHandler, Injectable, Injector, NgZone, inject } from '@angular/cor
 import { ConnectionStatusService } from './connection-status.service';
 import { ErrorNotifierService } from './error-notifier.service';
 import { PageErrorService } from './page-error.service';
+import { VisitStatisticsService } from './visit-statistics.service';
 
 /**
  * Catches every error no page handled. Backend errors become a translated toast;
@@ -37,7 +38,9 @@ export class GlobalErrorHandler implements ErrorHandler {
     }
     if (isChunkLoadError(cause)) {
       this.zone.run(() => this.injector.get(ConnectionStatusService).markServerUnreachable());
+      return;
     }
+    this.injector.get(VisitStatisticsService).countAppError();
   }
 }
 
