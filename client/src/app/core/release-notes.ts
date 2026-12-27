@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '105',
+    createdAt: '2026-12-27T17:38:00+01:00',
+    changes: {
+      de: [
+        'Die Einladung in den Reinigungs-Betrieb funktioniert wieder. Foodsharing nimmt niemanden mehr direkt ins Team auf: Die Person bekommt eine Einladung und muss sie auf Foodsharing annehmen.',
+        'EinAbs, die schon begonnen haben, können nicht mehr gebucht werden.'
+      ],
+      en: [
+        'Inviting people to the cleaning store works again. Foodsharing no longer adds anyone to a team directly: the person gets an invitation and has to accept it on Foodsharing.',
+        'EinAbs that have already started can no longer be booked.'
+      ],
+      gws: [
+        'D Iiladig in Putz-Betrieb funktioniert wieder. Foodsharing nimmt niemer meh diräkt is Team uf: D Person überchunt e Iiladig und mues si uf Foodsharing aanäh.',
+        'EinAbs, wo scho aagfange händ, chönd nümm buecht werde.'
+      ]
+    }
+  },
+  {
     version: '104',
     createdAt: '2026-12-23T07:37:00+01:00',
     changes: {
