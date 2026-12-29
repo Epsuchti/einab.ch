@@ -191,7 +191,10 @@ public class BookingUserService {
         return bookingUser;
     }
 
-    /** Outcome of adding a person to the team of the Bezirk's cleaning store. */
+    /**
+     * Outcome of inviting a person to the team of the Bezirk's cleaning store. {@code ADDED}: they have an open
+     * invitation, new or from before, and join once they accept it on Foodsharing.
+     */
     public enum CleaningStoreTeam { ADDED, ALREADY_MEMBER, FAILED, NOT_CONFIGURED, SKIPPED }
 
     /** {@code messageSent}: whether the person got a message from this action (only the release reports it). */
@@ -208,7 +211,7 @@ public class BookingUserService {
 
     /**
      * Release without a message (the Bezirk switched it off): no "message sent" mark, but with ON_RELEASE the person
-     * still joins the cleaning store team.
+     * is still invited to the cleaning store team.
      */
     @Transactional
     public CleaningStoreTeam inviteOnRelease(User user) {
@@ -221,8 +224,8 @@ public class BookingUserService {
 
     /**
      * Marks (or unmarks) that an admin sent the user a message about the verification. When newly marked, the person
-     * is also added to the team of the Bezirk's cleaning store, so they can book cleanings right away. A failure there
-     * does not undo the mark; the admin sees the outcome and can add the person by hand.
+     * is also invited to the team of the Bezirk's cleaning store, so they can book cleanings once they accept. A
+     * failure there does not undo the mark; the admin sees the outcome and can invite the person by hand.
      */
     @Transactional
     public VerificationMessageSentResult setVerificationMessageSent(UUID bookingUserId, boolean sent) {
@@ -253,11 +256,14 @@ public class BookingUserService {
             if (foodsharingClient.isStoreMember(bezirk, storeId, user.getFoodsharingId())) {
                 return CleaningStoreTeam.ALREADY_MEMBER;
             }
-            return foodsharingClient.addStoreMember(bezirk, storeId, user.getFoodsharingId())
+            if (foodsharingClient.hasStoreInvitation(bezirk, storeId, user.getFoodsharingId())) {
+                return CleaningStoreTeam.ADDED;
+            }
+            return foodsharingClient.inviteStoreMember(bezirk, storeId, user.getFoodsharingId())
                     ? CleaningStoreTeam.ADDED
                     : CleaningStoreTeam.FAILED;
         } catch (RuntimeException ex) {
-            log.warn("Could not add Foodsharing user {} to cleaning store {}: {}", user.getFoodsharingId(), storeId, ex.getMessage());
+            log.warn("Could not invite Foodsharing user {} to cleaning store {}: {}", user.getFoodsharingId(), storeId, ex.getMessage());
             return CleaningStoreTeam.FAILED;
         }
     }

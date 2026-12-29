@@ -8161,7 +8161,8 @@ components:
           type: string
           enum: [ADDED, ALREADY_MEMBER, FAILED, NOT_CONFIGURED, SKIPPED]
           description: >-
-            Outcome of adding the person to the team of the Bezirk's cleaning store. SKIPPED when the message was
+            Outcome of inviting the person to the team of the Bezirk's cleaning store. ADDED means they have an open
+            invitation, which they still have to accept on Foodsharing. SKIPPED when the message was
             unmarked or had already been marked before.
         messageSent:
           type: boolean
