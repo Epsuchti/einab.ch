@@ -19,6 +19,24 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '106',
+    createdAt: '2026-12-29T21:56:00+01:00',
+    changes: {
+      de: [
+        'Der Spickzettel heisst jetzt «EinAb-Geber:innen Info».',
+        'Auf der Hilfe-Seite steht über dem Text deines Bezirks kein zusätzlicher Titel mehr.'
+      ],
+      en: [
+        'The cheat sheet is now called “EinAb giver info”.',
+        'On the help page, there is no longer an extra title above the text of your district.'
+      ],
+      gws: [
+        'De Spickzettel heisst jetzt «EinAb-Geber:inne Info».',
+        'Uf de Hilf-Siite staht über em Text vo dim Bezirk kein zuesätzliche Titel meh.'
+      ]
+    }
+  },
+  {
     version: '105',
     createdAt: '2026-12-27T17:38:00+01:00',
     changes: {

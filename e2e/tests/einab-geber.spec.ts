@@ -70,7 +70,7 @@ test('EinAb-Geber:in: EinAb anbieten und Buchung sehen', async ({ page, browser 
   });
 
   await step(shots, 'anleitung', async () => {
-    await page.getByRole('link', { name: /Anleitung: Erklärvideo und Spickzettel/ }).click();
+    await page.getByRole('link', { name: /Anleitung: Erklärvideo und EinAb-Geber:innen Info/ }).click();
     await expect(page).toHaveURL(/\/help$/);
   });
 
