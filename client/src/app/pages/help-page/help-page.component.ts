@@ -17,6 +17,7 @@ import { ErrorNotifierService } from '../../core/error-notifier.service';
 import { MarkdownViewComponent } from '../../core/markdown-view.component';
 import { isNativeApp } from '../../core/native-app';
 import { NavigationHistoryService } from '../../core/navigation-history.service';
+import { PdfSource, PdfViewerComponent } from '../../core/pdf-viewer.component';
 import { SessionService } from '../../core/session.service';
 
 /**
@@ -27,7 +28,7 @@ import { SessionService } from '../../core/session.service';
 @Component({
   selector: 'app-help-page',
   standalone: true,
-  imports: [RouterLink, FormsModule, ButtonModule, DialogModule, InputTextModule, TextareaModule, MarkdownViewComponent],
+  imports: [RouterLink, FormsModule, ButtonModule, DialogModule, InputTextModule, TextareaModule, MarkdownViewComponent, PdfViewerComponent],
   templateUrl: './help-page.component.html',
   styleUrl: './help-page.component.scss'
 })
@@ -47,9 +48,10 @@ export class HelpPageComponent {
   protected readonly isTeacher = computed(() => this.sessionService.isAuthenticated() && this.sessionService.hasPermission(UserPermission.CanGiveEinAbs));
   /**
    * The app's web view cannot show PDFs (Android) or has no way back from one (iOS),
-   * so there the cheat sheet is only shown as an image inside the page.
+   * so there they open in the viewer inside the page and cannot be downloaded.
    */
-  protected readonly showPdfLinks = !isNativeApp();
+  protected readonly nativeApp = isNativeApp();
+  protected readonly viewerPdf = signal<PdfSource | null>(null);
   protected readonly sheetZoomVisible = signal(false);
 
   private readonly cheatSheetApi = inject(CheatSheetService);
@@ -123,8 +125,13 @@ export class HelpPageComponent {
     const bezirkSlug = this.sheetBezirkSlug();
     if (bezirkSlug) {
       this.pdfLoading.set(true);
-      openBlobInNewTab(this.cheatSheetApi.getCheatSheetPdf({ bezirkSlug }).pipe(finalize(() => this.pdfLoading.set(false))),
-        (error) => this.errorNotifier.notify(error));
+      const file = this.cheatSheetApi.getCheatSheetPdf({ bezirkSlug }).pipe(finalize(() => this.pdfLoading.set(false)));
+      const onError = (error: unknown) => this.errorNotifier.notify(error);
+      if (this.nativeApp) {
+        file.subscribe({ next: (blob) => this.viewerPdf.set(blob), error: onError });
+      } else {
+        openBlobInNewTab(file, onError);
+      }
     }
   }
 

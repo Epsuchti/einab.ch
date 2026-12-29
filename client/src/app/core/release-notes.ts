@@ -20,19 +20,25 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: '106',
-    createdAt: '2026-12-29T21:56:00+01:00',
+    createdAt: '2026-12-29T22:12:00+01:00',
     changes: {
       de: [
         'Der Spickzettel heisst jetzt «EinAb-Geber:innen Info».',
-        'Auf der Hilfe-Seite steht über dem Text deines Bezirks kein zusätzlicher Titel mehr.'
+        'Auf der Hilfe-Seite steht über dem Text deines Bezirks kein zusätzlicher Titel mehr.',
+        'Das PDF der «EinAb-Geber:innen Info» lässt sich jetzt auch in der Handy-App öffnen und vergrössern.',
+        'In den Bezirk-Einstellungen steht jetzt, dass der Text der Info mit einem eigenen Titel beginnen soll.'
       ],
       en: [
         'The cheat sheet is now called “EinAb giver info”.',
-        'On the help page, there is no longer an extra title above the text of your district.'
+        'On the help page, there is no longer an extra title above the text of your district.',
+        'The PDF of the “EinAb giver info” can now also be opened and enlarged in the phone app.',
+        'The district settings now say that the text of the info should start with its own title.'
       ],
       gws: [
         'De Spickzettel heisst jetzt «EinAb-Geber:inne Info».',
-        'Uf de Hilf-Siite staht über em Text vo dim Bezirk kein zuesätzliche Titel meh.'
+        'Uf de Hilf-Siite staht über em Text vo dim Bezirk kein zuesätzliche Titel meh.',
+        'S PDF vo de «EinAb-Geber:inne Info» chasch jetzt au i de Handy-App uftue und grösser mache.',
+        'I de Bezirk-Iistellige staht jetzt, dass de Text vo de Info mit emene eigene Titel aafange söll.'
       ]
     }
   },
