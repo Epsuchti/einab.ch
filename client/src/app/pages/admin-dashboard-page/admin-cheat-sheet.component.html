@@ -27,9 +27,7 @@
             <input #pdfInput type="file" accept="application/pdf,.pdf" hidden (change)="pickPdf(pdfInput)" />
             <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-upload" [label]="i18n.t(pdf() ? 'admin.cheatSheet.replace' : 'admin.cheatSheet.upload')" [loading]="pdfBusy()" (click)="pdfInput.click()"></button>
             @if (pdf(); as file) {
-              @if (canOpenPdf) {
-                <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-external-link" [label]="i18n.t('teacherGuide.openPdf')" (click)="openPdf()"></button>
-              }
+              <button pButton type="button" severity="secondary" [outlined]="true" icon="pi pi-external-link" [label]="i18n.t('teacherGuide.openPdf')" (click)="openPdf()"></button>
               <button pButton type="button" severity="danger" [outlined]="true" icon="pi pi-trash" [label]="i18n.t('admin.cheatSheet.remove')" [disabled]="pdfBusy()" (click)="confirmRemovePdf(file.fileName)"></button>
             }
           </div>
@@ -42,3 +40,5 @@
     }
   </div>
 </p-card>
+
+<app-pdf-viewer [(source)]="viewerPdf" [title]="i18n.t('admin.cheatSheet.title')" />
