@@ -683,6 +683,7 @@
   "error.AUTHENTICATION_REQUIRED": "Aameldig nötig.",
   "error.ACCESS_DENIED": "Kei Zugriff.",
   "error.VALIDATION_FAILED": "Bitte d Igabä prüefe.",
+  "error.OUTDATED_APP": "Es git e neui Version vo de App. Lad d Site bitte neu und probier s nomal.",
   "error.INVALID_FOODSHARING_CREDENTIALS": "D Foodsharing-E-Mail-Adräss oder s Passwort isch falsch.",
   "error.FOODSHARING_ACCOUNT_LOGIN_FAILED": "D App chan sich grad nöd mit ihrem Foodsharing-Konto aamälde, drum chan kei Nachricht verschickt werde. Probier s bitte spöter nomal. Wänn s wiiterhin nöd gaht, mäld di bitte bi de Botschafter:inne.",
   "error.RESOURCE_NOT_FOUND": "Nöd gfunde.",
