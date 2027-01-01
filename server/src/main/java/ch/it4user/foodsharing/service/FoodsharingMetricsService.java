@@ -3,11 +3,13 @@ package ch.it4user.foodsharing.service;
 import ch.it4user.foodsharing.domain.entity.Bezirk;
 import ch.it4user.foodsharing.domain.entity.FoodsharingMetricDailyCount;
 import ch.it4user.foodsharing.domain.entity.FoodsharingOpenSlotAdvertisementAudit;
+import ch.it4user.foodsharing.domain.entity.FoodsharingOutage;
 import ch.it4user.foodsharing.domain.entity.Slot;
 import ch.it4user.foodsharing.domain.entity.User;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
 import ch.it4user.foodsharing.repository.FoodsharingMetricDailyCountRepository;
 import ch.it4user.foodsharing.repository.FoodsharingOpenSlotAdvertisementAuditRepository;
+import ch.it4user.foodsharing.repository.FoodsharingOutageRepository;
 import ch.it4user.foodsharing.repository.FoodsharingPickupAutomationAuditRepository;
 import ch.it4user.foodsharing.repository.FoodsharingRequestAutomationAuditRepository;
 import ch.it4user.foodsharing.repository.FoodsharingStoreInfoCancellationRepository;
@@ -48,6 +50,7 @@ public class FoodsharingMetricsService {
     private final FoodsharingRequestAutomationAuditRepository requestAuditRepository;
     private final FoodsharingOpenSlotAdvertisementAuditRepository advertisementAuditRepository;
     private final FoodsharingStoreInfoCancellationRepository cancellationRepository;
+    private final FoodsharingOutageRepository outageRepository;
     private final SlotRepository slotRepository;
     private final FoodsharingPickupAutomationService automationService;
     private final FoodsharingMyPickupsService myPickupsService;
@@ -57,7 +60,8 @@ public class FoodsharingMetricsService {
             FoodsharingPickupAutomationAuditRepository pickupAuditRepository,
             FoodsharingRequestAutomationAuditRepository requestAuditRepository,
             FoodsharingOpenSlotAdvertisementAuditRepository advertisementAuditRepository,
-            FoodsharingStoreInfoCancellationRepository cancellationRepository, SlotRepository slotRepository,
+            FoodsharingStoreInfoCancellationRepository cancellationRepository,
+            FoodsharingOutageRepository outageRepository, SlotRepository slotRepository,
             FoodsharingPickupAutomationService automationService, FoodsharingMyPickupsService myPickupsService) {
         this.currentActorService = currentActorService;
         this.bezirkService = bezirkService;
@@ -67,6 +71,7 @@ public class FoodsharingMetricsService {
         this.requestAuditRepository = requestAuditRepository;
         this.advertisementAuditRepository = advertisementAuditRepository;
         this.cancellationRepository = cancellationRepository;
+        this.outageRepository = outageRepository;
         this.slotRepository = slotRepository;
         this.automationService = automationService;
         this.myPickupsService = myPickupsService;
@@ -164,7 +169,21 @@ public class FoodsharingMetricsService {
             }
         }));
 
-        return new MetricsView(days, fromDay, toDay, totals, daily, advertsWaiting, coverage(bezirk, stores, now));
+        return new MetricsView(days, fromDay, toDay, totals, daily, advertsWaiting, coverage(bezirk, stores, now),
+                outages(periodStart, now));
+    }
+
+    /** Foodsharing outages that touch the period (the same for every Bezirk), newest first. */
+    private OutagesView outages(Instant periodStart, Instant now) {
+        Duration inPeriod = Duration.ZERO;
+        List<OutageView> outages = new ArrayList<>();
+        for (FoodsharingOutage outage : outageRepository.findAllSince(periodStart)) {
+            Instant from = outage.getStartedAt();
+            Instant to = outage.getEndedAt() == null ? now : outage.getEndedAt();
+            inPeriod = inPeriod.plus(Duration.between(from.isBefore(periodStart) ? periodStart : from, to));
+            outages.add(new OutageView(from, outage.getEndedAt(), Duration.between(from, to).toMinutes()));
+        }
+        return new OutagesView(inPeriod.toMinutes(), outages);
     }
 
     /** False for stores the pickups page only knows by id ("#123"), e.g. stores without any automation. */
@@ -207,7 +226,13 @@ public class FoodsharingMetricsService {
     }
 
     public record MetricsView(int periodDays, LocalDate fromDay, LocalDate toDay, Map<String, Long> totals,
-            List<MetricDailyValue> daily, int advertsWaiting, CoverageView coverage) {}
+            List<MetricDailyValue> daily, int advertsWaiting, CoverageView coverage, OutagesView outages) {}
+
+    /** {@code totalMinutes}: offline time within the period only; the outages themselves have their full length. */
+    public record OutagesView(long totalMinutes, List<OutageView> outages) {}
+
+    /** {@code to} is null while the outage is still running. */
+    public record OutageView(Instant from, Instant to, long minutes) {}
 
     public record MetricDailyValue(LocalDate day, String key, long value) {}
 

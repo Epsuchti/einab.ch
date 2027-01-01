@@ -2395,6 +2395,42 @@
                       <p class="general-settings__hint">{{ i18n.t('metrics.noCoverage') }}</p>
                     }
                   </section>
+                  <section class="automation-group">
+                    <div class="automation-group__label">{{ i18n.t('metrics.outagesTitle') }}</div>
+                    <p class="general-settings__hint">{{ i18n.t('metrics.outagesHint') }}</p>
+                    <div class="automation-metrics">
+                      <div class="automation-metrics__tile">
+                        <span class="automation-metrics__label">{{ i18n.t('metrics.outageTotal') }}</span>
+                        <strong class="automation-metrics__value">{{ formatDuration(m.outageMinutes) }}</strong>
+                      </div>
+                      <div class="automation-metrics__tile">
+                        <span class="automation-metrics__label">{{ i18n.t('metrics.outageCount') }}</span>
+                        <strong class="automation-metrics__value">{{ m.outages.length }}</strong>
+                      </div>
+                    </div>
+                    @if (m.outages.length) {
+                      <p-table class="automation-responsive-table" [value]="m.outages" [paginator]="m.outages.length > 10" [rows]="10">
+                        <ng-template pTemplate="header"
+                          ><tr>
+                            <th>{{ i18n.t('metrics.outageFrom') }}</th>
+                            <th>{{ i18n.t('metrics.outageTo') }}</th>
+                            <th>{{ i18n.t('metrics.outageDuration') }}</th>
+                          </tr></ng-template
+                        >
+                        <ng-template pTemplate="body" let-outage
+                          ><tr>
+                            <td [attr.data-label]="i18n.t('metrics.outageFrom')">{{ outage.from | zurichDateTime: 'short' }}</td>
+                            <td [attr.data-label]="i18n.t('metrics.outageTo')">
+                              {{ outage.to ? (outage.to | zurichDateTime: 'short') : i18n.t('metrics.outageRunning') }}
+                            </td>
+                            <td [attr.data-label]="i18n.t('metrics.outageDuration')">{{ formatDuration(outage.minutes) }}</td>
+                          </tr></ng-template
+                        >
+                      </p-table>
+                    } @else {
+                      <p class="general-settings__hint">{{ i18n.t('metrics.noOutages') }}</p>
+                    }
+                  </section>
                   <details class="metrics-more">
                     <summary>{{ i18n.t('metrics.more') }}</summary>
 
