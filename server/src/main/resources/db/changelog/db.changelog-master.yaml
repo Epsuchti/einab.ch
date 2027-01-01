@@ -239,3 +239,6 @@ databaseChangeLog:
   - include:
       file: db.changelog-081-bezirk-categories.yaml
       relativeToChangelogFile: true
+  - include:
+      file: db.changelog-082-foodsharing-outages.yaml
+      relativeToChangelogFile: true

@@ -515,15 +515,31 @@ public class FoodsharingClient {
                 .anyMatch(id -> id != null && String.valueOf(id).equals(foodsharingId));
     }
 
-    /**
-     * Adds the user to the team of the store. The account must be responsible for the store. Returns false when the
-     * outbound guard blocks it (test/local environments).
-     */
-    public boolean addStoreMember(Bezirk bezirk, long storeId, String foodsharingId) {
-        if (!outboundGuard.allowFoodsharingUser(foodsharingId, "add to team of store " + storeId)) {
+    /** Whether the user has an open invitation to the team of the store. The account must be responsible for the store. */
+    public boolean hasStoreInvitation(Bezirk bezirk, long storeId, String foodsharingId) {
+        Object body = exchange(bezirk, "GET", "/api/stores/{storeId}/invitations", null, Object.class, false, storeId);
+        if (!(body instanceof List<?> invitations)) {
             return false;
         }
-        exchange(bezirk, "POST", "/api/stores/{storeId}/members/{userId}", null, Void.class, false, storeId, foodsharingId);
+        return invitations.stream()
+                .filter(Map.class::isInstance)
+                .map(invitation -> ((Map<?, ?>) invitation).get("user"))
+                .filter(Map.class::isInstance)
+                .map(user -> ((Map<?, ?>) user).get("id"))
+                .anyMatch(id -> id != null && String.valueOf(id).equals(foodsharingId));
+    }
+
+    /**
+     * Invites the user to the team of the store; they join once they accept on Foodsharing, which has no way to add
+     * people directly. Foodsharing answers 422 when the user is already invited, has applied or is in the team. The
+     * account must be responsible for the store. Returns false when the outbound guard blocks it (test/local
+     * environments).
+     */
+    public boolean inviteStoreMember(Bezirk bezirk, long storeId, String foodsharingId) {
+        if (!outboundGuard.allowFoodsharingUser(foodsharingId, "invite to team of store " + storeId)) {
+            return false;
+        }
+        exchange(bezirk, "POST", "/api/stores/{storeId}/invitations/{userId}", null, Void.class, false, storeId, foodsharingId);
         return true;
     }
 

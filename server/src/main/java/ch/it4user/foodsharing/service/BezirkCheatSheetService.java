@@ -19,7 +19,7 @@ public class BezirkCheatSheetService {
 
     private static final byte[] PDF_HEADER = "%PDF-".getBytes(StandardCharsets.US_ASCII);
     private static final int MAX_FILE_NAME_LENGTH = 200;
-    private static final String DEFAULT_FILE_NAME = "Spickzettel.pdf";
+    private static final String DEFAULT_FILE_NAME = "EinAb-Geberinnen-Info.pdf";
 
     private final BezirkCheatSheetRepository cheatSheetRepository;
     private final BezirkCheatSheetPdfRepository pdfRepository;

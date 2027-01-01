@@ -19,6 +19,81 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '108',
+    createdAt: '2027-01-01T20:41:00+01:00',
+    changes: {
+      de: [
+        'Bei den Automationen zeigt der Tab «Metriken» jetzt, wann und wie lange foodsharing.network offline war. Erfasst werden Ausfälle ab dieser Version.'
+      ],
+      en: [
+        'In the automations, the “Metrics” tab now shows when and for how long foodsharing.network was offline. Outages are recorded from this version on.'
+      ],
+      gws: [
+        'Bi de Automatione zeigt de Tab «Metrike» jetzt, wänn und wie lang foodsharing.network offline gsi isch. Erfasst werded Uusfäll ab dere Version.'
+      ]
+    }
+  },
+  {
+    version: '107',
+    createdAt: '2026-12-30T13:39:00+01:00',
+    changes: {
+      de: [
+        'Beim Speichern einer EinAb kam manchmal die Meldung «categoryId: must not be null», weil im Browser noch eine alte Version der App offen war. Die App lädt eine neue Version jetzt früher, meist gleich beim Öffnen oder Zurückkehren.',
+        'Hast du schon etwas eingegeben, bleibt es stehen. Passt die alte Version nicht mehr, sagt dir die App jetzt klar, dass du die Seite neu laden sollst.'
+      ],
+      en: [
+        'Saving an EinAb sometimes failed with “categoryId: must not be null” because an old version of the app was still open in the browser. The app now loads a new version sooner, usually right when you open it or come back to it.',
+        'If you have already entered something, it stays there. If the old version no longer works, the app now clearly tells you to reload the page.'
+      ],
+      gws: [
+        'Bim Spichere vonere EinAb isch mängisch d Mäldig «categoryId: must not be null» cho, will im Browser no en alti Version vo de App offe gsi isch. D App ladt e neui Version jetzt früener, meischtens grad bim Uftue oder Zruggcho.',
+        'Häsch scho öppis iigäh, bliibt s staa. Passt di alt Version nüme, seit der d App jetzt klar, dass du d Site neu lade söllsch.'
+      ]
+    }
+  },
+  {
+    version: '106',
+    createdAt: '2026-12-29T22:12:00+01:00',
+    changes: {
+      de: [
+        'Der Spickzettel heisst jetzt «EinAb-Geber:innen Info».',
+        'Auf der Hilfe-Seite steht über dem Text deines Bezirks kein zusätzlicher Titel mehr.',
+        'Das PDF der «EinAb-Geber:innen Info» lässt sich jetzt auch in der Handy-App öffnen und vergrössern.',
+        'In den Bezirk-Einstellungen steht jetzt, dass der Text der Info mit einem eigenen Titel beginnen soll.'
+      ],
+      en: [
+        'The cheat sheet is now called “EinAb giver info”.',
+        'On the help page, there is no longer an extra title above the text of your district.',
+        'The PDF of the “EinAb giver info” can now also be opened and enlarged in the phone app.',
+        'The district settings now say that the text of the info should start with its own title.'
+      ],
+      gws: [
+        'De Spickzettel heisst jetzt «EinAb-Geber:inne Info».',
+        'Uf de Hilf-Siite staht über em Text vo dim Bezirk kein zuesätzliche Titel meh.',
+        'S PDF vo de «EinAb-Geber:inne Info» chasch jetzt au i de Handy-App uftue und grösser mache.',
+        'I de Bezirk-Iistellige staht jetzt, dass de Text vo de Info mit emene eigene Titel aafange söll.'
+      ]
+    }
+  },
+  {
+    version: '105',
+    createdAt: '2026-12-27T17:38:00+01:00',
+    changes: {
+      de: [
+        'Die Einladung in den Reinigungs-Betrieb funktioniert wieder. Foodsharing nimmt niemanden mehr direkt ins Team auf: Die Person bekommt eine Einladung und muss sie auf Foodsharing annehmen.',
+        'EinAbs, die schon begonnen haben, können nicht mehr gebucht werden.'
+      ],
+      en: [
+        'Inviting people to the cleaning store works again. Foodsharing no longer adds anyone to a team directly: the person gets an invitation and has to accept it on Foodsharing.',
+        'EinAbs that have already started can no longer be booked.'
+      ],
+      gws: [
+        'D Iiladig in Putz-Betrieb funktioniert wieder. Foodsharing nimmt niemer meh diräkt is Team uf: D Person überchunt e Iiladig und mues si uf Foodsharing aanäh.',
+        'EinAbs, wo scho aagfange händ, chönd nümm buecht werde.'
+      ]
+    }
+  },
+  {
     version: '104',
     createdAt: '2026-12-23T07:37:00+01:00',
     changes: {
