@@ -11,6 +11,7 @@ import { confirmAction } from '../../core/confirm-action';
 import { ErrorNotifierService } from '../../core/error-notifier.service';
 import { I18nService } from '../../core/i18n.service';
 import { isNativeApp } from '../../core/native-app';
+import { PdfSource, PdfViewerComponent } from '../../core/pdf-viewer.component';
 import { LanguageTexts, MarkdownTextsEditorComponent } from './markdown-texts-editor.component';
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
@@ -19,7 +20,7 @@ const MAX_PDF_BYTES = 10 * 1024 * 1024;
 @Component({
   selector: 'app-admin-cheat-sheet',
   standalone: true,
-  imports: [ButtonModule, CardModule, MarkdownTextsEditorComponent],
+  imports: [ButtonModule, CardModule, MarkdownTextsEditorComponent, PdfViewerComponent],
   templateUrl: './admin-cheat-sheet.component.html',
   styleUrl: './admin-cheat-sheet.component.scss'
 })
@@ -37,7 +38,7 @@ export class AdminCheatSheetComponent {
   protected readonly pdf = signal<CheatSheetPdfInfo | null>(null);
   protected readonly saving = signal(false);
   protected readonly pdfBusy = signal(false);
-  protected readonly canOpenPdf = !isNativeApp();
+  protected readonly viewerPdf = signal<PdfSource | null>(null);
   private request?: Subscription;
 
   constructor() {
@@ -96,7 +97,13 @@ export class AdminCheatSheetComponent {
   }
 
   protected openPdf(): void {
-    openBlobInNewTab(this.cheatSheetApi.getCheatSheetPdf({ bezirkSlug: this.bezirkContext.currentSlug() }), (error) => this.showError(error));
+    const file = this.cheatSheetApi.getCheatSheetPdf({ bezirkSlug: this.bezirkContext.currentSlug() });
+    const onError = (error: unknown) => this.showError(error);
+    if (isNativeApp()) {
+      file.subscribe({ next: (blob) => this.viewerPdf.set(blob), error: onError });
+    } else {
+      openBlobInNewTab(file, onError);
+    }
   }
 
   protected confirmRemovePdf(fileName: string): void {

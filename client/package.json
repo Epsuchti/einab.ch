@@ -31,6 +31,7 @@
     "@primeuix/themes": "^2.0.3",
     "firebase": "^12.19.0",
     "marked": "^16.4.2",
+    "pdfjs-dist": "4.10.38",
     "primeicons": "^7.0.0",
     "primeng": "^21.1.9",
     "rxjs": "~7.8.0",

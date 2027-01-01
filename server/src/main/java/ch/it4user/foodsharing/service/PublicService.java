@@ -8,6 +8,7 @@ import ch.it4user.foodsharing.domain.enumtype.LanguageCode;
 import ch.it4user.foodsharing.domain.enumtype.SlotStatus;
 import ch.it4user.foodsharing.repository.SlotRepository;
 import ch.it4user.foodsharing.repository.UserRepository;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -108,7 +109,8 @@ public class PublicService {
         userRepository.findByIdForUpdate(bookingUser.getId());
         Slot slot = slotRepository.findForUpdateByIdAndBezirk(slotId, bezirk)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, ApiErrorCode.SLOT_NOT_FOUND));
-        if (slot.getStatus() != SlotStatus.AVAILABLE) {
+        // The list hides EinAbs that have started, but a page opened earlier may still show them.
+        if (slot.getStatus() != SlotStatus.AVAILABLE || !slot.getEinAb().getStartDateTime().isAfter(Instant.now())) {
             throw new ApiException(HttpStatus.CONFLICT, ApiErrorCode.SLOT_NOT_AVAILABLE);
         }
         if (slotRepository.existsByBookingUserAndStatusInAndEinAb(
@@ -134,7 +136,7 @@ public class PublicService {
 
         slot.setBookingUser(bookingUser);
         slot.setStatus(SlotStatus.BOOKED);
-        slot.setBookedAt(java.time.Instant.now());
+        slot.setBookedAt(Instant.now());
         if (slot.getEinAb().isOnline()) {
             Slot nextOnlineSlot = new Slot();
             nextOnlineSlot.setEinAb(slot.getEinAb());

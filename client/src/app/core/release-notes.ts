@@ -19,6 +19,48 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '106',
+    createdAt: '2026-12-29T22:12:00+01:00',
+    changes: {
+      de: [
+        'Der Spickzettel heisst jetzt «EinAb-Geber:innen Info».',
+        'Auf der Hilfe-Seite steht über dem Text deines Bezirks kein zusätzlicher Titel mehr.',
+        'Das PDF der «EinAb-Geber:innen Info» lässt sich jetzt auch in der Handy-App öffnen und vergrössern.',
+        'In den Bezirk-Einstellungen steht jetzt, dass der Text der Info mit einem eigenen Titel beginnen soll.'
+      ],
+      en: [
+        'The cheat sheet is now called “EinAb giver info”.',
+        'On the help page, there is no longer an extra title above the text of your district.',
+        'The PDF of the “EinAb giver info” can now also be opened and enlarged in the phone app.',
+        'The district settings now say that the text of the info should start with its own title.'
+      ],
+      gws: [
+        'De Spickzettel heisst jetzt «EinAb-Geber:inne Info».',
+        'Uf de Hilf-Siite staht über em Text vo dim Bezirk kein zuesätzliche Titel meh.',
+        'S PDF vo de «EinAb-Geber:inne Info» chasch jetzt au i de Handy-App uftue und grösser mache.',
+        'I de Bezirk-Iistellige staht jetzt, dass de Text vo de Info mit emene eigene Titel aafange söll.'
+      ]
+    }
+  },
+  {
+    version: '105',
+    createdAt: '2026-12-27T17:38:00+01:00',
+    changes: {
+      de: [
+        'Die Einladung in den Reinigungs-Betrieb funktioniert wieder. Foodsharing nimmt niemanden mehr direkt ins Team auf: Die Person bekommt eine Einladung und muss sie auf Foodsharing annehmen.',
+        'EinAbs, die schon begonnen haben, können nicht mehr gebucht werden.'
+      ],
+      en: [
+        'Inviting people to the cleaning store works again. Foodsharing no longer adds anyone to a team directly: the person gets an invitation and has to accept it on Foodsharing.',
+        'EinAbs that have already started can no longer be booked.'
+      ],
+      gws: [
+        'D Iiladig in Putz-Betrieb funktioniert wieder. Foodsharing nimmt niemer meh diräkt is Team uf: D Person überchunt e Iiladig und mues si uf Foodsharing aanäh.',
+        'EinAbs, wo scho aagfange händ, chönd nümm buecht werde.'
+      ]
+    }
+  },
+  {
     version: '104',
     createdAt: '2026-12-23T07:37:00+01:00',
     changes: {
