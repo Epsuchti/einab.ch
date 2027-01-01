@@ -29,6 +29,7 @@ import ch.it4user.foodsharing.openapi.model.FoodsharingPickupExtraSlotAudit;
 import ch.it4user.foodsharing.openapi.model.FoodsharingMetricCount;
 import ch.it4user.foodsharing.openapi.model.FoodsharingMetricDailyValue;
 import ch.it4user.foodsharing.openapi.model.FoodsharingMetricsOverview;
+import ch.it4user.foodsharing.openapi.model.FoodsharingOutageEntry;
 import ch.it4user.foodsharing.openapi.model.FoodsharingPickupCoverage;
 import ch.it4user.foodsharing.openapi.model.FoodsharingStoreCoverage;
 import ch.it4user.foodsharing.openapi.model.FoodsharingCleaningRuleExemption;
@@ -1040,6 +1041,14 @@ public class AdminController implements AdminApi {
         coverageResponse.setOldestRefreshAt(toOffsetDateTime(coverage.oldestRefreshAt()));
         coverageResponse.setStores(coverage.stores().stream().map(this::toFoodsharingStoreCoverage).toList());
         response.setCoverage(coverageResponse);
+        response.setOutageMinutes(view.outages().totalMinutes());
+        response.setOutages(view.outages().outages().stream().map(outage -> {
+            FoodsharingOutageEntry entry = new FoodsharingOutageEntry();
+            entry.setFrom(toOffsetDateTime(outage.from()));
+            entry.setTo(toOffsetDateTime(outage.to()));
+            entry.setMinutes(outage.minutes());
+            return entry;
+        }).toList());
         return ResponseEntity.ok(response);
     }
 

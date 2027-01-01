@@ -7822,7 +7822,7 @@ components:
             $ref: '#/components/schemas/NewcomerBlocked'
     FoodsharingMetricsOverview:
       type: object
-      required: [periodDays, fromDay, toDay, counts, daily, advertsWaiting, coverage]
+      required: [periodDays, fromDay, toDay, counts, daily, advertsWaiting, coverage, outageMinutes, outages]
       properties:
         periodDays:
           type: integer
@@ -7849,6 +7849,31 @@ components:
           description: Sent advertisements whose pickup is still ahead and not filled yet.
         coverage:
           $ref: '#/components/schemas/FoodsharingPickupCoverage'
+        outageMinutes:
+          type: integer
+          format: int64
+          description: Minutes within the period during which Foodsharing was offline.
+        outages:
+          type: array
+          description: Foodsharing outages that touch the period, newest first.
+          items:
+            $ref: '#/components/schemas/FoodsharingOutageEntry'
+    FoodsharingOutageEntry:
+      type: object
+      required: [from, minutes]
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+          nullable: true
+          description: Empty while the outage is still running.
+        minutes:
+          type: integer
+          format: int64
+          description: Full length of the outage, so far if it is still running.
     FoodsharingMetricCount:
       type: object
       required: [key, value]

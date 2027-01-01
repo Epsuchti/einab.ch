@@ -19,6 +19,21 @@ export type ReleaseNoteLanguage = 'de' | 'en' | 'gws';
 /** Newest first. */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '108',
+    createdAt: '2027-01-01T20:41:00+01:00',
+    changes: {
+      de: [
+        'Bei den Automationen zeigt der Tab «Metriken» jetzt, wann und wie lange foodsharing.network offline war. Erfasst werden Ausfälle ab dieser Version.'
+      ],
+      en: [
+        'In the automations, the “Metrics” tab now shows when and for how long foodsharing.network was offline. Outages are recorded from this version on.'
+      ],
+      gws: [
+        'Bi de Automatione zeigt de Tab «Metrike» jetzt, wänn und wie lang foodsharing.network offline gsi isch. Erfasst werded Uusfäll ab dere Version.'
+      ]
+    }
+  },
+  {
     version: '107',
     createdAt: '2026-12-30T13:39:00+01:00',
     changes: {
