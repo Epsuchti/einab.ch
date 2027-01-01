@@ -1,14 +1,21 @@
 package ch.it4user.foodsharing.service;
 
+import ch.it4user.foodsharing.domain.entity.FoodsharingOutage;
+import ch.it4user.foodsharing.repository.FoodsharingOutageRepository;
+import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
@@ -17,7 +24,8 @@ import org.springframework.web.client.RestClient;
  * While the breaker is open, scheduled automation runs are skipped and only a cheap probe request is sent
  * every {@code outage-probe-interval}. Finished outages are remembered so that time-based rules
  * (linked-store booking window) do not count the time during which users could not book.
- * The state is kept in memory: after an application restart a running outage is detected again by the next failing call.
+ * Outages are also saved to the database, for the metrics and so that an application restart neither forgets a running
+ * outage nor the recent ones.
  */
 @Component
 public class FoodsharingAvailability {
@@ -25,16 +33,40 @@ public class FoodsharingAvailability {
     private static final Duration OUTAGE_HISTORY = Duration.ofDays(3);
 
     private final RestClient probeClient;
+    private final FoodsharingOutageRepository outageRepository;
+    private final TransactionTemplate outageTransaction;
     private final Duration probeInterval;
     private Instant lastOkAt = Instant.now();
     private Instant downSince;
+    /** Saved row of the running outage; null while online or if it could not be saved. */
+    private UUID runningOutageId;
     private Instant nextProbeAt;
     private final List<Outage> finishedOutages = new ArrayList<>();
 
-    public FoodsharingAvailability(AppProperties appProperties,
+    public FoodsharingAvailability(AppProperties appProperties, FoodsharingOutageRepository outageRepository,
+                                   PlatformTransactionManager transactionManager,
                                    @Value("${app.foodsharing.automation.outage-probe-interval:PT10M}") Duration probeInterval) {
         this.probeClient = RestClient.builder().baseUrl(appProperties.getFoodsharing().getBaseUrl()).build();
         this.probeInterval = probeInterval;
+        this.outageRepository = outageRepository;
+        // Own transaction: the failed automation run that noticed the outage may roll back.
+        this.outageTransaction = new TransactionTemplate(transactionManager);
+        this.outageTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    /** Takes over the saved outages after a restart; a running one is probed again by the first scheduled run. */
+    @PostConstruct
+    synchronized void restoreOutages() {
+        Instant now = Instant.now();
+        for (FoodsharingOutage outage : outageRepository.findAllSince(now.minus(OUTAGE_HISTORY))) {
+            if (outage.getEndedAt() != null) {
+                finishedOutages.add(new Outage(outage.getStartedAt(), outage.getEndedAt()));
+            } else if (downSince == null) {
+                downSince = outage.getStartedAt();
+                runningOutageId = outage.getId();
+                nextProbeAt = now;
+            }
+        }
     }
 
     private record Outage(Instant from, Instant to) {}
@@ -81,6 +113,7 @@ public class FoodsharingAvailability {
         // The site may have gone down any time since the last successful contact.
         downSince = lastOkAt.isBefore(now) ? lastOkAt : now;
         nextProbeAt = now.plus(probeInterval);
+        saveOutage(null);
         log.warn("Foodsharing is offline ({}: {}); skipping all automations, next check in {} min.",
                 where, summarize(failure), probeInterval.toMinutes());
         return true;
@@ -151,10 +184,28 @@ public class FoodsharingAvailability {
     private void markUp(Instant now) {
         log.info("Foodsharing is back online after an outage since {}; automations resume.", downSince);
         finishedOutages.add(new Outage(downSince, now));
+        saveOutage(now);
+        runningOutageId = null;
         finishedOutages.removeIf(outage -> outage.to().isBefore(now.minus(OUTAGE_HISTORY)));
         downSince = null;
         nextProbeAt = null;
         lastOkAt = now;
+    }
+
+    /** Saves the running outage. A database problem must not stop the circuit breaker, so it is only logged. */
+    private void saveOutage(Instant endedAt) {
+        try {
+            runningOutageId = outageTransaction.execute(status -> {
+                FoodsharingOutage outage = runningOutageId == null
+                        ? new FoodsharingOutage()
+                        : outageRepository.findById(runningOutageId).orElseGet(FoodsharingOutage::new);
+                outage.setStartedAt(downSince);
+                outage.setEndedAt(endedAt);
+                return outageRepository.save(outage).getId();
+            });
+        } catch (RuntimeException ex) {
+            log.error("Could not save the Foodsharing outage since {}.", downSince, ex);
+        }
     }
 
     /** Cheap, unauthenticated request: reachable unless the site answers 5xx or cannot be contacted. */

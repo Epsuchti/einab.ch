@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { ErrorResponse } from '../api';
 import { I18nService } from './i18n.service';
+import { releaseState } from './release-state';
 
 /** Error keys used when the server answered without one of its own error codes (e.g. a proxy or a plain status). */
 function statusErrorKey(httpError: HttpErrorResponse): string {
@@ -39,6 +40,12 @@ function statusErrorKey(httpError: HttpErrorResponse): string {
 export function resolveApiError(error: unknown, i18n?: I18nService): string {
   const httpError = error instanceof HttpErrorResponse ? error : null;
   const apiError = httpError && typeof httpError.error === 'object' ? httpError.error as ErrorResponse | null : null;
+  // This page is older than the server: the request most likely no longer fits, and field names would not help anyone.
+  // Fields the app knows are still named, in case the entry itself is wrong.
+  if (releaseState.updateReady && i18n && httpError?.status === 400 && (!apiError?.code || apiError.code === 'VALIDATION_FAILED')) {
+    const labels = (apiError?.details ?? []).map((detail) => i18n.fieldLabel(detail)).filter((label, index) => label !== apiError?.details?.[index]);
+    return i18n.t('error.OUTDATED_APP') + (labels.length ? ` (${labels.join(', ')})` : '');
+  }
   if (apiError?.details?.length) {
     return apiError.details.map((detail) => i18n?.fieldLabel(detail) ?? detail).join(', ');
   }
