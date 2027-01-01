@@ -683,6 +683,7 @@
   "error.AUTHENTICATION_REQUIRED": "Anmeldung erforderlich.",
   "error.ACCESS_DENIED": "Zugriff verweigert.",
   "error.VALIDATION_FAILED": "Bitte prüfe die Eingaben.",
+  "error.OUTDATED_APP": "Es gibt eine neue Version der App. Bitte lade die Seite neu und versuche es nochmals.",
   "error.INVALID_FOODSHARING_CREDENTIALS": "E-Mail-Adresse oder Passwort für Foodsharing ist falsch.",
   "error.FOODSHARING_ACCOUNT_LOGIN_FAILED": "Die App kann sich gerade nicht mit ihrem Foodsharing-Konto anmelden, deshalb kann keine Nachricht verschickt werden. Bitte versuche es später nochmals. Hält das an, melde dich bitte bei den Botschafter:innen.",
   "error.RESOURCE_NOT_FOUND": "Ressource nicht gefunden.",
